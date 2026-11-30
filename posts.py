@@ -630,13 +630,86 @@ def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print):
     note(f"Quote feed: {quote['text'][:60] if quote else 'no quote'}; {sum(1 for b in birthdays if b.get('today', True))} birthdays today")
 
 
+# ---- No repeats: remember which story each Facebook slot featured, so the same story isn't posted day after day.
+# The build keeps no state of its own, so the record rides along on the live site as /posted.json and each build
+# reads it back, adds today's picks and publishes it again. {"link:2026-11-29": "b614e4d539", ...}
+REPEAT_DAYS = 7      # a story featured in any slot isn't picked again for this many days
+KEEP_DAYS = 30
+GENERIC_NAMES = {"", "community", "a neighbor", "neighbor", "anonymous", "anon", "admin", "sunny mansfield", "n/a", "none"}
+
+
+def posted_history(cfg, sample=False, note=print):
+    if sample:
+        return {}
+    import json
+    site = cfg["site_url"].rstrip("/")
+    get = lambda name: urllib.request.urlopen(urllib.request.Request(f"{site}/{name}", headers={"User-Agent": "SunnyMansfieldBuild"}),
+                                              timeout=15).read().decode("utf-8", "ignore")
+    try:
+        got = json.loads(get("posted.json"))
+        if isinstance(got, dict):
+            note(f"Posted history: {len(got)} recent picks")
+            return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str)}
+    except Exception as exc:
+        note(f"Posted history: none yet ({exc}); reading today's live feeds instead")
+    # First run (or posted.json unreachable): rebuild what we can from the feeds that are live right now.
+    seed = {}
+    for name, slot, rx in (("links.xml", "link", r"sunny-link-(\d{4}-\d\d-\d\d)"), ("social.xml", "daily", r"sunny-daily2-(\d{4}-\d\d-\d\d)")):
+        try:
+            xml = get(name)
+        except Exception:
+            continue
+        for item in re.findall(r"<item>.*?</item>", xml, re.S):
+            d, sid = re.search(rx, item), re.search(r"/s/([0-9a-f]+)\.html", item)
+            if d and sid:
+                seed[f"{slot}:{d.group(1)}"] = sid.group(1)
+    return seed
+
+
+def recent_ids(posted, day):
+    """Story ids featured on the days before `day` (same-day reuse, like the noon story as the 6 p.m. link, is fine)."""
+    out = set()
+    for k, sid in posted.items():
+        try:
+            d = date.fromisoformat(k.split(":", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        if day - timedelta(days=REPEAT_DAYS) <= d < day:
+            out.add(sid)
+    return out
+
+
+def pinned(posted, slot, day, stories):
+    """Today's pick for a slot once it's made, so later builds that day keep the same story (no double posts)."""
+    sid = posted.get(f"{slot}:{day:%Y-%m-%d}")
+    return next((s for s in stories if s["id"] == sid), None) if sid else None
+
+
+def remember(posted, slot, day, s):
+    if posted is not None and s and s.get("id"):
+        posted.setdefault(f"{slot}:{day:%Y-%m-%d}", s["id"])
+
+
+def save_posted(posted, out):
+    import json
+    cutoff = date.today() - timedelta(days=KEEP_DAYS)
+    keep = {}
+    for k, v in sorted(posted.items()):
+        try:
+            if date.fromisoformat(k.split(":", 1)[1]) >= cutoff:
+                keep[k] = v
+        except (IndexError, ValueError):
+            pass
+    (Path(out) / "posted.json").write_text(json.dumps(keep, indent=0))
+
+
 def pick(stories, *sections, athletes=False):
     pool = [s for s in stories if s["section"] in sections and (not athletes or s.get("athlete") is not None)]
     pool.sort(key=lambda s: (not s.get("community"), not s.get("image")))
     return pool[0] if pool else None
 
 
-def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, section_names, ua, credit, page_url, note=print):
+def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, section_names, ua, credit, page_url, note=print, posted=None):
     """Write site/social/<date>.jpg and social.xml with today's post. It switches over at 8 a.m. Eastern."""
     from datetime import datetime, timedelta
     from email.utils import format_datetime
@@ -686,24 +759,33 @@ def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, sect
         link, title = f"{site}/give/{f['id']}.html", f["title"]
         text = f"{f['title']}\n\n{teaser(f['title'], f.get('summary') or '')}\n\nGive if you can, share if you can't.".replace("\n\n\n\n", "\n\n")
     shout = None
+    posted = {} if posted is None else posted
+    today_pick = pinned(posted, "daily", day.date(), stories)
+    recent = recent_ids(posted, day.date())
+    pool = [x for x in stories if x["id"] not in recent] or stories   # skip stories already featured this week
     if im is None and wd == 0:
         # Neighbor shout-out: the most-read story a neighbor posted through the site this week, thanking them by name.
-        mine = [s for s in stories if s.get("community") and s.get("views_week") and s["section"] != "life"]
-        shout = max(mine, key=lambda s: s["views_week"]) if mine else None
+        mine = [x for x in pool if x.get("community") and x.get("views_week") and x["section"] != "life"]
+        shout = max(mine, key=lambda x: x["views_week"]) if mine else None
+        if today_pick:
+            shout = today_pick if today_pick.get("community") else None
     if im is None:
-        s = shout or {0: pick(stories, "hoods", "good"), 3: pick(stories, "sports", athletes=True) or pick(stories, "sports"),
-             6: pick(stories, "good", "biz", "seniors")}.get(wd) or pick(stories, "good", "hoods", "biz", "seniors", "sports") or next((x for x in stories if x["section"] != "life"), None)
+        s = today_pick or shout or {0: pick(pool, "hoods", "good"), 3: pick(pool, "sports", athletes=True) or pick(pool, "sports"),
+             6: pick(pool, "good", "biz", "seniors")}.get(wd) or pick(pool, "good", "hoods", "biz", "seniors", "sports") or next((x for x in pool if x["section"] != "life"), None)
         if s is None:
             note("Daily post: nothing to post")
             return
+        remember(posted, "daily", day.date(), s)
         photo = story_photo(s)
         section = section_names.get(s["section"], "Good News")
         im = photo_post(s, section, photo, credit) if photo else text_post(s, section, credit)
         link, title = page_url(s), s["title"]
         text = f"{s['title']}\n\n{teaser(s['title'], story_text(s))}".strip()
-        if s is shout and s.get("source"):
+        if s is shout:
             theme = "Neighbor shout-out"
-            text = (f"\U0001F49B Thank you, {s['source']}! Your post was the most-read neighbor story on Sunny Mansfield this week.\n\n"
+            who = (s.get("source") or "").strip()
+            who = "neighbor" if who.lower() in GENERIC_NAMES else who   # no "Thank you, Community!"
+            text = (f"\U0001F49B Thank you, {who}! Your post was the most-read neighbor story on Sunny Mansfield this week.\n\n"
                     + text + "\n\nGot good news? Share it at sunnymansfield.com/submit.html")
     folder = Path(out) / "social"
     folder.mkdir(parents=True, exist_ok=True)
@@ -748,7 +830,7 @@ def milestone_item(cfg, folder, credit, day, e, format_datetime, note=print):
             f'<description>{e(caption)}</description><enclosure url="{e(image)}" type="image/jpeg" length="0"/></item>')
 
 
-def make_top_story_feed(cfg, stories, out, page_url, note=print):
+def make_top_story_feed(cfg, stories, out, page_url, note=print, posted=None):
     """top.xml: the single best new story each day, switching over at noon Eastern. Kept to one post a day
     so the Page stays inside Zapier's free plan alongside the daily post."""
     from datetime import datetime, timedelta
@@ -759,11 +841,18 @@ def make_top_story_feed(cfg, stories, out, page_url, note=print):
     noon = (now - timedelta(hours=12)).replace(hour=12, minute=0, second=0, microsecond=0)
     fresh = [s for s in stories if s.get("post_image") and s["section"] != "life"
              and noon - timedelta(hours=36) <= s["date"] <= noon]
+    posted = {} if posted is None else posted
+    recent = recent_ids(posted, noon.date())
+    fresh = [s for s in fresh if s["id"] not in recent]   # nothing featured in the last week
     fresh.sort(key=lambda s: (not s.get("community"), not s.get("image"), -s["date"].timestamp()))
+    top_pick = pinned(posted, "top", noon.date(), stories)
+    if top_pick and top_pick.get("post_image"):
+        fresh = [top_pick] + [s for s in fresh if s is not top_pick]
     site = cfg["site_url"].rstrip("/")
     item = ""
     if fresh:
         s = fresh[0]
+        remember(posted, "top", noon.date(), s)
         link, image = page_url(s), f"{site}/{s['post_image']}"
         cta = photo_cta(s) if s.get("community") else "\U0001F449 Read more:"
         caption = fb_caption(s["title"], story_text(s), link, "#SunnyMansfield #MansfieldOhio #GoodNews", cta, campaign="top")
@@ -778,7 +867,13 @@ def make_top_story_feed(cfg, stories, out, page_url, note=print):
     evening = noon.replace(hour=18)
     card = ""
     # Trending now: the story with the most views today (our page counter, at least 5), else the day's top story.
-    hot = max((s for s in stories if s.get("views_today", 0) >= 5 and s["section"] != "life"), key=lambda s: s["views_today"], default=None)
+    # A story already featured in the last week can't be "trending" again (that's what kept reposting one story).
+    hot = max((s for s in stories if s.get("views_today", 0) >= 5 and s["section"] != "life" and s["id"] not in recent),
+              key=lambda s: s["views_today"], default=None)
+    link_pick = pinned(posted, "link", evening.date(), stories)
+    if link_pick:
+        hot = link_pick if link_pick.get("views_today", 0) >= 5 else None
+        fresh = [link_pick] + [s for s in fresh if s is not link_pick]
     nl_page = ((cfg.get("newsletter") or {}).get("page") or "").rstrip("/")
     if nl_page and evening.weekday() == 3 and now >= evening:
         # Thursday: the evening link post points to this week's newsletter edition instead of the day's top story.
@@ -790,6 +885,7 @@ def make_top_story_feed(cfg, stories, out, page_url, note=print):
                 f"<description>{e(message)}</description></item>")
     elif (hot or fresh) and now >= evening:
         s = hot or fresh[0]
+        remember(posted, "link", evening.date(), s)
         summary = teaser(s["title"], story_text(s), 200)
         lead = "\U0001F525 Trending in Mansfield today: " if hot else "☀️ "
         signup = signup_url(cfg, "link-post")
