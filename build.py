@@ -6910,16 +6910,19 @@ def main():
     (out / "artifact.html").write_text(preview)
     try:
         from posts import (make_birthday_invite_image, make_community_feed, make_daily_post, make_post_images,
-                           make_quote_feed, make_quote_image, make_series_feed, make_top_story_feed)
+                           make_quote_feed, make_quote_image, make_series_feed, make_top_story_feed,
+                           posted_history, save_posted)
         credit = "sunnymansfield.com"  # the line along the bottom of every post image
         attach_views(cfg, stories, args.sample)
+        posted = posted_history(cfg, args.sample, note=note)  # what each Facebook slot featured lately (no repeats)
         make_post_images(stories, out, SECTION_NAMES, UA, credit, outlet_photos=cfg.get("frame_outlet_photos", False), note=note)
         make_daily_post(cfg, stories, businesses, flyers, got["fundraisers"], listings, out, SECTION_NAMES, UA, credit,
-                        lambda s: page_url(cfg, s), note=note)
+                        lambda s: page_url(cfg, s), note=note, posted=posted)
         make_quote_image(quote, out, credit, note=note)
         make_birthday_invite_image(out, credit, note=note)
         make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note)
-        make_top_story_feed(cfg, stories, out, lambda s: page_url(cfg, s), note=note)
+        make_top_story_feed(cfg, stories, out, lambda s: page_url(cfg, s), note=note, posted=posted)
+        save_posted(posted, out)
         make_community_feed(cfg, stories, flyers, got["fundraisers"], businesses, out, lambda s: page_url(cfg, s), UA, credit, note=note)
         make_series_feed(cfg, series, dogs, out, lambda s: page_url(cfg, s), UA, credit, dog_of_the_day, note=note,
                          homes=[{**h, "price_label": home_price_label(h), "facts": home_facts(h), "url": home_url(cfg, h)} for h in got["homes"]])
