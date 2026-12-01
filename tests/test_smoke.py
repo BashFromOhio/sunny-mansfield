@@ -88,3 +88,18 @@ def test_shop_links_prefer_collab_links():
     assert b.shop_link(shop, "b") == ("https://example.com/products/b?ref=sunny", True)
     assert b.shop_link(shop) == ("https://collabs.example/shop", True)
     assert b.shop_link({"store_url": "https://example.com"}, "b") == ("https://example.com/products/b", False)
+
+
+def test_no_ads_on_thin_or_form_pages():
+    """AdSense: no ads on noindex pages (other outlets' previews, empty sections) or on forms and legal pages."""
+    forms = {"submit.html", "contact.html", "privacy.html", "terms.html", "rules.html", "admin.html", "404.html"}
+    for p in SITE.rglob("*.html"):
+        if p.name == "artifact.html" or p.parent.name == "newsletter":
+            continue
+        t = p.read_text()
+        if p.name in forms or re.search(r'name="robots" content="noindex', t):
+            assert "adsbygoogle.js" not in t, f"{p.relative_to(SITE)} carries the AdSense script"
+
+
+def test_no_example_businesses_in_sitemap():
+    assert "example" not in (SITE / "sitemap.xml").read_text().lower()
