@@ -23,6 +23,7 @@ import json
 import base64
 import os
 import re
+import unicodedata
 import shutil
 import sys
 import time
@@ -1837,6 +1838,22 @@ body{margin:0}
 .sl-steps li:last-child{border-bottom:0}
 .sl-steps li::before{content:counter(s);grid-row:1/span 2;width:38px;height:38px;border:2px solid var(--secondary);color:var(--secondary);display:grid;place-items:center;font:700 18px/1 var(--caps)}
 .sl-steps b{color:var(--text);display:block}
+/* Scent of the day (shop.html and the front page) */
+.sod-wrap{padding-block:8px 40px}
+.sod{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:0;border:2px solid var(--border-strong);background:var(--surface)}
+.sod-ph{display:block;aspect-ratio:1/1;background:var(--tertiary);overflow:hidden;border-right:2px solid var(--border-strong)}
+.sod-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.sod-body{padding:24px clamp(18px,3vw,36px);display:grid;align-content:center;gap:8px}
+.sod-body .script{display:block;font-size:24px;line-height:1.2;margin-bottom:6px;color:var(--secondary)}
+.sod-body .retro{font-size:clamp(28px,3.4vw,42px);line-height:1.05;margin:0}
+.sod-body .retro a{color:inherit;text-decoration:none}
+.sod-body .dek{margin:4px 0 0;font-size:16px;line-height:1.6;max-width:60ch}
+.sod-who{margin:0;font-size:14px;color:var(--text-2)}
+.sod-buy{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.sod-foot{margin:6px 0 0;font-size:13px;color:var(--text-3)}
+.sod-next{font-weight:700;color:var(--text-2)}
+@media (max-width:700px){.sod{grid-template-columns:minmax(0,1fr)}.sod-ph{aspect-ratio:4/3;border-right:0;border-bottom:2px solid var(--border-strong)}
+  .sod-buy .btn{flex:1 1 140px;justify-content:center;text-align:center}}
 @media (max-width:1000px){.sl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.sl-feat{grid-template-columns:minmax(0,1fr)}.sl-hero{min-height:240px}.sl-body{padding:24px 20px}
   .sl-event{flex-wrap:wrap;gap:14px;padding:16px}.sl-event>div:nth-child(2){flex:1;min-width:0}.sl-event .btn{margin-left:0;width:100%;justify-content:center}
@@ -3634,7 +3651,7 @@ def magazine(cfg, top, also, videos=(), tabs=""):
             f'<aside class="nf-side">{recent}</aside></section>{WATCH_JS if watch else ""}{TICKER_JS}')
 
 
-def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=()):
+def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=()):
     site = cfg["site_url"].rstrip("/")
     stories = [s for s in stories if s["section"] != "life"]  # Celebrations of Life live on their own page
     # The front page leads with the editor's pick, or else the newest story with a photo; the rest stay newest first.
@@ -3714,6 +3731,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 {f'<div class="wrap">{newsletter_inline(cfg)}</div>' if newsletter_inline(cfg) else ""}
 {birthday_rail(cfg, birthdays)}
 {happy_tails_box(cfg, dogs)}
+{scent_block(cfg, scent_of_the_day(shops), front=True)}
 {civic(cfg, businesses) if cfg.get("shop_local_shelf") else ""}
 <div id="shelves">{shelf_order(rails, "", events)}</div>
 {market}
@@ -4946,6 +4964,84 @@ def shop_event(shop, ev):
             f'<a class="btn sm" href="{e(url)}" target="_blank" rel="{"sponsored noopener" if paid else "noopener"}">Save a seat</a></div>')
 
 
+def scent_key(title):
+    """One key per scent, so the 6 oz and 11 oz candles and the wax melt of the same scent count as one scent."""
+    t = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
+    t = re.sub(r"\b(wax melts?|candles?|\d+(\.\d)?\s*(oz|ounce)s?)\b", "", t)
+    return re.sub(r"[^a-z]", "", t)
+
+
+def shop_scents(shop):
+    """A shop's scents, each with every product that comes in it (candles first, biggest last), in a fixed order."""
+    groups = {}
+    for p in shop.get("products", []):
+        if p["kind"] in ("candle", "melt") and p.get("available", True) and scent_key(p["title"]):
+            groups.setdefault(scent_key(p["title"]), []).append(p)
+    out = []
+    for k in sorted(groups):
+        items = sorted(groups[k], key=lambda p: (p["kind"] != "candle", float(p.get("price") or 0)))
+        name = re.sub(r"\s*\b(wax melts?|candles?)\b\s*", " ", next((p["title"] for p in items if p["kind"] == "candle"), items[0]["title"]), flags=re.I).strip()
+        out.append({"key": k, "name": name, "items": items, "image": next((p["image"] for p in items if p.get("image")), ""),
+                    "note": (shop.get("scent_notes") or {}).get(k, "")})
+    return out
+
+
+def scent_of_the_day(shops, day=None):
+    """One scent a day from the featured shop, the same on the site and on Facebook. Goes through every scent
+    before repeating, and only picks scents that are in stock today."""
+    shop = next((s for s in sorted(shops, key=lambda s: not s.get("featured")) if shop_scents(s)), None)
+    if not shop:
+        return None
+    scents = shop_scents(shop)
+    day = day or eastern().date()
+    pick = scents[day.toordinal() % len(scents)]
+    nxt = scents[(day.toordinal() + 1) % len(scents)]
+    return {**pick, "shop": shop, "tomorrow": nxt["name"] if nxt is not pick else "", "count": len(scents),
+            "url": shop_link(shop, pick["items"][0]["handle"])[0], "page": f'shop.html#scent-of-the-day'}
+
+
+def scent_for_post(shops, day):
+    """The day's scent, flattened for the Facebook post in posts.py."""
+    sc = scent_of_the_day(shops, day)
+    if not sc:
+        return None
+    shop = sc["shop"]
+    return {"name": sc["name"], "note": sc["note"], "image": sc["image"], "options": scent_options(sc), "url": sc["url"],
+            "shop": shop["name"], "maker_line": shop.get("maker_line", ""), "count": sc["count"]}
+
+
+def scent_options(sc):
+    """'6 oz candle $24.98 · 11 oz candle $34.98 · Wax melt $10'"""
+    return " · ".join(f'{(p.get("size") + " candle") if p["kind"] == "candle" and p.get("size") else ("Candle" if p["kind"] == "candle" else "Wax melt")} {shop_price(p)}'
+                      for p in sc["items"])
+
+
+def scent_block(cfg, sc, front=False):
+    """Scent of the day: the scent's photo, a few honest lines about it, and a Buy button for each size it comes in."""
+    if not sc:
+        return ""
+    site = cfg["site_url"].rstrip("/")
+    shop = sc["shop"]
+    paid = any(shop_link(shop, p["handle"])[1] for p in sc["items"])
+    rel = "sponsored noopener" if paid else "noopener"
+    buys = "".join(f'<a class="btn sm{" solid" if i == 0 else ""}" href="{e(shop_link(shop, p["handle"])[0])}" target="_blank" rel="{rel}">'
+                   f'{e(("Candle " + p["size"]) if p["kind"] == "candle" and p.get("size") else ("Candle" if p["kind"] == "candle" else "Wax melt"))} · {e(shop_price(p))}</a>'
+                   for i, p in enumerate(sc["items"]))
+    who = f'From <b>{e(shop["name"])}</b>' + (f', {e(shop["maker_line"])}.' if shop.get("maker_line") else ".")
+    img = (f'<a class="sod-ph" href="{e(sc["url"])}" target="_blank" rel="{rel}" tabindex="-1" aria-hidden="true">'
+           f'<img src="{e(shop_img(sc["image"], 700))}" alt="{e(sc["name"])} by {e(shop["name"])}" loading="lazy" referrerpolicy="no-referrer"></a>') if sc.get("image") else ""
+    more = (f'<a class="link" href="{e(site)}/shop.html#{e(shop["slug"])}">See all {e(shop["name"])}\'s scents</a>' if front
+            else (f'<span class="sod-next">Tomorrow: {e(sc["tomorrow"])}</span>' if sc.get("tomorrow") else ""))
+    script = "Shop local!" if front else "Today's pick"
+    dek = f'<p class="dek">{e(sc["note"])}</p>' if sc.get("note") else ""
+    return (f'<section class="wrap sod-wrap" id="scent-of-the-day"><h2 class="label">Scent of the day</h2><article class="sod">{img}'
+            f'<div class="sod-body"><span class="script">{e(script)}</span>'
+            f'<h3 class="retro sm"><a href="{e(sc["url"])}" target="_blank" rel="{rel}">{e(sc["name"])}</a></h3>{dek}'
+            f'<p class="sod-who">{who}</p><div class="sod-buy">{buys}</div>'
+            f'<p class="sod-foot">A new scent every day, {sc["count"]} in all. {more}</p></div></article></section>')
+
+
+
 def render_shop(cfg, shops, stories):
     site = cfg["site_url"].rstrip("/")
     blocks, any_paid = [], False
@@ -4964,8 +5060,8 @@ def render_shop(cfg, shops, stories):
         events = "".join(shop_event(shop, ev) for ev in shop.get("events", []))
         blocks.append(f"""<section class="wrap sl-shopblock" id="{e(shop["slug"])}">
 <h2 class="label">{"Featured shop" if shop.get("featured") else "Local shop"}</h2>
-<article class="sl-feat"><div class="sl-hero"{f' style="background-image:url({e(shop_img(img, 1200))})"' if img else ""}><span class="caps sl-badge">Made in Ohio</span></div>
-<div class="sl-body"><span class="caps kicker">{e(shop.get("category") or "Local shop")} · {e(shop.get("town") or "Ohio")}</span>
+<article class="sl-feat"><div class="sl-hero"{f' style="background-image:url({e(shop_img(img, 1200))})"' if img else ""}><span class="caps sl-badge">{e(shop.get("badge") or "Made in Ohio")}</span></div>
+<div class="sl-body"><span class="caps kicker">{" · ".join(e(x) for x in (shop.get("category") or "Local shop", shop.get("origin"), shop.get("town") or "Ohio") if x)}</span>
 <h2 class="hed">{e(shop["name"])}</h2>{f'<p class="sl-tagline">{e(shop["tagline"])}</p>' if shop.get("tagline") else ""}
 <p class="dek">{e(shop.get("about", ""))}</p>
 <p class="sl-sync"><svg viewBox="0 0 18 20" aria-hidden="true"><path d="M15.4 3.9c0-.1-.1-.2-.2-.2l-1.6-.1-1.2-1.2c-.1-.1-.3-.1-.4 0l-.6.2C11 1.5 10.3.6 9.2.6h-.1C8.8.2 8.4 0 8.1 0 5.5 0 4.3 3.2 3.9 4.9l-1.8.6c-.6.2-.6.2-.6.7L0 17.7l11.3 2.1 6.1-1.3S15.4 4 15.4 3.9z" fill="#5e8e3e"/></svg>{e(synced)}</p>
@@ -4978,6 +5074,7 @@ def render_shop(cfg, shops, stories):
     note_text = ("Some Buy links are affiliate links: if you buy, the shop may share a small thank-you with Sunny Mansfield, at no extra cost to you."
                  if any_paid else "Sunny Mansfield doesn't take a cut. Every Buy button goes straight to the shop's own checkout.")
     inner = f"""{page_title("Buy from your neighbors!", "Shop local", "Gifts made right here in Ohio, straight from local makers. Tap any item to buy it on the shop's own store, so the money goes to them.")}
+{scent_block(cfg, scent_of_the_day(shops))}
 {"".join(blocks)}
 <section class="wrap"><p class="note">{e(note_text)}</p></section>
 <section class="wrap sl-join"><div class="candy"><div class="candy-in sl-join-in">
@@ -6938,8 +7035,9 @@ def main():
     out = Path(args.out)
     (out / "s").mkdir(parents=True, exist_ok=True)
     quote = quote_of_the_day()
+    shops = load_shops(args.sample)  # Shop Local: read once, used by shop.html, the front page's scent of the day and Facebook
     page = render_index(cfg, stories, businesses, flyers, listings, got["fundraisers"], got["headlines"], quote, got["jobs"],
-                        got["birthdays"], dogs)
+                        got["birthdays"], dogs, shops)
     try:
         make_newsletter_issue(cfg, out, stories, flyers, got["fundraisers"], listings, got["jobs"], got["birthdays"], dogs)
     except Exception as exc:  # the newsletter never stops the site from building
@@ -6980,7 +7078,8 @@ def main():
         save_posted(posted, out)
         make_community_feed(cfg, stories, flyers, got["fundraisers"], businesses, out, lambda s: page_url(cfg, s), UA, credit, note=note)
         make_series_feed(cfg, series, dogs, out, lambda s: page_url(cfg, s), UA, credit, dog_of_the_day, note=note,
-                         homes=[{**h, "price_label": home_price_label(h), "facts": home_facts(h), "url": home_url(cfg, h)} for h in got["homes"]])
+                         homes=[{**h, "price_label": home_price_label(h), "facts": home_facts(h), "url": home_url(cfg, h)} for h in got["homes"]],
+                         scent=lambda day: scent_for_post(shops, day))
     except ImportError as exc:
         note(f"Post images: skipped ({exc})")
     for s in stories + series_extra:
@@ -7008,7 +7107,7 @@ def main():
     for b in businesses:
         (out / "b" / f"{b['slug']}.html").write_text(rebase(render_business(cfg, b, businesses, stories)))
     (out / "businesses.html").write_text(rebase(render_businesses(cfg, businesses, stories)))
-    (out / "shop.html").write_text(rebase(render_shop(cfg, load_shops(args.sample), stories)))
+    (out / "shop.html").write_text(rebase(render_shop(cfg, shops, stories)))
     (out / "submit.html").write_text(rebase(render_submit(cfg, stories)))
     (out / "birthdays.html").write_text(rebase(render_birthdays(cfg, got["birthdays"], stories)))
     (out / "rules.html").write_text(rebase(render_rules(cfg, stories)))

@@ -1080,7 +1080,10 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
 SERIES_SLOTS = [  # key, hour (Eastern), label on the image, script word, hashtag, page, weekly ask day (Monday = 0)
     ("pets", 10, "Dog of the day", "Adopt-a-Paw!", "#AdoptAPaw #AdoptDontShop", "pets.html", 6),
     ("homes", 12, "Home of the day", "Home sweet home!", "#MansfieldHomes", "homes.html", None),
+    ("scent", 14, "Scent of the day", "Shop local!", "#ShopLocal #ShopSmall #SoyCandles", "shop.html#scent-of-the-day", None),
+    ("shopcall", 16, "Shop Local", "Calling local makers!", "#ShopLocal #ShopSmall #MansfieldMakers", "shop.html", None),
 ]
+SHOPCALL_EMAIL = "hello@sunnymansfield.com"
 SERIES_ASKS = {
     "pets": ("Adopted a shelter dog?", "Adopted a dog from the Richland County Dog Shelter? We'd love to share your adoption story. Send us a photo and a few lines about how they're doing."),
 }
@@ -1118,9 +1121,10 @@ def series_pick(pool, day, at):
     return pool[n % len(pool)]
 
 
-def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_day, note=print, homes=()):
-    """series.xml: up to two posts a day for the Facebook Page: the shelter's dog of the day (with its photo) at 10 a.m.
-    and a home listed on the site at noon Eastern. A series with nothing to share skips the day, and asks
+def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_day, note=print, homes=(), scent=None):
+    """series.xml: daily posts for the Facebook Page: the shelter's dog of the day (with its photo) at 10 a.m.,
+    a home listed on the site at noon, Shop Local's scent of the day at 2 p.m., and every other day at 4 p.m. a flyer
+    inviting local online stores to be featured on Shop Local (Eastern). A series with nothing to share skips the day, and asks
     people to send something in once a week instead. Like social.xml, each item's link is the framed image."""
     from datetime import datetime, timedelta
     from email.utils import format_datetime
@@ -1155,6 +1159,30 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
                             + (f"\n\n{d['name']}: {line}" if line else "")
                             + f"\n\n{d['name']} is waiting at the Richland County Dog Shelter for a family. "
                             f"Can't adopt? A share might reach the right home.")
+                elif key == "scent":
+                    sc = scent(day) if scent else None
+                    if not sc:
+                        continue
+                    photo = load_photo(sc.get("image") + ("&" if "?" in sc.get("image", "") else "?") + "width=1200" if sc.get("image") else "", ua)
+                    if photo is None:
+                        note(f"Series feed: no photo for the scent of the day ({sc['name']}) on {day}, so no scent post that day")
+                        continue
+                    who = f"{sc['shop']}, {sc['maker_line']}" if sc.get("maker_line") else sc["shop"]
+                    im = photo_post({"title": sc["name"], "source": sc["shop"]}, label, photo, credit)
+                    title, link = f"Scent of the day: {sc['name']}", sc["url"]
+                    text = (f"🕯️ Scent of the day: {sc['name']}\n\n" + (f"{sc['note']}\n\n" if sc.get("note") else "")
+                            + f"From {who}.\n{sc['options']}\n\n👉 Get it here: {fb_link(link, 'scent-of-the-day')}"
+                            + f"\nA new scent every day on Shop Local: {fb_link(f'{site}/shop.html', 'scent-of-the-day')}")
+                elif key == "shopcall":
+                    if day.toordinal() % 2:
+                        continue  # every other day
+                    im = text_post({"title": "Have a local online store? Let us show it off.", "source": ""}, label, credit, script)
+                    title, link = "Have a local online store? Let us show it off.", f"{site}/shop.html"
+                    text = ("🛍️ Calling local makers! Do you sell online from Mansfield or Richland County, or are you a local who makes "
+                            "something great? We'd love to feature your store on Sunny Mansfield's Shop Local page, for free.\n\n"
+                            f"📧 Email {SHOPCALL_EMAIL} with your store link. Your products show up on their own, and neighbors "
+                            f"buy straight from you.\n\n👉 See Shop Local: {fb_link(link, 'shop-call')}\n\n"
+                            "Know a local maker who should be on here? Tag them below or share this post!")
                 elif key == "homes":
                     h = series_pick(list(homes), day, at)
                     if h:
@@ -1184,7 +1212,7 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
         items.sort(key=lambda x: x[0], reverse=True)
         (Path(out) / "series.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>{e(cfg['site_name'])} daily series</title><link>{e(site)}/</link>
-<description>Dog of the day and home of the day, ready for Facebook</description>
+<description>Dog of the day, home of the day, scent of the day and Shop Local invites, ready for Facebook</description>
 {"".join(x for _, x in items)}
 </channel></rss>""")
         note(f"Series feed: {len(items)} posts in the last 3 days")

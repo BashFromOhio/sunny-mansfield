@@ -103,3 +103,26 @@ def test_no_ads_on_thin_or_form_pages():
 
 def test_no_example_businesses_in_sitemap():
     assert "example" not in (SITE / "sitemap.xml").read_text().lower()
+
+
+def test_scent_of_the_day_rotates_through_real_products():
+    """One in-stock scent a day, candle and melt of the same scent grouped, a different scent the next day."""
+    import datetime
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import build as b
+    shop = {"name": "S", "slug": "s", "featured": True, "store_url": "https://example.com", "products": [
+        {"title": "Caramel Apple", "handle": "ca", "kind": "candle", "size": "6 oz", "price": "24.98", "available": True, "image": ""},
+        {"title": "Caramel Apple Wax Melt", "handle": "cam", "kind": "melt", "size": "", "price": "10.00", "available": True, "image": ""},
+        {"title": "Lavender", "handle": "lav", "kind": "candle", "size": "11 oz", "price": "34.98", "available": True, "image": ""},
+        {"title": "Sold Out Scent", "handle": "so", "kind": "candle", "size": "", "price": "20", "available": False, "image": ""}]}
+    d = datetime.date(2026, 12, 1)
+    a, c = b.scent_of_the_day([shop], d), b.scent_of_the_day([shop], d + datetime.timedelta(days=1))
+    assert a["count"] == 2 and a["name"] != c["name"]
+    ca = a if a["name"] == "Caramel Apple" else c
+    assert [p["handle"] for p in ca["items"]] == ["ca", "cam"]
+    assert ca["url"] == "https://example.com/products/ca"
+
+
+def test_shop_page_has_scent_of_the_day():
+    assert 'id="scent-of-the-day"' in (SITE / "shop.html").read_text()
