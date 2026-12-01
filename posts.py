@@ -1084,6 +1084,9 @@ SERIES_SLOTS = [  # key, hour (Eastern), label on the image, script word, hashta
     ("shopcall", 16, "Shop Local", "Calling local makers!", "#ShopLocal #ShopSmall #MansfieldMakers", "shop.html", None),
 ]
 SHOPCALL_EMAIL = "hello@sunnymansfield.com"
+# First day each newer slot may post. series.xml looks back 3 days so a missed run still posts, and an RSS Zap
+# posts every item it hasn't seen, so without this a new slot's first build would post the 2 days before launch too.
+SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02"}
 SERIES_ASKS = {
     "pets": ("Adopted a shelter dog?", "Adopted a dog from the Richland County Dog Shelter? We'd love to share your adoption story. Send us a photo and a few lines about how they're doing."),
 }
@@ -1140,7 +1143,7 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
             day = (now - timedelta(days=back)).date()
             for key, hour, label, script, tag, page, ask_day in SERIES_SLOTS:
                 at = datetime(day.year, day.month, day.day, hour, tzinfo=now.tzinfo)
-                if at > now:
+                if at > now or f"{day:%Y-%m-%d}" < SERIES_START.get(key, ""):
                     continue
                 name = f"series-{key}-{day:%Y-%m-%d}.jpg"
                 im = title = text = link = None
