@@ -592,6 +592,118 @@ def birthday_items(cfg, birthdays, folder, credit, now, note=print):
 INVITE_START = date(2026, 11, 17)  # invites go out on this day and every second day after
 
 
+# ---- Giveaway countdown: a signup-only post on the Facebook Page while the newsletter giveaway runs.
+# It rides in quotes.xml, so the quote Zap posts it. 3 p.m. Eastern on the days between birthday invites
+# (so the Page never gets two asks at noon), and every day for the last three days.
+COUNTDOWN_HOUR = 15
+COUNTDOWN_START = date(2026, 12, 2)   # first countdown post; nothing earlier, so the feed never posts a backlog
+
+
+def days_left_text(ends, today):
+    n = (ends - today).days
+    return "Last day" if n <= 0 else "Ends tomorrow" if n == 1 else f"{n} days left"
+
+
+def giveaway_post(cfg, today=None, size=(W, H)):
+    """The giveaway ask as a picture: the prize, how to enter, and (with today) how many days are left.
+    size=(1200, 630) gives the share picture for giveaway.html."""
+    g = (cfg.get("newsletter") or {}).get("giveaway") or {}
+    ends = datetime.strptime(g["ends"], "%Y-%m-%d").date()
+    w, h = size
+    im = Image.new("RGB", (w, h), ORANGE)
+    d = ImageDraw.Draw(im)
+    pad = 30 if h < 800 else 44
+    d.rectangle((pad, pad, w - pad - 1, h - pad - 1), outline=BROWN, width=6)
+
+    def drop(xy, text, f, off, **kw):
+        d.text((xy[0] + off, xy[1] + off), text, font=f, fill=BROWN, **kw)
+        d.text(xy, text, font=f, fill=CREAM, **kw)
+
+    end_txt = f"{ends:%B} {ends.day}"
+    if h < 800:  # wide share picture
+        drop((w / 2, 130), "Win a $50", font("Yellowtail", 120), 5, anchor="mm")
+        spaced(d, (w / 2, 240), "Gift card", font("Josefin-700", 54), BROWN, track=0.24, anchor="m")
+        drop((w / 2, 340), "to a Mansfield-area business", font("Caslon-700", 46), 3, anchor="mm")
+        drop((w / 2, 430), f"Subscribe free by {end_txt} to enter", font("Caslon-700", 40), 3, anchor="mm")
+        d.line((180, 492, w - 180, 492), fill=BROWN, width=4)
+        spaced(d, (w / 2, 530), "sunnymansfield.com/giveaway", font("Josefin-700", 30), BROWN, track=0.12, anchor="m")
+        return im
+    drop((w / 2, 180), "Giveaway", font("Yellowtail", 150), 5, anchor="mm")
+    top = days_left_text(ends, today).upper() if today else "WIN A GIFT CARD"
+    spaced(d, (w / 2, 290), top, font("Josefin-700", 52), BROWN, track=0.2, anchor="m")
+    drop((w / 2, 470), "$50", font("Caslon-700", 230), 6, anchor="mm")
+    f = font("Caslon-700", 54)
+    y = 610
+    for line in ("gift card to a", "Mansfield-area business"):
+        drop((w / 2, y), line, f, 3, anchor="ma")
+        y += 66
+    y += 40
+    small = font("Caslon-700", 36)
+    for n, text in enumerate(("Subscribe free to the Weekly", f"Do it by {end_txt}", "Every subscriber is entered"), 1):
+        d.ellipse((170, y - 4, 222, y + 48), fill=BROWN)
+        d.text((196, y + 22), str(n), font=font("Josefin-700", 30), fill=CREAM, anchor="mm")
+        d.text((248, y + 4), text, font=small, fill=CREAM)
+        y += 84
+    d.line((140, 1150, w - 140, 1150), fill=BROWN, width=5)
+    spaced(d, (w / 2, 1190), "sunnymansfield.com/giveaway", font("Josefin-700", 40), BROWN, track=0.12, anchor="m")
+    spaced(d, (w / 2, 1262), "Free · Ohio, 18+ · No purchase necessary", font("Josefin-700", 17), CREAM, anchor="m")
+    return im
+
+
+def make_giveaway_images(cfg, out, note=print):
+    """site/giveaway.jpg (the post picture) and site/giveaway-share.jpg (1200x630, the share picture for giveaway.html)."""
+    if not giveaway(cfg):
+        return
+    try:
+        giveaway_post(cfg).save(Path(out) / "giveaway.jpg", quality=88, optimize=True, progressive=False)
+        giveaway_post(cfg, size=(1200, 630)).save(Path(out) / "giveaway-share.jpg", quality=88, optimize=True, progressive=False)
+    except Exception as exc:
+        note(f"Giveaway images: skipped ({exc})")
+
+
+def giveaway_items(cfg, folder, now, note=print):
+    """The countdown posts for quotes.xml: the last two that are due, none before COUNTDOWN_START."""
+    from email.utils import format_datetime
+    from html import escape as e
+    g = giveaway(cfg, now)
+    if not g:
+        return []
+    site = cfg["site_url"].rstrip("/")
+    ends = datetime.strptime(g["ends"], "%Y-%m-%d").date()
+    day = now.replace(hour=COUNTDOWN_HOUR, minute=0, second=0, microsecond=0)
+    if now < day:
+        day -= timedelta(days=1)
+    due = []
+    while len(due) < 2 and day.date() >= COUNTDOWN_START:
+        d0 = day.date()
+        if d0 <= ends and ((d0 - INVITE_START).days % 2 == 1 or (ends - d0).days < 3):
+            due.append(day)
+        day -= timedelta(days=1)
+    items = []
+    end_txt = f"{ends:%b} {ends.day}"
+    for when in due:
+        key = f"{when:%Y-%m-%d}"
+        try:
+            giveaway_post(cfg, when.date()).save(folder / f"giveaway-{key}.jpg", quality=88, optimize=True, progressive=False)
+        except Exception as exc:
+            note(f"Giveaway post: skipped ({exc})")
+            continue
+        left = days_left_text(ends, when.date())
+        hook = {"Last day": "\u23F0 Last day to enter! Subscribe free before midnight for a chance to win",
+                "Ends tomorrow": "\u23F3 Ends tomorrow! Subscribe free for a chance to win"}.get(left, f"\u23F3 {left} to win")
+        caption = (f"{hook} {g['prize']}! \U0001F381\n\n"
+                   f"Every subscriber to the free Sunny Mansfield Weekly on {end_txt} is entered. It's one short email a week "
+                   f"with Mansfield's good news, and you can unsubscribe anytime.\n\n"
+                   f"\U0001F449 Enter free: {signup_url(cfg, 'countdown')}\n"
+                   f"Rules: {site}/giveaway.html (Ohio, 18+, no purchase necessary)\n\n"
+                   f"Know someone who'd love it? Send them this post.\n\n{TAGS} #Giveaway")
+        image = f"{site}/social/giveaway-{key}.jpg"
+        items.append((when, f"""<item><title>{e("Giveaway: " + left)}</title><link>{e(image)}</link>
+<guid isPermaLink="false">sunny-giveaway-{key}</guid><pubDate>{format_datetime(when)}</pubDate>
+<description>{e(caption)}</description><enclosure url="{e(image)}" type="image/jpeg" length="0"/></item>"""))
+    return items
+
+
 def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print):
     """quotes.xml: a framed quote image twice a day (8 a.m. and 8 p.m. Eastern), ready to post to Facebook.
     Like social.xml, each item's link is the image itself and the caption is in the description.
@@ -621,6 +733,7 @@ def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print):
 <guid isPermaLink="false">sunny-quote-{key}</guid><pubDate>{format_datetime(q["at"])}</pubDate>
 <description>{e(caption)}</description><enclosure url="{e(image)}" type="image/jpeg" length="0"/></item>"""))
     items += birthday_items(cfg, list(birthdays), folder, credit, datetime.now(ZoneInfo("America/New_York")), note=note)
+    items += giveaway_items(cfg, folder, datetime.now(ZoneInfo("America/New_York")), note=note)
     items.sort(key=lambda x: x[0], reverse=True)
     (Path(out) / "quotes.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>{e(cfg['site_name'])} quote of the day</title><link>{e(site)}/</link>
