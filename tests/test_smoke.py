@@ -126,3 +126,13 @@ def test_scent_of_the_day_rotates_through_real_products():
 
 def test_shop_page_has_scent_of_the_day():
     assert 'id="scent-of-the-day"' in (SITE / "shop.html").read_text()
+
+
+def test_new_series_slots_never_post_days_before_they_started():
+    """A new daily slot must not back-fill the days before its launch (an RSS Zap would post them all at once)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import posts
+    assert posts.SERIES_START["scent"] == "2026-12-01"
+    feed = (SITE / "series.xml").read_text()
+    assert "sunny-series-scent-2026-11-" not in feed and "sunny-series-shopcall-2026-11-" not in feed
