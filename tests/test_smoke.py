@@ -136,3 +136,19 @@ def test_new_series_slots_never_post_days_before_they_started():
     assert posts.SERIES_START["scent"] == "2026-12-01"
     feed = (SITE / "series.xml").read_text()
     assert "sunny-series-scent-2026-11-" not in feed and "sunny-series-shopcall-2026-11-" not in feed
+
+
+def test_birthday_shout_out_photo_and_cash_app():
+    """A shout-out can carry a photo and a Cash App gift link; the form has both fields."""
+    page = (SITE / "birthdays.html").read_text()
+    assert 'name="cashtag"' in page and 'name="photo"' in page
+    assert 'class="bday-photo"' in page and 'href="https://cash.app/$SampleMaya"' in page
+
+
+def test_cashtag_link_only_accepts_real_cashtags():
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import build
+    assert build.CASHTAG_LINK.match("https://cash.app/$Jake_99")
+    for bad in ("https://cash.app/$123", "https://cash.app/$a b", "javascript:alert(1)", "https://cash.app/$" + "x" * 21):
+        assert not build.CASHTAG_LINK.match(bad)

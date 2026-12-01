@@ -458,8 +458,21 @@ def cake(d, cx, top, color=ORANGE, scale=1.0):
     d.line(pts, fill=color, width=round(t), joint="curve")
 
 
-def birthday_post(b, credit):
-    """One approved birthday shout-out: the name big, the optional message and who it's from."""
+def round_photo(im, photo, cx, top, size):
+    """The birthday person's photo in an orange-ringed circle (in place of the cake)."""
+    pic = ImageOps.fit(ImageOps.exif_transpose(photo).convert("RGB"), (size, size), centering=(0.5, 0.35))
+    mask = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    mask = mask.resize((size, size), Image.LANCZOS)
+    x = round(cx - size / 2)
+    ring = 10
+    ImageDraw.Draw(im).ellipse((x - ring, top - ring, x + size + ring, top + size + ring), fill=ORANGE)
+    im.paste(pic, (x, top), mask)
+
+
+def birthday_post(b, credit, photo=None):
+    """One approved birthday shout-out: their photo (or a cake), the name big, the optional message, who it's from
+    and their Cash App, if the sender added one."""
     im = stripes()
     d = ImageDraw.Draw(im)
     d.text((W / 2, 190), "Happy Birthday!", font=font("Yellowtail", 110), fill=ORANGE, anchor="mm")
@@ -478,10 +491,30 @@ def birthday_post(b, credit):
             got = (wrap(d, text, mf, W - 240, 99) or [text])[:5]
             got[-1] = got[-1].rstrip(".,;:") + "\u2026"
     # Center the cake, name, message and "From" between the heading and the logo.
-    height = 170 + step * len(lines) + (40 + round(mf.size * 1.3) * len(got) if got else 0) + (60 if b.get("by") else 0)
+    if photo is not None:  # a photo takes more room, so the message gets fewer lines
+        got = got[:3]
+        if got and len(got) == 3 and not got[-1].endswith("\u201d"):
+            got[-1] = got[-1].rstrip(".,;:\u201d") + "\u2026\u201d"
+    extra = (60 if b.get("by") else 0) + (100 if b.get("cashtag") else 0)
+    pic = 360 if photo is not None else 0
+    while True:  # shrink the photo (and then the message) until everything fits above the logo
+        top = pic + 50 if pic else 170
+        height = top + step * len(lines) + (40 + round(mf.size * 1.3) * len(got) if got else 0) + extra
+        if height <= 1090 - 330 or not pic:
+            break
+        if pic > 220:
+            pic -= 20
+        elif len(got) > 1:
+            got = got[:-1]
+            got[-1] = got[-1].rstrip(".,;:\u201d") + "\u2026\u201d"
+        else:
+            break
     y = 330 + max(0, (1060 - 330 - height) // 2)
-    cake(d, W / 2, y, scale=0.7)
-    y += 170
+    if pic:
+        round_photo(im, photo, W / 2, y, pic)
+    else:
+        cake(d, W / 2, y, scale=0.7)
+    y += top
     for line in lines:
         d.text((W / 2, y), line, font=f, fill=BROWN, anchor="ma")
         y += step
@@ -492,6 +525,13 @@ def birthday_post(b, credit):
             y += round(mf.size * 1.3)
     if b.get("by"):
         spaced(d, (W / 2, y + 30), "\u2014  " + b["by"], font("Josefin-700", 26), ORANGE, anchor="m")
+        y += 60
+    if b.get("cashtag"):
+        tf = font("Josefin-700", 30)
+        text = f"Send a gift: {b['cashtag']} on Cash App"
+        tw = d.textlength(text, font=tf)
+        d.rounded_rectangle((W / 2 - tw / 2 - 30, y + 14, W / 2 + tw / 2 + 30, y + 74), radius=30, fill=BROWN)
+        d.text((W / 2, y + 44), text, font=tf, fill=CREAM, anchor="mm")
     footer(im, d, credit, center=True)
     return im
 
@@ -541,7 +581,7 @@ BIRTHDAY_HOUR = 9   # approved shout-outs post at 9 a.m. Eastern on the birthday
 INVITE_HOUR = 12    # the "send a shout-out" invite posts at noon Eastern, every other day
 
 
-def birthday_items(cfg, birthdays, folder, credit, now, note=print):
+def birthday_items(cfg, birthdays, folder, credit, now, note=print, ua="Mozilla/5.0 (Sunny Mansfield)"):
     """Feed items for today's approved shout-outs (from 9 a.m.) and the every-other-day invite (at noon)."""
     from email.utils import format_datetime
     from html import escape as e
@@ -553,13 +593,18 @@ def birthday_items(cfg, birthdays, folder, credit, now, note=print):
         for b in [b for b in birthdays if b.get("today", True)][:8]:  # Facebook posts once, on the birthday
             key = f"{at:%Y-%m-%d}-{b['id']}"
             try:
-                birthday_post(b, credit).save(folder / f"birthday-{key}.jpg", quality=88, optimize=True, progressive=False)
+                photo = load_photo(b.get("image"), ua)
+                if photo is not None and min(photo.size) < 200:
+                    photo = None  # too small to look good; the cake instead
+                birthday_post(b, credit, photo).save(folder / f"birthday-{key}.jpg", quality=88, optimize=True, progressive=False)
             except Exception as exc:
                 note(f"Birthday post: skipped ({exc})")
                 continue
             note_line = f"\n\n\u201c{b['message']}\u201d" if b.get("message") else ""
             note_line += f"\n\u2014 {b['by']}" if b.get("by") else ""
-            caption = (f"\U0001F382 Happy birthday, {b['name']}! \U0001F389{note_line}\n\n"
+            gift = (f"\U0001F381 Want to send {b['name']} a birthday gift? Cash App: {b['cashtag']}\n"
+                    f"https://cash.app/{b['cashtag']}\n\n") if b.get("cashtag") else ""
+            caption = (f"\U0001F382 Happy birthday, {b['name']}! \U0001F389{note_line}\n\n{gift}"
                        f"From all of us at Sunny Mansfield, have a sunny day!\n\n"
                        f"Know someone with a birthday coming up? Send a free shout-out: {link}\n\n{BIRTHDAY_TAGS}")
             image = f"{site}/social/birthday-{key}.jpg"
@@ -578,7 +623,7 @@ def birthday_items(cfg, birthdays, folder, credit, now, note=print):
     caption = ("\U0001F382 Know someone with a birthday coming up?\n\n"
                "Send them a free Sunny Mansfield birthday shout-out! Here's how:\n"
                "1\ufe0f\u20e3 Type their name and birthday (just the month and day)\n"
-               "2\ufe0f\u20e3 Want to say more? Add a special message and who it's from\n"
+               "2\ufe0f\u20e3 Want more? Add their photo, a special message, or their Cash App so friends can send a gift\n"
                "3\ufe0f\u20e3 An editor approves it, and we wish them a happy birthday on the site and right here on Facebook on their big day\n\n"
                f"Send one here: {link}\n\n{BIRTHDAY_TAGS}")
     image = f"{site}/birthday.jpg"

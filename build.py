@@ -609,6 +609,9 @@ def birthday_on(month, day, year):
         return datetime(year, 2, 28).date()
 
 
+# Optional Cash App on a shout-out: the form saves it in the link column as https://cash.app/$tag (1-20 letters,
+# numbers or underscores, at least one letter). Anything else in that column is ignored, so it never becomes a link.
+CASHTAG_LINK = re.compile(r"^https://cash\.app/\$((?=[A-Za-z0-9_]*[A-Za-z])[A-Za-z0-9_]{1,20})$")
 BIRTHDAY_DAYS = 2  # a shout-out stays on the site for its birthday and the day after
 
 
@@ -765,9 +768,10 @@ def load_submissions(config, sample):
             if not on or not timedelta(0) <= today - on < timedelta(days=BIRTHDAY_DAYS):
                 continue
             who = BIRTHDAY_TITLE.match(row["title"].strip())
+            cash = CASHTAG_LINK.match(row["link"] or "")
             got["birthdays"].append({"id": sid, "name": clean(who.group(1) if who else row["title"], 80),
                                      "message": clean(row["summary"], 300), "by": clean(row["name"], 80), "date": date,
-                                     "today": on == today})
+                                     "today": on == today, "image": image, "cashtag": "$" + cash.group(1) if cash else ""})
             continue
         if section == "link":  # an editor pasted an article link; it becomes a regular news story
             got["links"].append({"link": row["link"], "title": row["title"], "summary": row["summary"],
@@ -1416,6 +1420,9 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .bday-card:hover{transform:translateY(-3px);box-shadow:0 16px 36px -14px rgba(120,52,16,.45)}
 .bday-cake{width:56px;height:56px;border-radius:50%;background:var(--secondary);color:var(--tertiary);display:grid;place-items:center;line-height:0}
 .bday-cake svg{width:30px;height:30px}
+.bday-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--secondary);box-shadow:0 6px 18px -8px rgba(120,52,16,.5)}
+.bday-gift{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:9px 16px;border-radius:999px;background:#00b33f;color:#fff;font:700 14px/1 var(--sans);text-decoration:none}
+.bday-gift:hover{filter:brightness(.93)}
 .bday-card .kicker{color:var(--secondary);letter-spacing:.16em}
 .bday-name{font:700 clamp(24px,3vw,30px)/1.15 var(--serif);margin:0;overflow-wrap:anywhere}
 .bday-msg{font:italic 400 16px/1.55 var(--serif);margin:0;color:var(--text);overflow-wrap:anywhere}
@@ -3940,18 +3947,22 @@ def page_title(script, title, intro):
 
 
 BIRTHDAY_STEPS = [
-    "Type their name and their birthday. No photo, no year, nothing else needed.",
-    "Want to say more? Check \u201cAdd a special message\u201d and write a line from you.",
+    "Type their name and their birthday. No year, nothing else needed.",
+    "Want more? Check \u201cAdd a photo, message or Cash App\u201d to add their picture, a line from you, or their $Cashtag so friends can send a birthday gift.",
     "Confirm with the 6-digit code we email you. Then an editor approves it. It goes up on our Facebook page on their birthday and stays on the site for two days.",
 ]
 
 
 def birthday_cards(birthdays):
     return "".join(
-        f'<article class="bday-card" id="bday-{e(b["id"])}"><span class="bday-cake" aria-hidden="true">{CAKE}</span>'
-        f'<span class="caps kicker">{"Happy birthday" if b.get("today", True) else "Happy belated birthday"}</span><h3 class="bday-name">{e(b["name"])}</h3>'
+        f'<article class="bday-card" id="bday-{e(b["id"])}">'
+        + (f'<img class="bday-photo" src="{e(img_src(b["image"]))}" alt="{e(b["name"])}" loading="lazy" referrerpolicy="no-referrer">'
+           if b.get("image") else f'<span class="bday-cake" aria-hidden="true">{CAKE}</span>')
+        + f'<span class="caps kicker">{"Happy birthday" if b.get("today", True) else "Happy belated birthday"}</span><h3 class="bday-name">{e(b["name"])}</h3>'
         + (f'<p class="bday-msg">\u201c{e(b["message"])}\u201d</p>' if b["message"] else "")
-        + (f'<p class="caps bday-from">\u2014 {e(b["by"])}</p>' if b["by"] else "") + "</article>"
+        + (f'<p class="caps bday-from">\u2014 {e(b["by"])}</p>' if b["by"] else "")
+        + (f'<a class="bday-gift" href="https://cash.app/{e(b["cashtag"])}" target="_blank" rel="noopener nofollow">'
+           f'\U0001F381 Send a gift · {e(b["cashtag"])}</a>' if b.get("cashtag") else "") + "</article>"
         for b in birthdays)
 
 
@@ -3977,15 +3988,18 @@ def birthday_rail(cfg, birthdays, title="Birthdays", page=False):
     return rail(e(title), cards + add, more, rid="birthdays", kind="sec bdays")
 
 
-BIRTHDAY_JS = """<script>(()=>{const f=document.getElementById('bday-form');if(!f)return;
+BIRTHDAY_JS = r"""<script>(()=>{const f=document.getElementById('bday-form');if(!f)return;
 const m=f.querySelector('[name=bmonth]'),d=f.querySelector('[name=bday]'),out=f.querySelector('[name=event_date]');
 const box=f.querySelector('.bday-extra'),opt=f.querySelector('[name=add_message]');
+const tag=f.querySelector('[name=cashtag]'),link=f.querySelector('[name=link]');
+function cash(){const t=tag.value.trim().replace(/^\$+/,'');link.value=/^(?=\w*[A-Za-z])\w{1,20}$/.test(t)?'https://cash.app/$'+t:''}
+tag.addEventListener('input',cash);
 function days(){const mo=m.selectedIndex;const n=mo?new Date(2000,mo,0).getDate():31;const keep=d.value;
  d.innerHTML='<option value="">Day</option>'+Array.from({length:n},(_,i)=>`<option>${i+1}</option>`).join('');if(+keep<=n)d.value=keep;set()}
 function set(){const mo=m.selectedIndex,dy=+d.value;out.value=mo&&dy?`2000-${String(mo).padStart(2,'0')}-${String(dy).padStart(2,'0')}`:''}
 function toggle(){box.hidden=!opt.checked;if(opt.checked)box.querySelector('textarea').focus()}
 m.addEventListener('change',days);d.addEventListener('change',set);opt.addEventListener('change',toggle);
-f.addEventListener('reset',()=>setTimeout(()=>{days();box.hidden=true}));days()})();</script>"""
+f.addEventListener('reset',()=>setTimeout(()=>{days();cash();box.hidden=true}));days()})();</script>"""
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -4002,10 +4016,14 @@ def render_birthdays(cfg, birthdays, stories):
         field("who", "Birthday person\u2019s name", req=True, hint="As it should appear, like \u201cGrandma Rose\u201d or \u201cJake Miller\u201d."),
         month,
         '<input type="hidden" name="event_date">',
-        field("add_message", "Add a special message <span class=\"muted\">(optional)</span>", "checkbox"),
+        field("add_message", "Add a photo, message or Cash App <span class=\"muted\">(optional)</span>", "checkbox"),
         '<div class="bday-extra wide" hidden>'
+        + field("photo", "Their photo", "file", hint="One JPG or PNG up to 6 MB. A clear face shot looks best. Only add a photo you have permission to share.")
         + field("summary", "Your message", "textarea", hint="A line or two, up to 300 characters. It shows with their shout-out.").replace('maxlength="2000"', 'maxlength="300" rows="3"').replace(' rows="5"', "")
         + field("name", "From", hint="Who it's from, like \u201cLove, Mom and Dad\u201d or \u201cThe crew at Sample Coffee\u201d.")
+        + field("cashtag", "Their Cash App $Cashtag", hint="Like $JakeMiller. Friends can tap it to send a birthday gift. Only add it if it's theirs (or a parent's, for kids) and they're OK with it.")
+          .replace('maxlength="200"', 'maxlength="21" autocapitalize="off" spellcheck="false" placeholder="$Cashtag" pattern="[$]?[A-Za-z0-9_]*[A-Za-z][A-Za-z0-9_]*" title="Letters, numbers or underscores, up to 20, like $JakeMiller"')
+        + '<input type="hidden" name="link">'
         + "</div>",
         field("email", "Your email", "email", req=True, hint="We email you a 6-digit code to make sure it's really you. Never shown on the site."),
         field("bday_ok", "Yes, post it. I know them and they'd be happy with a public birthday shout-out on Sunny Mansfield "
