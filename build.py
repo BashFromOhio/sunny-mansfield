@@ -2291,7 +2291,8 @@ def newsletter_pop(cfg):
                 f'<div class="nl-body"><h2 class="nl-hed" id="nl-h" tabindex="-1" autofocus>Subscribe free for a chance to win.</h2>'
                 f'<p class="nl-sub">Everyone subscribed by {end:%B} {end.day} is entered to win {e(g["prize"])}. Plus one short, free email {day} with the best of Mansfield and Richland County.</p>'
                 f'{form}<p class="nl-fine">We\'ll email you once to confirm. Unsubscribe anytime. Ohio, 18+. <a class="link" href="{e(rules)}">Rules</a></p>'
-                f'<button class="textbtn nl-no" type="button" data-nl-close>No thanks</button></div></div></dialog>')
+                f'<button class="textbtn nl-no" type="button" data-nl-close>No thanks</button></div></div></dialog>'
+                + newsletter_thanks(cfg, g))
     return (f'<dialog class="nlpop" id="nlpop" aria-labelledby="nl-h"><div class="nl2">'
             f'<button class="close" type="button" data-nl-close aria-label="Close">&times;</button>'
             f'<div class="nl-top"><span class="nl-logo" role="img" aria-label="{e(cfg["site_name"])}">{logo("logo-retro.svg")}</span>'
@@ -2302,6 +2303,27 @@ def newsletter_pop(cfg):
             f'<li><span class="nl-ico" aria-hidden="true">&#9733;</span>Things to do this weekend</li></ul>'
             f'{form}<p class="nl-fine">We\'ll email you once to confirm. Unsubscribe anytime.</p>'
             f'<button class="textbtn nl-no" type="button" data-nl-close>No thanks</button></div></div></dialog>')
+
+
+def newsletter_thanks(cfg, g):
+    """After someone subscribes (beehiiv sends them back with ?subscribed=1): you're entered, now pass it on.
+    Sharing is never an entry or a requirement (Facebook's rules for promotions), just a nice thing to do for a friend."""
+    site = cfg["site_url"].rstrip("/")
+    share = f"{site}/giveaway.html?utm_source=facebook&utm_medium=share&utm_campaign=subscriber-share"
+    text_link = f"{site}/giveaway.html?utm_source=friend&utm_medium=share&utm_campaign=subscriber-share"
+    fb = "https://www.facebook.com/sharer/sharer.php?u=" + urllib.parse.quote(share, safe="")
+    end = datetime.strptime(g["ends"], "%Y-%m-%d")
+    return (f'<dialog class="nlpop" id="nlthanks" aria-labelledby="nlt-h"><div class="nl2">'
+            f'<button class="close" type="button" data-nlt-close aria-label="Close">&times;</button>'
+            f'<div class="nl-top"><span class="nl-logo" role="img" aria-label="{e(cfg["site_name"])}">{logo("logo-retro.svg")}</span>'
+            f'<span class="script">You\'re entered!</span></div>'
+            f'<div class="nl-body"><h2 class="nl-hed" id="nlt-h" tabindex="-1">Thanks for subscribing.</h2>'
+            f'<p class="nl-sub">Your first Sunny Mansfield Weekly lands soon. Know someone who\'d love {e(g["prize"])}? '
+            f'Send them the giveaway before {end:%B} {end.day}.</p>'
+            f'<div class="share"><a class="btn solid" href="{e(fb)}" target="_blank" rel="noopener" data-nlt-fb>Share on Facebook</a>'
+            f'<button class="btn" type="button" data-nlt-send data-url="{e(text_link)}">Text a friend</button></div>'
+            f'<p class="nl-fine">Sharing is optional and doesn\'t change your chances.</p>'
+            f'<button class="textbtn nl-no" type="button" data-nlt-close>Maybe later</button></div></div></dialog>')
 
 
 def newsletter_inline(cfg):
@@ -2576,7 +2598,15 @@ if(nlpop&&nlpop.showModal){const box=nlpop.querySelector('.nl-form');const DAY=8
   sc.src='https://subscribe-forms.beehiiv.com/v3/loader.js';sc.dataset.beehiivForm=box.dataset.form;box.appendChild(sc)};
  const open=()=>{if(nlpop.open)return;load();nlpop.showModal();document.getElementById('nl-h').focus()};
  const snooze=days=>store('nlSnooze',String(Date.now()+days*DAY));
- if(/[?&]subscribed=1/.test(location.search)){snooze(3650);setTimeout(()=>say("You're subscribed! Watch your inbox for good news."),300);
+ if(/[?&]subscribed=1/.test(location.search)){snooze(3650);const thx=document.getElementById('nlthanks');
+  if(thx){setTimeout(()=>{if(!document.querySelector('dialog[open]')){thx.showModal();document.getElementById('nlt-h').focus()}},400);
+   thx.addEventListener('click',async ev=>{if(ev.target.closest('[data-nlt-close]')||ev.target===thx){thx.close();return}
+    if(ev.target.closest('[data-nlt-fb]')&&window.gtag)gtag('event','share',{method:'facebook',content_type:'giveaway'});
+    const b=ev.target.closest('[data-nlt-send]');if(!b)return;const url=b.dataset.url,msg='Free Mansfield good-news email, and every subscriber is entered to win a $50 gift card: ';
+    if(window.gtag)gtag('event','share',{method:'text',content_type:'giveaway'});
+    if(navigator.share){try{await navigator.share({text:msg,url})}catch(_){}return}
+    try{await navigator.clipboard.writeText(msg+url);say('Link copied. Paste it in a text to a friend.')}catch(_){location.href='sms:?&body='+encodeURIComponent(msg+url)}})}
+  else setTimeout(()=>say("You're subscribed! Watch your inbox for good news."),300);
   // Count the signup once per browser: Google Ads conversion plus an Analytics sign_up event.
   if(window.gtag&&!store('nlCounted')){store('nlCounted','1');gtag('event','sign_up',{method:'newsletter'});
    if(window.SM_SIGNUP)gtag('event','conversion',{send_to:window.SM_SIGNUP})}}
@@ -3681,6 +3711,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 <div class="sheet"><div class="stripes" aria-hidden="true"></div>
 {masthead(cfg, site, stories, current="front")}
 <main><h1 class="vh">{e(cfg['site_name'])}: good news from Mansfield and Richland County, Ohio</h1>{note}{ticker(news[:10])}{front}
+{f'<div class="wrap">{newsletter_inline(cfg)}</div>' if newsletter_inline(cfg) else ""}
 {birthday_rail(cfg, birthdays)}
 {happy_tails_box(cfg, dogs)}
 {civic(cfg, businesses) if cfg.get("shop_local_shelf") else ""}
@@ -4754,8 +4785,9 @@ def render_giveaway(cfg, stories):
     body = "".join(f'<h2 class="hed">{e(h)}</h2><p>{e(t).replace("{email}", email)}</p>' for h, t in rules)
     inner = f"""{page_title("Win a gift card", "Sunny Mansfield giveaway rules", f"Subscribe free to the Sunny Mansfield Weekly by {ends} for a chance to win {g['prize']}.")}
 <section class="wrap legaltext"><div class="share"><a class="btn solid" href="{e(join)}">Subscribe free to enter</a></div>{body}</section>"""
-    return shell(cfg, f"Giveaway rules · {cfg['site_name']}", f"Official rules for the Sunny Mansfield gift card giveaway, ending {ends}.",
-                 f"{site}/giveaway.html", inner, stories)
+    return shell(cfg, f"Win {g['prize']} · {cfg['site_name']}",
+                 f"Subscribe free to the Sunny Mansfield Weekly by {ends} for a chance to win. Every subscriber is entered. Official rules inside.",
+                 f"{site}/giveaway.html", inner, stories, image=f"{site}/giveaway-share.jpg")
 
 
 def biz_card(cfg, b):
@@ -6931,7 +6963,7 @@ def main():
     preview = re.sub(r'(["(])/(assets/[\w./-]+\.(jpg|webp|png))', inline, page).replace('<link rel="icon" type="image/svg+xml" href="/brand/mark.svg">\n', "")
     (out / "artifact.html").write_text(preview)
     try:
-        from posts import (make_birthday_invite_image, make_community_feed, make_daily_post, make_post_images,
+        from posts import (make_birthday_invite_image, make_community_feed, make_daily_post, make_giveaway_images, make_post_images,
                            make_quote_feed, make_quote_image, make_series_feed, make_top_story_feed,
                            posted_history, save_posted)
         credit = "sunnymansfield.com"  # the line along the bottom of every post image
@@ -6942,6 +6974,7 @@ def main():
                         lambda s: page_url(cfg, s), note=note, posted=posted)
         make_quote_image(quote, out, credit, note=note)
         make_birthday_invite_image(out, credit, note=note)
+        make_giveaway_images(cfg, out, note=note)
         make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note)
         make_top_story_feed(cfg, stories, out, lambda s: page_url(cfg, s), note=note, posted=posted)
         save_posted(posted, out)
