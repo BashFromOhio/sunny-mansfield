@@ -142,7 +142,8 @@ def test_birthday_shout_out_photo_and_cash_app():
     """A shout-out can carry a photo and a Cash App gift link; the form has both fields."""
     page = (SITE / "birthdays.html").read_text()
     assert 'name="cashtag"' in page and 'name="photo"' in page
-    assert 'class="bday-photo"' in page and 'href="https://cash.app/$SampleMaya"' in page
+    if json.loads((SITE / "health.json").read_text()).get("sample"):  # the sample shout-out only exists in --sample builds
+        assert 'class="bday-photo"' in page and 'href="https://cash.app/$SampleMaya"' in page
 
 
 def test_cashtag_link_only_accepts_real_cashtags():

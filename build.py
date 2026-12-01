@@ -3165,8 +3165,10 @@ def tv_embed(url):
     m = re.search(r"vimeo\.com/(?:video/)?(\d+)", url)
     if m:
         return "video", f"https://player.vimeo.com/video/{m.group(1)}", "", 0
-    if re.search(r"facebook\.com/.+/videos/|fb\.watch/", url):
-        return "video", "https://www.facebook.com/plugins/video.php?show_text=false&href=" + urllib.parse.quote(url, safe=""), "", 0
+    if re.search(r"facebook\.com/(.+/videos/|share/[rv]/|reel/|watch)|fb\.watch/", url):
+        fb = facebook_video(url) or url  # short share links are followed to the video they open
+        return "video", ("https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&href="
+                         + urllib.parse.quote(fb, safe="")), "", 0
     m = re.search(r"open\.spotify\.com/(?:embed/)?(episode|show)/(\w+)", url)
     if m:
         return "frame", f"https://open.spotify.com/embed/{m.group(1)}/{m.group(2)}", "", 232
