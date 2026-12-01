@@ -6536,7 +6536,8 @@ def render_story_page(cfg, s, stories):
                  f'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>')
     elif s.get("fb_video"):  # reels are tall, so the player is phone-shaped and centered
         tall = "/reel/" in s["fb_video"]
-        src = ("https://www.facebook.com/plugins/video.php?show_text=false&width=" + ("480" if tall else "720")
+        # autoplay=true starts the clip from the beginning as the page opens (browsers keep it muted until tapped)
+        src = ("https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&width=" + ("480" if tall else "720")
                + "&href=" + urllib.parse.quote(s["fb_video"], safe=""))
         media = (f'<div class="photo video fb{" tall" if tall else ""}"><iframe src="{e(src)}" title="{e(s["title"])}" scrolling="no" '
                  f'allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe></div>')
