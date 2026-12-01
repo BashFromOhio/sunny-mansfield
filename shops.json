@@ -1,5 +1,5 @@
 {
- "_how": "Shop Local page (shop.html). Each shop with a 'shopify' domain refreshes its products from that store on every build; the 'products' list here is the fallback snapshot. Buy links: put a Shopify Collabs or affiliate link in 'collab_url' (the Visit the shop button) and per product in 'collab_links' {handle: link}; 'link_params' (like 'ref=sunnymansfield') is added to every other product link. Empty means the normal store link.",
+ "_how": "Shop Local page (shop.html). Each shop with a 'shopify' domain refreshes its products from that store on every build; the 'products' list here is the fallback snapshot. Buy links: put a Shopify Collabs or affiliate link in 'collab_url' (the Visit the shop button) and per product in 'collab_links' {handle: link}; 'link_params' (like 'ref=sunnymansfield') is added to every other product link. Empty means the normal store link. 'origin' and 'badge' label the shop (like 'Mansfield native'); 'maker_line' finishes the sentence 'From <shop>, ...' on the scent of the day; 'scent_notes' {scent key: a few lines} are the write-ups shown with each day's Scent of the day.",
  "shops": [
   {
    "name": "Thesoyala",
@@ -10,10 +10,10 @@
    "collab_url": "",
    "collab_links": {},
    "link_params": "",
-   "town": "Dayton, Ohio",
+   "town": "Poured in Dayton, Ohio",
    "category": "Candles & home",
    "tagline": "Scent, unrushed.",
-   "about": "Soy candles hand-poured in small batches in Ohio, with wooden wicks that crackle softly as they burn. Pair them with wax melts for gentle, flameless fragrance, or join a candle-making class and pour your own.",
+   "about": "Thesoyala is run by a Mansfield native who now hand-pours her soy candles in small batches in Dayton, Ohio. The candles burn on wooden wicks that crackle softly, and the wax melts give the same scents without a flame. She also teaches candle-making classes where you pour your own.",
    "image": "/assets/shops/thesoyala.jpg",
    "events": [
     {
@@ -367,7 +367,41 @@
      "available": true,
      "image": "https://cdn.shopify.com/s/files/1/0507/7054/2741/files/0012-895612711193035311.jpg?v=1794775934"
     }
-   ]
+   ],
+   "origin": "Mansfield native",
+   "badge": "Mansfield native",
+   "scent_notes": {
+    "baccarat": "A rich, glamorous scent with a warm amber-and-wood feel, the kind that makes a room smell dressed up. A nice pick for an evening in.",
+    "bananabread": "Smells like a loaf cooling on the counter: ripe banana, a little brown sugar, a little spice. Cozy for a slow Saturday morning.",
+    "beachlinen": "Fresh sheets on a breezy day by the water. Clean and light, good for a bedroom or a guest room.",
+    "bergamot": "Bright citrus with a soft floral edge, the note you know from Earl Grey tea. Crisp and grown-up, good for a home office.",
+    "blackberry": "Juicy, dark and sweet, like berries picked off the vine in late summer. A cheerful wax melt for the kitchen.",
+    "blackraspberryvanilla": "Tart black raspberry softened with creamy vanilla. Sweet without being sugary, and an easy crowd-pleaser.",
+    "brandiedpear": "Ripe pear warmed with a splash of brandy. Mellow and a little festive, made for cold evenings.",
+    "butterscotchbourbon": "Buttery caramel with a smooth bourbon finish. Warm and rich, a good fit for a den or a reading chair.",
+    "caramelapple": "A fall-festival treat in a jar: crisp apple wrapped in warm caramel. One of the coziest scents she makes.",
+    "cleancotton": "That just-folded-laundry smell. Simple, fresh and easy to live with in any room of the house.",
+    "cranberry": "Tart, bright cranberry, the scent of a holiday table. A classic for December.",
+    "cranberryprosecco": "Tart cranberry with a sparkling, bubbly lift. Festive and fun, made for a holiday get-together.",
+    "darkorchard": "Deep, dark fruit from the end of the harvest. Moody and warm, good for a long night in.",
+    "freshoutthedryer": "Warm, fluffy towels straight out of the dryer. Clean and comforting, great for a laundry room or bathroom.",
+    "honeybourbon": "Golden honey with a warm bourbon note. Sweet, smooth and a little sophisticated.",
+    "lavender": "Classic soft lavender, calm and floral. A favorite for winding down at bedtime.",
+    "lemonpoundcake": "Buttery cake with a bright lemon glaze. Sunny and sweet, it makes a kitchen smell like baking day.",
+    "mahoganyteakwood": "Warm, polished woods with a deep, smooth finish. A rich wax melt that suits a living room or man cave.",
+    "oceanbreeze": "Cool, salty air off the water. Fresh and airy, like opening a window in summer.",
+    "orange": "Bright, juicy orange peel. A cheerful pick-me-up for a gray Ohio afternoon.",
+    "patchouli": "Earthy and deep with an herbal warmth. A grounding scent for people who like something different.",
+    "pinacolada": "Coconut and pineapple, vacation in a wax melt. A little sunshine for the middle of winter.",
+    "pinksugar": "Sweet and sugary like cotton candy at the county fair. Fun and playful.",
+    "pinksugarcrystals": "Sparkly, sweet and sugary, a candy-shop scent that's bright and fun.",
+    "saffroncedarwood": "Warm spice over smooth cedarwood. Rich and a little exotic, great for an evening.",
+    "sweetpotato": "Like sweet potato casserole fresh out of the oven, warm and gently spiced. Pure Thanksgiving comfort.",
+    "toastedpumpkinspice": "Pumpkin with warm cinnamon-and-clove spice, toasted just right. The fall favorite.",
+    "whitesagelavender": "Herbal white sage with soft lavender. Clean and calming, a nice reset for the house.",
+    "woodlandberriessage": "Wild berries with a sprig of herbal sage, like a walk in the woods. Fruity and fresh at once."
+   },
+   "maker_line": "a Mansfield native whose candles are hand-poured in Dayton, Ohio"
   }
  ]
 }
