@@ -2044,9 +2044,21 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
                   + ART["good"] + """</svg>';i.replaceWith(a)},true);""")
 
 
-def google_head(cfg):
+# Pages that never carry AdSense: forms, sign-ups, rules and legal pages. Google's policies don't allow ads on screens
+# without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
+NO_AD_PAGES = {"submit.html", "birthdays.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
+               "send-a-story.html", "write.html", "giveaway.html", "given.html", "advertise.html", "admin.html", "404.html",
+               "partners.html", "start.html"}
+
+
+def ads_allowed(url, index=True):
+    """AdSense goes only on pages with real content that search engines may index."""
+    return bool(index) and urllib.parse.urlparse(url).path.rsplit("/", 1)[-1] not in NO_AD_PAGES
+
+
+def google_head(cfg, ads=True):
     """Search Console's ownership tag, the Google tag for Google Ads and Analytics, and the AdSense script, when config.json has them.
-    google_tag can hold several IDs separated by commas, like "G-XXXX, AW-1234"."""
+    google_tag can hold several IDs separated by commas, like "G-XXXX, AW-1234". ads=False leaves the AdSense script out."""
     out = ""
     if cfg.get("google_site_verification"):
         out += f'\n<meta name="google-site-verification" content="{e(cfg["google_site_verification"])}">'
@@ -2065,7 +2077,7 @@ def google_head(cfg):
                 + "</script>")
     out += visit_counter(cfg)
     pub = adsense_pub(cfg)
-    if pub:
+    if pub and ads:
         out += (f'\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-{e(pub)}" '
                 f'crossorigin="anonymous"></script>')
     return out
@@ -2114,7 +2126,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{e(image)}">
 {jsonld(data) if data else ""}
 <link rel="icon" type="image/svg+xml" href="/brand/mark.svg"><link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
-<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{google_head(cfg)}
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{google_head(cfg, ads_allowed(url, index))}
 <link rel="alternate" type="application/rss+xml" title="{e(cfg['site_name'])}" href="{e(cfg['site_url'].rstrip('/'))}/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">
@@ -6684,12 +6696,21 @@ AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-Searc
            "Amazonbot", "Meta-ExternalAgent", "MistralAI-User", "YouBot", "CCBot"]
 
 
-def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=(), funds=(), homes=(), videos=()):
-    """robots.txt, sitemap.xml, news-sitemap.xml and llms.txt: how search engines and AI assistants find the paper."""
+def mark_thin(path):
+    """Turn an already-built page into noindex,follow and take the AdSense script off it."""
+    t = path.read_text()
+    t = re.sub(r'<meta name="robots" content="[^"]*">', '<meta name="robots" content="noindex,follow">', t, count=1)
+    t = re.sub(r'\n<script async src="https://pagead2\.googlesyndication\.com/[^"]*" crossorigin="anonymous"></script>', "", t)
+    path.write_text(t)
+
+
+def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=(), funds=(), homes=(), videos=(), thin=()):
+    """robots.txt, sitemap.xml, news-sitemap.xml and llms.txt: how search engines and AI assistants find the paper.
+    thin lists section pages that have nothing posted yet; they stay out of the sitemap."""
     site = cfg["site_url"].rstrip("/")
     now = datetime.now(timezone.utc)
     day = lambda d: d.strftime("%Y-%m-%d")
-    urls = [(f"{site}/{p}", day(now), f, pr) for p, f, pr in PAGES if p != "advertise.html" or ads_open(cfg)]
+    urls = [(f"{site}/{p}", day(now), f, pr) for p, f, pr in PAGES if (p != "advertise.html" or ads_open(cfg)) and p not in thin]
     if giveaway_cfg(cfg):
         urls.append((f"{site}/giveaway.html", day(now), "weekly", "0.5"))
     urls += [(page_url(cfg, s), day(s["date"]), "weekly", "0.7") for s in stories if indexable(s)]
@@ -6877,8 +6898,9 @@ def main():
     dogs = fetch_shelter_dogs(cfg, args.sample)
     flyers, listings = got["flyers"], got["listings"]
     # Newest spotlights first; the example businesses only fill in until real ones arrive.
+    # The example businesses only show in --sample previews: placeholder pages on the live site read as thin content.
     real = list(reversed(got["spotlights"])) + [b for b in businesses if not b.get("sample")]
-    businesses = real + [b for b in businesses if b.get("sample")][:max(0, 3 - len(real))]
+    businesses = real + ([b for b in businesses if b.get("sample")][:max(0, 3 - len(real))] if args.sample else [])
     for b in businesses:
         b.setdefault("slug", slug(b["name"]))
     out = Path(args.out)
@@ -6999,7 +7021,16 @@ def main():
         if any(town_items(name, stories, businesses, got["fundraisers"])):
             live_towns.append(name)
     (out / "events.html").write_text(rebase(render_events(cfg, flyers, stories)))
-    write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos)
+    # Section pages with nothing posted yet are just a "Be the first to post" box. Keep them out of search and the
+    # sitemap, with no ads, until they have listings (Google counts empty pages as thin content).
+    today = eastern().date()
+    upcoming = [f for f in flyers if f.get("day") and (f["day"].date() if isinstance(f["day"], datetime) else f["day"]) >= today]
+    thin = [page for page, items in (("fundraisers.html", got["fundraisers"]), ("free.html", listings), ("jobs.html", got["jobs"]),
+                                      ("homes.html", got["homes"]), ("watch.html", videos), ("events.html", upcoming),
+                                      ("businesses.html", businesses)) if not items]
+    for page in thin:
+        mark_thin(out / page)
+    write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos, thin)
     localize_photos(cfg, out)
     check_seo(out)
     write_health(out, stories, args.sample)
