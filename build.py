@@ -1450,6 +1450,14 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .bday-card.add .kicker,.bday-card.add .bday-from{color:var(--tertiary)}
 .bday-card.add .plus{width:56px;height:56px;border-radius:50%;background:var(--tertiary);color:var(--secondary);display:grid;place-items:center;font:700 34px/1 var(--sans)}
 .bday-acts{justify-content:center;width:100%}.bday-acts .btn{flex:0 1 280px}
+/* Shout-Outs banner beside the logo: two colors only */
+.so-banner{display:flex;align-items:center;gap:18px;max-width:728px;min-height:90px;box-sizing:border-box;padding:14px 22px;background:var(--secondary);color:var(--tertiary);text-decoration:none}
+.so-banner:hover{background:var(--secondary-dk)}
+.so-plus{flex:0 0 auto;width:56px;height:56px;border-radius:50%;background:var(--tertiary);color:var(--secondary);display:grid;place-items:center;font:700 34px/1 var(--sans)}
+.so-btext{display:grid;gap:4px;min-width:0}
+.so-kinds,.so-sub{color:var(--tertiary);font-size:11px;letter-spacing:.14em}
+.so-big{font:700 clamp(24px,2.6vw,32px)/1.05 var(--serif);color:var(--tertiary)}
+@media (max-width:700px){.so-banner{gap:12px;padding:12px 14px;min-height:0}.so-plus{width:42px;height:42px;font-size:26px}.so-big{font-size:22px}.so-kinds{font-size:9.5px;letter-spacing:.1em}.so-sub{font-size:9.5px}}
 /* Shout-Outs tab (shoutouts.html) */
 .so-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:8px;margin-bottom:36px}
 @media (max-width:600px){.so-cats{grid-template-columns:1fr 1fr;gap:10px}.so-tile{padding:16px 14px}.so-tile .hed{font-size:18px}}
@@ -2265,6 +2273,15 @@ NAV = [("front", "Front page"), ("events.html", "Events"), ("sports.html", "Spor
 NAV_ALIAS = {"index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
+def shoutout_banner(cfg, site):
+    """The top banner beside the logo while the A1 spot is unsold: flat orange and cream, every kind of shout-out."""
+    kinds = "Birthdays · Anniversaries · Congrats · Thank-yous · New babies · In memory"
+    return (f'<aside class="adrow" aria-label="From Sunny Mansfield"><a class="so-banner" href="{e(site)}/shoutouts.html">'
+            f'<span class="so-plus" aria-hidden="true">+</span><span class="so-btext">'
+            f'<span class="caps so-kinds">{e(kinds)}</span><span class="so-big">Send a shout-out</span>'
+            f'<span class="caps so-sub">Free · On the site and Facebook</span></span></a></aside>')
+
+
 def masthead(cfg, site, stories, quote=None, current=""):
     now = datetime.now(timezone.utc)
     today = f'<span class="dow">{now.strftime("%A")}, </span>{now.strftime("%B %-d, %Y")}'
@@ -2272,6 +2289,8 @@ def masthead(cfg, site, stories, quote=None, current=""):
     on = lambda key: ' class="on" aria-current="page"' if key == current else ""
     links = "".join(f'<a href="{e(site)}/{"" if key == "front" else key}"{on(key)}>{e(label)}</a>' for key, label in NAV)
     ad = banner(cfg, "A1").replace('class="wrap adrow"', 'class="adrow"', 1)
+    if not ad:  # no paid top banner yet: our two-color Shout-Outs banner
+        ad = shoutout_banner(cfg, site)
     week = sum(1 for s in stories if s["date"] > now - timedelta(days=7))  # the paper keeps three weeks; say only this week's
     return f"""<header>
 <div class="topbar"><div class="wrap topbar-in"><span class="caps">{today}</span>
