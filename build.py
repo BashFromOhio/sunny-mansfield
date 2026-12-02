@@ -77,7 +77,7 @@ SECTION_RULES = [
                 r"retire(e|es|d|ment)?\b|centenarian|100th birthday|(9\d|1\d\d)(th)? birthday|older adults|"
                 r"aging\b|grandparents?\b|veterans?\b(?! (coach|chef|player|teacher|owner|journalist))|nursing homes?\b|assisted living)"),
     ("biz", r"business|grand opening|ribbon cutting|shop\b|store|restaurant|cafe|bakery|brewery|"
-            r"owner|entrepreneur|downtown mansfield|chamber|hiring|expan|small business|boutique"),
+            r"owner|entrepreneur|downtown mansfield|chamber|hiring|small business|boutique"),
     ("hoods", r"neighborhood|block party|residents|ocie hill|north end|woodland|springmill|"
               r"madison|lexington|ontario|bellville|shelby|butler|lucas|plymouth|shiloh|"
               r"crestline|mifflin|clear fork|lexington|street"),
@@ -112,6 +112,8 @@ OBIT_TAG = rx(r"obituar|\bobits?\b|death notice|funeral|cremation|mortuary|legac
 NEG, POS, LIFE, VOTE = rx(NEGATIVE), rx(POSITIVE), rx(LIFE_HINTS), rx(VOTING)
 NEAR, AWAY = rx(LOCAL), rx(OTHER_MANSFIELD)
 RULES = [(key, rx(p)) for key, p in SECTION_RULES]
+# Hospitals, clinics and doctors aren't Local Business news even when they "expand" or are "hiring": they go to Good News.
+HEALTH = rx(r"hospital|ohiohealth|avita|medical|health ?care|physician|surgeon|surg(ery|ical)|clinic\b|patients?\b|\bdo\b,|\bmd\b")
 
 
 def classify(story, forced=None):
@@ -126,6 +128,8 @@ def classify(story, forced=None):
         return None  # another Mansfield, or a wide-search story that never names a local place
     for key, pattern in RULES:
         if pattern.search(text):
+            if key == "biz" and HEALTH.search(text):
+                continue
             # Garage sales are useful even when they aren't "uplifting".
             if key == "sales" or POS.search(text):
                 return key
