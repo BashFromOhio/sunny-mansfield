@@ -1868,6 +1868,20 @@ body{margin:0}
 .navbar .navgroup a{letter-spacing:.1em}
 @media (min-width:1241px) and (max-width:1399px){.navbar .navgroup a,.navbar .navbtn{padding-inline:5px}}
 @media (min-width:1400px){.navbar .navgroup a{padding-inline:10px}}
+/* drop-down groups in the main menu (placed by NAV_JS, fixed so the scrolling strip never clips them) */
+.navbar .navdrop{display:flex;align-items:center;gap:6px;padding:15px 12px 13px;border:0;background:none;color:var(--text);font:inherit;font-size:11.5px;letter-spacing:.1em;text-transform:inherit;cursor:pointer;white-space:nowrap}
+.navbar .navdrop:hover,.navbar .navdrop[aria-expanded=true]{color:var(--secondary)}
+.navbar .navdrop.on{background:var(--secondary);color:#fff}
+.navdrop .caret{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transition:transform .15s}
+.navdrop[aria-expanded=true] .caret{transform:rotate(180deg)}
+.navmenu{position:fixed;z-index:60;min-width:200px;display:grid;background:var(--tertiary);border:1px solid var(--border-subtle);border-top:3px solid var(--secondary);box-shadow:0 14px 30px -12px rgba(0,0,0,.25);padding:6px 0}
+.navmenu[hidden]{display:none}
+.navmenu a{display:block;padding:11px 18px;color:var(--text);text-decoration:none;font-size:12px;letter-spacing:.1em;white-space:nowrap}
+.navmenu a:hover,.navmenu a:focus-visible{background:var(--surface);color:var(--secondary)}
+.navmenu a.on{color:var(--secondary)}
+@media (min-width:900px){.navbar .navgroup a,.navbar .navdrop{padding-inline:16px}}
+.nl-short{display:none}
+@media (max-width:600px){.nl-long{display:none}.nl-short{display:inline}.navbar .navgroup a,.navbar .navdrop{padding-inline:7px;font-size:10.5px;letter-spacing:.06em}.navbar .navdrop{gap:4px}}
 .sl-ph{display:block;aspect-ratio:1/1;background:var(--surface);position:relative;overflow:hidden}
 .sl-ph img{width:100%;height:100%;object-fit:cover;display:block}
 .sl-card.out .sl-ph img{opacity:.55}
@@ -2267,9 +2281,13 @@ def card(cfg, s, front=False):
 # Main menu, in the order most news sites use: home, then the reading sections (most visited first),
 # then the community marketplace grouped together, then giving. About, Join the team and Advertise
 # sit in the top bar, where readers expect "about the paper" links; Submit news is the button.
-NAV = [("front", "Front page"), ("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"),
-       ("shoutouts.html", "Shout-Outs"), ("watch.html", "Watch Mansfield"), ("pets.html", "Adopt-a-Paw"), ("businesses.html", "Businesses"),
-       ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"), ("free.html", "Free Stuff"), ("fundraisers.html", "Donate")]
+# Five top items so the whole menu fits; the rest sit in small drop-down lists.
+NAV = [("front", "Front page"),
+       ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield")]),
+       ("shoutouts.html", "Shout-Outs"),
+       ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
+                        ("free.html", "Free Stuff")]),
+       ("Community", [("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
 NAV_ALIAS = {"index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
@@ -2282,12 +2300,39 @@ def shoutout_banner(cfg, site):
             f'<span class="caps so-sub">Free · On the site and Facebook</span></span></a></aside>')
 
 
+SHORT_LABEL = {"Marketplace": '<span class="nl-long">Marketplace</span><span class="nl-short">Market</span>'}  # phones
+NAV_JS = r"""<script>(()=>{const bs=[...document.querySelectorAll('.navbar .navdrop')];if(!bs.length)return;let open=null,t=0;
+const fine=matchMedia('(hover:hover) and (pointer:fine)');
+function place(b,m){const r=b.getBoundingClientRect();m.style.top=r.bottom+'px';const w=m.offsetWidth;m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px'}
+function close(){if(!open)return;open.b.setAttribute('aria-expanded','false');open.m.hidden=true;open=null}
+function show(b){const m=document.getElementById(b.getAttribute('aria-controls'));if(open&&open.b===b)return;close();m.hidden=false;place(b,m);b.setAttribute('aria-expanded','true');open={b,m}}
+bs.forEach(b=>{const m=document.getElementById(b.getAttribute('aria-controls'));
+ b.addEventListener('click',()=>{open&&open.b===b&&!fine.matches?close():show(b)});
+ [b,m].forEach(x=>{x.addEventListener('pointerenter',()=>{if(!fine.matches)return;clearTimeout(t);show(b)});
+  x.addEventListener('pointerleave',()=>{if(!fine.matches)return;t=setTimeout(close,220)})})});
+document.addEventListener('click',ev=>{if(open&&!ev.target.closest('.navdrop,.navmenu'))close()});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&open){const b=open.b;close();b.focus()}});
+addEventListener('resize',close);addEventListener('scroll',()=>{if(open)place(open.b,open.m)},{passive:true});
+const ng=document.querySelector('.navbar .navgroup');if(ng)ng.addEventListener('scroll',close,{passive:true})})();</script>"""
+
+
 def masthead(cfg, site, stories, quote=None, current=""):
     now = datetime.now(timezone.utc)
     today = f'<span class="dow">{now.strftime("%A")}, </span>{now.strftime("%B %-d, %Y")}'
     current = NAV_ALIAS.get(current, current)
     on = lambda key: ' class="on" aria-current="page"' if key == current else ""
-    links = "".join(f'<a href="{e(site)}/{"" if key == "front" else key}"{on(key)}>{e(label)}</a>' for key, label in NAV)
+    href = lambda key: f'{e(site)}/{"" if key == "front" else key}'
+    links = menus = ""
+    for n, (key, val) in enumerate(NAV):
+        if isinstance(val, str):
+            label = '<span class="nl-long">Front page</span><span class="nl-short">Home</span>' if key == "front" else e(val)
+            links += f'<a href="{href(key)}"{on(key)}>{label}</a>'
+            continue
+        here = any(k == current for k, _ in val)
+        items = "".join(f'<a href="{href(k)}"{on(k)}>{e(t)}</a>' for k, t in val)
+        links += (f'<button class="navdrop{" on" if here else ""}" type="button" aria-expanded="false" aria-controls="nav-{n}">'
+                  f'{SHORT_LABEL.get(key, e(key))}<span class="caret" aria-hidden="true"></span></button>')
+        menus += f'<div class="navmenu caps" id="nav-{n}" hidden>{items}</div>'  # outside the strip, so its fade mask can't hide it
     ad = banner(cfg, "A1").replace('class="wrap adrow"', 'class="adrow"', 1)
     if not ad:  # no paid top banner yet: our two-color Shout-Outs banner
         ad = shoutout_banner(cfg, site)
@@ -2304,8 +2349,8 @@ def masthead(cfg, site, stories, quote=None, current=""):
 </div>
 <nav class="navbar" aria-label="Main"><div class="wrap strip caps">
 <div class="navgroup">{links}</div>
-<a class="navcta" href="{e(site)}/submit.html"{' aria-current="page"' if current == "submit.html" else ""}>Submit news</a></div></nav>
-</header>
+<a class="navcta" href="{e(site)}/submit.html"{' aria-current="page"' if current == "submit.html" else ""}>Submit news</a></div></nav>{menus}
+</header>{NAV_JS}
 <aside class="about" id="about" role="dialog" aria-labelledby="about-h" hidden>
 <button class="close" type="button" data-about-close aria-label="Close">&times;</button>
 <span class="script">Welcome, neighbor!</span><h2 class="hed" id="about-h">Why Sunny Mansfield?</h2>
