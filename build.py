@@ -539,7 +539,7 @@ SECTION_BY_LABEL = {**{n.lower(): k for k, n in SECTIONS}, "cool research": "goo
                     "event flyer": "flyer", "free stuff": "market", "buy & sell": "market", "buy and sell": "market",
                     "job": "job", "jobs": "job", "home for rent or sale": "home", "home": "home", "homes": "home",
                     "athlete spotlight": "athlete", "bracket": "bracket", "fundraiser": "fund",
-                    "headline": "headline", "link": "link", "birthday": "birthday", "hide": "hide"}
+                    "headline": "headline", "link": "link", "birthday": "birthday", "shout-out": "shoutout", "hide": "hide"}
 FUND_DAYS = 90  # fundraisers without an end date come down after this
 MAX_PHOTOS = 10  # photos per post: the first leads the story, all of them make the gallery on its page
 ATHLETE_FACTS = ("Sport", "School", "Class of")  # folded into the summary by the submit form
@@ -662,7 +662,7 @@ def fetch_published(config):
 def load_submissions(config, sample):
     """Approved posts: from Supabase on the live site, from sample_submissions.csv in the preview."""
     got = {"stories": [], "spotlights": [], "flyers": [], "listings": [], "jobs": [], "brackets": [], "fundraisers": [],
-           "headlines": [], "links": [], "birthdays": [], "homes": [], "hidden": []}
+           "headlines": [], "links": [], "birthdays": [], "shoutouts": [], "homes": [], "hidden": []}
     try:
         if sample:
             rows = list(csv.reader(io.StringIO((HERE / "sample_submissions.csv").read_text())))
@@ -780,6 +780,13 @@ def load_submissions(config, sample):
                                      "message": clean(row["summary"], 300), "by": clean(row["name"], 80), "date": date,
                                      "today": on == today, "image": image, "cashtag": "$" + cash.group(1) if cash else ""})
             continue
+        if section == "shoutout":  # anniversaries, congrats, thank-yous, new babies, in memory: up for two weeks
+            if date + timedelta(days=SHOUTOUT_DAYS) < now:
+                continue
+            cat = SHOUTOUT_BY_NAME.get(row["role"].strip().lower(), "congrats")
+            got["shoutouts"].append({"id": sid, "cat": cat, "name": clean(row["title"], 80), "message": clean(row["summary"], 500),
+                                     "by": clean(row["name"], 80), "date": date, "image": image})
+            continue
         if section == "link":  # an editor pasted an article link; it becomes a regular news story
             got["links"].append({"link": row["link"], "title": row["title"], "summary": row["summary"],
                                  "section": row["business"], "date": date})
@@ -832,6 +839,7 @@ def load_submissions(config, sample):
     got["listings"].sort(key=lambda x: x["date"], reverse=True)
     got["listings"].sort(key=lambda x: bool(x.get("given")))  # given-away posts sink to the bottom, greyed out
     got["birthdays"].sort(key=lambda b: (not b["today"], b["date"]))  # today's first, then yesterday's
+    got["shoutouts"].sort(key=lambda x: x["date"], reverse=True)
     note("Community: " + ", ".join(f"{len(v)} {k}" for k, v in got.items()))
     return got
 
@@ -1442,6 +1450,23 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .bday-card.add .kicker,.bday-card.add .bday-from{color:var(--tertiary)}
 .bday-card.add .plus{width:56px;height:56px;border-radius:50%;background:var(--tertiary);color:var(--secondary);display:grid;place-items:center;font:700 34px/1 var(--sans)}
 .bday-acts{justify-content:center;width:100%}.bday-acts .btn{flex:0 1 280px}
+/* Shout-Outs tab (shoutouts.html) */
+.so-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:8px;margin-bottom:36px}
+@media (max-width:600px){.so-cats{grid-template-columns:1fr 1fr;gap:10px}.so-tile{padding:16px 14px}.so-tile .hed{font-size:18px}}
+.so-tile{display:grid;gap:6px;align-content:start;padding:20px 18px;border-radius:18px;background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);
+  color:var(--text);text-decoration:none;box-shadow:0 10px 30px -14px rgba(120,52,16,.35);transition:transform .2s ease}
+.so-tile:hover{transform:translateY(-3px)}
+.so-tile .so-emoji{font-size:30px;line-height:1}
+.so-tile .hed{font:700 20px/1.2 var(--serif)}
+.so-tile .dek{font:400 14px/1.45 var(--sans);color:var(--text-2)}
+.so-tile .more-link{color:var(--secondary)}
+.so-icon{font-size:28px;line-height:1}
+.so-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.so-chip{border:2px solid var(--secondary);background:none;color:var(--secondary);border-radius:999px;padding:7px 14px;font:700 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.so-chip[aria-pressed=true]{background:var(--secondary);color:var(--tertiary)}
+.so-latest{margin-top:36px}.so-latest + .formbox{margin-top:36px}
+.so-latest .bday-grid{margin-top:4px}
+.so-memory{background:linear-gradient(160deg,#f7f5f2 0%,#e9e4dd 100%)}.so-memory .kicker{color:var(--text-2)}.so-memory .bday-cake{background:var(--text-2)}
 .bday-date{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
 .bday-extra{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:16px;background:var(--surface)}
 
@@ -2078,7 +2103,7 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
 
 # Pages that never carry AdSense: forms, sign-ups, rules and legal pages. Google's policies don't allow ads on screens
 # without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
-NO_AD_PAGES = {"submit.html", "birthdays.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
+NO_AD_PAGES = {"submit.html", "birthdays.html", "shoutouts.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
                "send-a-story.html", "write.html", "giveaway.html", "given.html", "advertise.html", "admin.html", "404.html",
                "partners.html", "start.html"}
 
@@ -2235,9 +2260,9 @@ def card(cfg, s, front=False):
 # then the community marketplace grouped together, then giving. About, Join the team and Advertise
 # sit in the top bar, where readers expect "about the paper" links; Submit news is the button.
 NAV = [("front", "Front page"), ("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"),
-       ("watch.html", "Watch Mansfield"), ("pets.html", "Adopt-a-Paw"), ("businesses.html", "Businesses"),
+       ("shoutouts.html", "Shout-Outs"), ("watch.html", "Watch Mansfield"), ("pets.html", "Adopt-a-Paw"), ("businesses.html", "Businesses"),
        ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"), ("free.html", "Free Stuff"), ("fundraisers.html", "Donate")]
-NAV_ALIAS = {"index.html": "front", "write.html": "students.html", "send-a-story.html": "students.html"}
+NAV_ALIAS = {"index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
 def masthead(cfg, site, stories, quote=None, current=""):
@@ -2558,7 +2583,7 @@ def join_in(cfg):
     "Services & Membership" list, minus paywalls and accounts)."""
     site = cfg["site_url"].rstrip("/")
     items = [("start.html", "Start here"), ("submit.html", "Share good news"), ("submit.html#flyer", "Post an event"),
-             ("submit.html#job", "Post a job"), ("submit.html#free", "Give away free stuff"), ("birthdays.html", "Birthday shout-outs"),
+             ("submit.html#job", "Post a job"), ("submit.html#free", "Give away free stuff"), ("shoutouts.html", "Shout-Outs"),
              ("partners.html", "Become a Sunny Partner"), ("rules.html", "Join the team"), ("write.html", "Student writers")]
     if ads_open(cfg):
         items.append(("advertise.html", "Advertise"))
@@ -2691,6 +2716,7 @@ FIRST_POST = {  # what an empty spot asks for: label, where the form is, button,
     "funds": ("Fundraisers", "submit.html#fundraiser", "Share a fundraiser", "Medical bills, team trips, fire recovery and special causes."),
     "events": ("Local events", "submit.html#flyer", "Post your flyer", "Concerts, fish fries, festivals, games and church suppers."),
     "birthday": ("Birthdays", "birthdays.html#form", "Send a shout-out", "Know someone celebrating? We'll wish them a happy birthday here and on Facebook, free."),
+    "shoutout": ("Shout-Outs", "shoutouts.html#form", "Send a shout-out", "An anniversary, a big win, a thank-you, a new baby or someone you miss."),
     "students": ("Student Voices", "submit.html#student", "Write for Student Voices", "A CTE program spotlight, a yearbook throwback, a game from an athlete's eyes."),
     "pets": ("Adopt-a-Paw", "submit.html", "Send your adoption story", "Adopted a dog from the Richland County shelter? Send us your adoption story and a photo."),
     "watch": ("Watch Mansfield", "submit.html", "Send us your video", "A podcast, a local show, a highlight reel. Mansfield made, Mansfield watched."),
@@ -2908,13 +2934,13 @@ AD_SPOT = {s["spot"]: s for s in AD_SPOTS}
 # While ads are paused, each spot keeps its size and shows one of our own promos instead.
 # (script, headline, line, link, button). Banners use their spot; cards take turns through PROMO_CARDS.
 PROMO = {
-    "A1": ("Happy birthday!", "Birthday shout-outs", "Free! We wish them a happy birthday on the site and Facebook.", "birthdays.html#form", "Send a shout-out"),
     "A4": ("Pass it on!", "Know a neighbor doing great things?", "Tell us in a few lines and add a photo.", "submit.html", "Submit good news"),
     "A5": ("Game on!", "Spotlight an athlete", "A big game, a personal best, a kid who never quits.", "submit.html#athlete", "Spotlight an athlete"),
 }
+# "Now hiring?" rides only at the end of the Now hiring shelf, never in Free Stuff or the news shelves.
+JOB_PROMO = ("Now hiring?", "Post a job free", "Applicants reply without seeing your email.", "submit.html#job", "Post a job")
 PROMO_CARDS = [
     ("Free to a good home", "Give away free stuff", "Neighbors message you privately.", "submit.html#free", "Give something away"),
-    ("Now hiring?", "Post a job free", "Applicants reply without seeing your email.", "submit.html#job", "Post a job"),
     ("Shop local!", "Get a free business spotlight", "Your own page with your photo and story.", "submit.html#spotlight", "Get a spotlight"),
     ("What's happening?", "Post your event flyer", "It rides the front page until the big day.", "submit.html#flyer", "Post a flyer"),
 ]
@@ -2923,15 +2949,15 @@ PROMO_CARDS = [
 def promo_banner(cfg, spot):
     site = cfg["site_url"].rstrip("/")
     script, title, line, href, cta = PROMO[spot]
-    hot = " hot" if spot == "A1" else ""  # the top banner (birthday shout-outs) is solid orange
+    hot = ""
     return (f'<aside class="wrap adrow" aria-label="From Sunny Mansfield"><a class="adbanner promo{hot}" href="{e(site)}/{href}">'
             f'<span class="ptext"><span class="script">{e(script)}</span><span class="retro">{e(title)}</span>'
             f'<span class="adtext">{e(line)}</span></span><span class="btn solid sm">{e(cta)}</span></a></aside>')
 
 
-def promo_card(cfg, i, flyer=False):
+def promo_card(cfg, i, flyer=False, card=None):
     site = cfg["site_url"].rstrip("/")
-    script, title, line, href, cta = PROMO_CARDS[i % len(PROMO_CARDS)]
+    script, title, line, href, cta = card or PROMO_CARDS[i % len(PROMO_CARDS)]
     if flyer:
         return (f'<a class="slide flyer add evad promo" href="{e(site)}/{href}"><span class="flyer-img"><span class="script">{e(script)}</span></span>'
                 f'<span class="hed">{e(title)}</span><span class="dek">{e(line)}</span></a>')
@@ -3693,7 +3719,8 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
         front = magazine(cfg, top, also, watch_entries(cfg.get("watch") or []), tabs)
     grid = "".join(card(cfg, s, front=s["id"] in front_ids) for s in stories)
     ads = ads_for(cfg, "A2")
-    ad_at = lambda i: ad_card(cfg, ads[i % len(ads)] if ads else None, i=i // 3)
+    # News shelves get a paid ad or an "Advertise here" spot, never one of our own promos (they belong in their own sections).
+    ad_at = lambda i: ad_card(cfg, ads[i % len(ads)] if ads else None, i=i // 3) if ads or ads_open(cfg) else ""
     sale_ads = ads_for(cfg, "A7")
     events_ad = ads_for(cfg, "A6")
     rails = []
@@ -3703,14 +3730,15 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
             continue  # empty sections stay off the front page until their first post (their own pages still ask for one)
         slides = [slide(cfg, s) for s in items]
         if i % 3 == 1:
-            slides.insert(min(3, len(slides)), ad_at(i))  # one sponsor spot every few shelves
+            if (ad := ad_at(i)):
+                slides.insert(min(3, len(slides)), ad)  # one sponsor spot every few shelves
         see = f'{sponsor_tag(cfg, k, site)}<button class="link" type="button" data-show="{k}">See all {counts[k]}</button>'
         rails.append((k, rail(e(name), "".join(slides), see, kind="sec")))
     ev_ad = (f'<a class="slide flyer evad" href="{e(events_ad[0]["link"])}" target="_blank" rel="noopener sponsored"><span class="flyer-img">'
              f'<img src="{e(events_ad[0]["image"])}" alt="{e(events_ad[0]["name"])}" loading="lazy"></span><span class="caps sponsor">Sponsor</span>'
              f'<span class="hed">{e(events_ad[0]["name"])}</span></a>') if events_ad else (
         f'<a class="slide flyer add evad" href="{e(site)}/advertise.html#spots"><span class="flyer-img"><span class="script">Advertise<br>here!</span></span>'
-        f'<span class="hed">Sponsor local events</span><span class="dek">Spot A6</span></a>') if ads_open(cfg) else promo_card(cfg, 2, flyer=True)
+        f'<span class="hed">Sponsor local events</span><span class="dek">Spot A6</span></a>') if ads_open(cfg) else ""  # no unrelated promo in Local events
     flyer_cards = [flyer_card(f) for f in flyers]
     if ev_ad:
         flyer_cards.insert(min(2, len(flyer_cards)), ev_ad)
@@ -3728,9 +3756,9 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
                   + rail("Fundraisers", "".join(fund_card(cfg, f) for f in funds[:12])).replace('class="wrap railbox ', 'class="railbox ')
                   + f'<p class="give-note">{SHIELD}<span>{FUND_SHORT} <a class="link" href="{e(site)}/fundraisers.html#before-you-give">Read before you give</a></span></p>'
                   f'</div></section>') if funds else ""
-    market = rail("Free Stuff", "".join(listing_card(x, cfg) for x in listings[:12]) + ad_card(cfg, sale_ads[0] if sale_ads else None, "A7", i=1),
+    market = rail("Free Stuff", "".join(listing_card(x, cfg) for x in listings[:12]) + ad_card(cfg, sale_ads[0] if sale_ads else None, "A7", i=0),
                   f'<a class="link" href="{e(site)}/free.html">See all</a>', kind="sales") if listings else ""
-    market += rail("Now hiring", "".join(job_card(cfg, j, slide=True) for j in jobs[:12]),
+    market += rail("Now hiring", "".join(job_card(cfg, j, slide=True) for j in jobs[:12]) + promo_card(cfg, 0, card=JOB_PROMO),
                    f'<a class="link" href="{e(site)}/jobs.html">See all</a>', kind="jobs") if jobs else ""
     market += funds_rail  # Donate sits under Now hiring, near the bottom
     home = {"@context": "https://schema.org", "@graph": [
@@ -3752,7 +3780,6 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 {f'<div class="wrap">{newsletter_inline(cfg)}</div>' if newsletter_inline(cfg) else ""}
 {birthday_rail(cfg, birthdays)}
 {happy_tails_box(cfg, dogs)}
-{scent_block(cfg, scent_of_the_day(shops), front=True)}
 {civic(cfg, businesses) if cfg.get("shop_local_shelf") else ""}
 <div id="shelves">{shelf_order(rails, "", events)}</div>
 {market}
@@ -4016,6 +4043,100 @@ m.addEventListener('change',days);d.addEventListener('change',set);opt.addEventL
 f.addEventListener('reset',()=>setTimeout(()=>{days();cash();box.hidden=true}));days()})();</script>"""
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+# Shout-Outs tab: birthdays (their own form and Facebook posts on birthdays.html) plus these kinds.
+# (key, form label, page name, kicker on the card, icon, examples). Saved as section "Shout-Out", the kind in "role".
+SHOUTOUT_CATS = [
+    ("anniversary", "Anniversary", "Anniversaries", "Happy anniversary", "\U0001F48D", "Wedding anniversaries, years on the job, a shop turning 10."),
+    ("congrats", "Congratulations", "Congratulations", "Congratulations", "\U0001F389", "Graduations, new jobs, promotions, a big win or a goal reached."),
+    ("thanks", "Thank you", "Thank-yous", "Thank you", "\U0001F49B", "A neighbor, teacher, nurse or first responder who went above and beyond."),
+    ("baby", "New baby", "New babies", "Welcome to the world", "\U0001F476", "Welcome the newest little Mansfielder."),
+    ("memory", "In memory", "In memory", "In loving memory", "\U0001F54A️", "Remember someone special with a few kind words."),
+]
+SHOUTOUT_CAT = {c[0]: c for c in SHOUTOUT_CATS}
+SHOUTOUT_BY_NAME = {n.lower(): k for k, n, *_ in SHOUTOUT_CATS}
+SHOUTOUT_DAYS = 14  # a shout-out stays on shoutouts.html for two weeks after it is approved
+
+
+def shoutout_cards(items):
+    out = []
+    for x in items:
+        _, _, _, kick, icon, _ = SHOUTOUT_CAT[x["cat"]]
+        pic = (f'<img class="bday-photo" src="{e(img_src(x["image"]))}" alt="{e(x["name"])}" loading="lazy" referrerpolicy="no-referrer">'
+               if x.get("image") else f'<span class="bday-cake so-icon" aria-hidden="true">{icon}</span>')
+        out.append(f'<article class="bday-card so-card so-{x["cat"]}" id="so-{e(x["id"])}" data-cat="{x["cat"]}">{pic}'
+                   f'<span class="caps kicker">{e(kick)}</span><h3 class="bday-name">{e(x["name"])}</h3>'
+                   + (f'<p class="bday-msg">“{e(x["message"])}”</p>' if x["message"] else "")
+                   + (f'<p class="caps bday-from">— {e(x["by"])}</p>' if x["by"] else "") + "</article>")
+    return "".join(out)
+
+
+SHOUTOUT_JS = r"""<script>(()=>{const chips=[...document.querySelectorAll('[data-so-filter]')];const cards=[...document.querySelectorAll('.so-grid .so-card')];
+const none=document.querySelector('.so-none');
+function filter(c){chips.forEach(x=>x.setAttribute('aria-pressed',x.dataset.soFilter===c));let n=0;
+ cards.forEach(x=>{const on=c==='all'||x.dataset.cat===c;x.hidden=!on;n+=on});if(none)none.hidden=n>0}
+chips.forEach(x=>x.addEventListener('click',()=>filter(x.dataset.soFilter)));
+const f=document.getElementById('so-form');
+function pick(label){if(!f||!label)return;const s=f.querySelector('[name=role]');if(s)s.value=label}
+document.querySelectorAll('[data-so-pick]').forEach(a=>a.addEventListener('click',()=>pick(a.dataset.soPick)));
+const m=/^#send-(\w+)$/.exec(location.hash);if(m){const a=document.querySelector('[data-so-key="'+m[1]+'"]');if(a)pick(a.dataset.soPick)}})();</script>"""
+
+
+def render_shoutouts(cfg, birthdays, shoutouts, stories):
+    """The Shout-Outs tab: every kind of shout-out in one place. Birthdays keep their own page and form
+    (birthdays.html), so their email check and Facebook posts work as before."""
+    site = cfg["site_url"].rstrip("/")
+    tiles = (f'<a class="so-tile" href="{e(site)}/birthdays.html#form"><span class="so-emoji" aria-hidden="true">\U0001F382</span>'
+             f'<span class="hed">Birthdays</span><span class="dek">We wish them a happy birthday here and on Facebook, on their big day.</span>'
+             f'<span class="caps more-link">Send one <span aria-hidden="true">&rsaquo;</span></span></a>')
+    tiles += "".join(f'<a class="so-tile" href="#form" data-so-pick="{e(label)}" data-so-key="{k}"><span class="so-emoji" aria-hidden="true">{icon}</span>'
+                     f'<span class="hed">{e(name)}</span><span class="dek">{e(ex)}</span>'
+                     f'<span class="caps more-link">Send one <span aria-hidden="true">&rsaquo;</span></span></a>'
+                     for k, label, name, _, icon, ex in SHOUTOUT_CATS)
+    bdays = birthday_rail(cfg, birthdays, "Birthdays today") if birthdays else ""
+    have = {x["cat"] for x in shoutouts}
+    chips = ('<button class="so-chip" type="button" data-so-filter="all" aria-pressed="true">All</button>'
+             + "".join(f'<button class="so-chip" type="button" data-so-filter="{k}" aria-pressed="false">{e(name)}</button>'
+                       for k, _, name, *_ in SHOUTOUT_CATS if k in have))
+    if shoutouts:
+        latest = (f'<section class="wrap so-latest" id="shout-outs"><div class="rail-head"><h2 class="label">Latest shout-outs</h2></div>'
+                  f'<nav class="so-chips" aria-label="Kinds of shout-outs">{chips}</nav>'
+                  f'<div class="bday-grid so-grid">{shoutout_cards(shoutouts)}</div>'
+                  f'<p class="muted so-none" hidden>None of these right now. Be the first!</p></section>')
+    else:
+        latest = (f'<section class="wrap so-latest" id="shout-outs"><div class="rail-head"><h2 class="label">Latest shout-outs</h2></div>'
+                  f'{first_post(cfg, "shoutout", block=True)}</section>')
+    fields = [
+        field("role", "What kind of shout-out?", "select", req=True, opts=[label for _, label, *_ in SHOUTOUT_CATS]),
+        field("who", "Who is it for?", req=True, hint="A name as it should appear, like “Tom and Linda Baker”, “Nurse Kelly at OhioHealth” or “Baby Ava Miller”."),
+        field("summary", "Your message", "textarea", req=True, hint="A few kind lines, up to 500 characters. It shows with the shout-out.")
+        .replace('maxlength="2000"', 'maxlength="500" rows="4"').replace(' rows="5"', ""),
+        field("photo", "A photo <span class=\"muted\">(optional)</span>", "file", hint="One JPG or PNG up to 6 MB. Only add a photo you have permission to share."),
+        field("name", "From", hint="Who it's from, like “Love, Mom and Dad” or “Your friends at Sample Coffee”."),
+        field("email", "Your email", "email", req=True, hint="Only so an editor can reach you about it. Never shown on the site."),
+        field("so_ok", "Yes, post it. I know them and they'd be happy with a public shout-out on Sunny Mansfield "
+              "(for anyone under 18, I'm their parent or guardian, or have their OK; for a memorial, the family is OK with it).", "checkbox",
+              req=True, consent="Person (or family) OK with a public shout-out"),
+    ]
+    form = sunny_form(cfg, "so-form", "Shout-Out", fields, "Send for review", title_tpl="{who}")
+    inner = f"""{page_title("Hey neighbor!", "Shout-Outs", "Celebrate the people who make Mansfield shine. Birthdays, anniversaries, big wins, thank-yous, new babies and the people we miss. Free, and an editor reviews every one.")}
+<section class="wrap so-cats" aria-label="Send a shout-out">{tiles}</section>
+{bdays}
+{latest}
+<section class="wrap formbox" id="form"><h2 class="label">Send a shout-out</h2>
+<p class="muted">Birthday? Use the <a class="link" href="{e(site)}/birthdays.html#form">birthday form</a> so it runs on their big day.</p>{form}</section>
+<section class="wrap civic"><div class="box"><span class="caps kicker">How it works</span><h2 class="hed">Three quick steps</h2>
+<ol class="steps"><li><span class="n">1</span><span>Pick the kind of shout-out and type who it's for.</span></li>
+<li><span class="n">2</span><span>Add a few kind words, and a photo if you like.</span></li>
+<li><span class="n">3</span><span>An editor approves it, and it stays on this page for two weeks.</span></li></ol></div>
+<div class="box"><span class="caps kicker">Good to know</span><h2 class="hed">Free and kind, always</h2>
+<ol class="steps"><li><span class="n">1</span><span>Use the name they go by. For kids, a parent or guardian should send it.</span></li>
+<li><span class="n">2</span><span>For a memorial, please make sure the family is OK with it.</span></li>
+<li><span class="n">3</span><span>Keep phone numbers, emails and addresses out of your message: it's public. <a class="link" href="{e(site)}/rules.html">All the rules</a></span></li></ol></div></section>"""
+    return shell(cfg, f"Shout-Outs · {cfg['site_name']}",
+                 "Free shout-outs for Mansfield and Richland County: birthdays, anniversaries, congratulations, thank-yous, new babies and in memory.",
+                 f"{site}/shoutouts.html", inner, stories, image=f"{site}/birthday.jpg", extra=form_script(cfg) + SHOUTOUT_JS)
+
 
 
 def render_birthdays(cfg, birthdays, stories):
@@ -5593,7 +5714,7 @@ def render_market(cfg, listings, stories):
 <div class="viewtog" role="group" aria-label="View"><button type="button" class="tab" data-view="list" aria-pressed="true">List</button><button type="button" class="tab" data-view="grid" aria-pressed="false">Photos</button></div></div>
 <h2 class="label" id="m-head">Everything free</h2>
 <div class="mlist" id="m-list">{rows}</div>{empty}
-{f'<div class="madwrap">{mad}</div>' if (mad := ad_card(cfg, ads[0] if ads else None, "A7", i=1)) else ""}
+{f'<div class="madwrap">{mad}</div>' if (mad := ad_card(cfg, ads[0] if ads else None, "A7", i=0)) else ""}
 <p class="note">Your phone and email are never shown. Tap Message the giver and they write back to you. Pick up in daylight, bring a friend, and never pay a "fee" for something listed as free. Sunny Mansfield doesn't check items. Report a listing: {e(cfg['submit_email'])}</p>
 </div></section>
 <script>(()=>{{const list=document.getElementById('m-list');const items=[...list.children];const q=document.getElementById('m-search');
@@ -6410,7 +6531,7 @@ async function counts(){{for(const [k,f] of [['pending',()=>ok(sb.from('submissi
  ['ads',()=>sb.from('submissions').select('id',{{count:'exact',head:true}}).eq('section','Advertise').eq('status','pending')]]){{
  const {{count}}=await f();document.querySelector(`[data-q="${{k}}"] .n`).textContent=count||''}}}}
 const MOVABLE={json.dumps([n for _, n in SECTIONS] + ['Free Stuff'])};  // Free Stuff: things given away, not write-ups
-const NO5W=['Birthday','Join the team','Advertise','Bracket','Headline','Hide','Link'];
+const NO5W=['Birthday','Shout-Out','Join the team','Advertise','Bracket','Headline','Hide','Link'];
 // Basics check: a quick look for who, what, where, when and why in a post. A hint for the editor, not a verdict.
 function basics(r){{if(NO5W.includes(r.section))return null;const t=`${{r.title||''}} ${{r.summary||''}}`;
  const nm=[r.name,r.business].filter(x=>x&&x.trim().length>2).map(x=>x.trim().toLowerCase());const who=nm.some(x=>t.toLowerCase().includes(x))||/\\b(led|hosted|organi[sz]ed|presented|sponsored|founded|coached|run|started) by [A-Z0-9]/.test(t)||/\\b(pastor|coach|principal|mayor|director|owner|founder|president|chef|teacher|officer|chief|dr\\.|rev\\.) [A-Z][a-z]+/i.test(t);
@@ -6874,7 +6995,7 @@ def merge_community(cfg, stories, community):
 
 PAGES = [("", "daily", "1.0"), ("events.html", "daily", "0.9"), ("sports.html", "daily", "0.8"), ("students.html", "daily", "0.7"), ("write.html", "monthly", "0.5"), ("send-a-story.html", "monthly", "0.4"), ("pets.html", "daily", "0.8"), ("businesses.html", "weekly", "0.8"), ("shop.html", "daily", "0.8"),
          ("fundraisers.html", "daily", "0.7"), ("free.html", "daily", "0.6"), ("jobs.html", "daily", "0.7"), ("homes.html", "daily", "0.7"), ("watch.html", "daily", "0.7"),
-         ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
+         ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
          ("advertise.html", "monthly", "0.4"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
 
 
@@ -7169,6 +7290,7 @@ def main():
     (out / "shop.html").write_text(rebase(render_shop(cfg, shops, stories)))
     (out / "submit.html").write_text(rebase(render_submit(cfg, stories)))
     (out / "birthdays.html").write_text(rebase(render_birthdays(cfg, got["birthdays"], stories)))
+    (out / "shoutouts.html").write_text(rebase(render_shoutouts(cfg, got["birthdays"], got["shoutouts"], stories)))
     (out / "rules.html").write_text(rebase(render_rules(cfg, stories)))
     (out / "about.html").write_text(rebase(render_about(cfg, stories)))
     (out / "contact.html").write_text(rebase(render_contact(cfg, stories)))

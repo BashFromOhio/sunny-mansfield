@@ -176,3 +176,13 @@ def test_service_worker_parses():
         pytest.skip("alerts are off")
     r = subprocess.run(["node", "--check", str(SITE / "sw.js")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[:300]
+
+
+def test_shout_outs_tab():
+    """Shout-Outs is a menu tab with categories; birthdays keep their own page and form; no orange banner up top."""
+    home = (SITE / "index.html").read_text()
+    assert 'href="/shoutouts.html"' in home or "shoutouts.html" in home
+    assert "adbanner promo hot" not in home
+    page = (SITE / "shoutouts.html").read_text()
+    assert 'data-section="Shout-Out"' in page and "birthdays.html#form" in page
+    assert (SITE / "birthdays.html").exists()
