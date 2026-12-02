@@ -240,3 +240,91 @@ create view public.reach_today as
   select path, views from public.page_views
   where day = (now() at time zone 'America/New_York')::date and path not like '/\_from/%';
 grant select on public.reach_week, public.reach_today to anon, authenticated;
+
+-- ============================================================================================================
+-- Good news alerts (web push). See push.py and supabase/functions/push.
+-- A reader who taps "Get alerts" gives us their browser's push address and two keys; that is all we keep.
+-- Nobody can read these tables through the API: readers can only add or remove their own address (by knowing it),
+-- and the push function (service role) does the rest.
+create table if not exists public.push_subscriptions (
+  endpoint text primary key check (char_length(endpoint) between 20 and 1000),
+  p256dh text not null check (char_length(p256dh) between 40 and 200),
+  auth text not null check (char_length(auth) between 10 and 100),
+  created_at timestamptz not null default now(),
+  seen_at timestamptz not null default now(),   -- the reader's browser last confirmed it (once a day while they visit)
+  last_ok_at timestamptz,                       -- last alert the push service accepted
+  fails int not null default 0
+);
+-- Every alert sent (or skipped on the very first run), so a story never goes out twice.
+create table if not exists public.push_sent (
+  item_id text primary key,
+  title text,
+  sent_at timestamptz not null default now(),
+  status text not null default 'sending' check (status in ('sending', 'sent', 'skipped')),
+  delivered int not null default 0,
+  removed int not null default 0
+);
+alter table public.push_subscriptions enable row level security;
+alter table public.push_sent enable row level security;
+revoke all on public.push_subscriptions, public.push_sent from anon, authenticated;
+
+-- Only the browser push services of Chrome/Android (Google), Firefox (Mozilla), Safari/iPhone (Apple) and Edge (Microsoft).
+create or replace function public.push_subscribe(sub_endpoint text, sub_p256dh text, sub_auth text) returns void
+language plpgsql security definer set search_path = public as $$
+declare host text := lower(substring(sub_endpoint from '^https://([A-Za-z0-9.-]+)(/|$)'));
+begin
+  if host is null or not (host = 'fcm.googleapis.com' or host = 'updates.push.services.mozilla.com'
+      or host = 'web.push.apple.com' or host like '%.push.apple.com' or host like '%.notify.windows.com') then
+    raise exception 'unsupported push service' using errcode = '22023';
+  end if;
+  if sub_p256dh !~ '^[A-Za-z0-9_-]{40,200}={0,2}$' or sub_auth !~ '^[A-Za-z0-9_-]{10,100}={0,2}$' then
+    raise exception 'bad keys' using errcode = '22023';
+  end if;
+  if (select count(*) from push_subscriptions) >= 500000 then
+    raise exception 'list full' using errcode = '53400';
+  end if;
+  insert into push_subscriptions (endpoint, p256dh, auth) values (sub_endpoint, sub_p256dh, sub_auth)
+  on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth, seen_at = now(), fails = 0;
+end $$;
+create or replace function public.push_unsubscribe(sub_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from push_subscriptions where endpoint = sub_endpoint;
+$$;
+revoke all on function public.push_subscribe(text, text, text), public.push_unsubscribe(text) from public;
+grant execute on function public.push_subscribe(text, text, text), public.push_unsubscribe(text) to anon, authenticated;
+
+-- For the push function only: its keys from the Vault, and a report after each send.
+-- The VAPID private key and the cron key are Vault secrets named push_vapid_private and push_cron_key.
+create or replace function public.push_secrets() returns jsonb
+language sql security definer set search_path = public, vault as $$
+  select jsonb_object_agg(name, decrypted_secret) from vault.decrypted_secrets
+  where name in ('push_vapid_private', 'push_cron_key');
+$$;
+create or replace function public.push_report(ok text[], gone text[], failed text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update push_subscriptions set last_ok_at = now(), fails = 0 where endpoint = any(ok);
+  delete from push_subscriptions where endpoint = any(gone);
+  update push_subscriptions set fails = fails + 1 where endpoint = any(failed);
+  delete from push_subscriptions where fails >= 5;
+  delete from push_subscriptions where seen_at < now() - interval '120 days' and coalesce(last_ok_at, created_at) < now() - interval '60 days';
+  delete from push_sent where sent_at < now() - interval '120 days';
+end $$;
+revoke all on function public.push_secrets(), public.push_report(text[], text[], text[]) from public, anon, authenticated;
+grant execute on function public.push_secrets(), public.push_report(text[], text[], text[]) to service_role;
+
+-- Run the push function every 15 minutes, a few minutes after each site refresh (needs pg_cron and pg_net, and the
+-- Vault secrets push_cron_key and project_url, like https://abcdefgh.supabase.co).
+create extension if not exists pg_net;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('push-alerts', '12,27,42,57 * * * *', $job$
+      select net.http_post(
+        url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/push',
+        headers := jsonb_build_object('Content-Type', 'application/json',
+          'x-push-key', (select decrypted_secret from vault.decrypted_secrets where name = 'push_cron_key')),
+        body := '{}'::jsonb, timeout_milliseconds := 120000)
+      where exists (select 1 from vault.decrypted_secrets where name = 'push_cron_key');
+    $job$);
+  end if;
+end $$;

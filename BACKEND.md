@@ -121,3 +121,15 @@ Home listings use the same private replies as Free Stuff and jobs. After this ch
 
 1. In Supabase, open **SQL Editor**, paste all of `supabase/schema.sql` again and click **Run**. Editors then review every home listing, even from verified contributors, and the poster's email is erased after 60 days.
 2. Go to **Edge Functions**, open `reply`, paste all of the new `supabase/functions/reply/index.ts` over the old code and deploy. Until then, the "Ask about it" button on home listings shows an error.
+
+## 10. Good news alerts (web push)
+
+1. Run the updated `supabase/schema.sql` (SQL Editor > paste > Run). It adds the alert tables and schedules the `push-alerts` job.
+2. Add three Vault secrets (Project Settings > Vault, or SQL): `push_vapid_private` (the VAPID private key that pairs with
+   `push_public_key` in `config.json`), `push_cron_key` (any long random string) and `project_url` (like `https://abcdefgh.supabase.co`).
+3. Deploy `supabase/functions/push/index.ts` as a function named exactly `push`, with **Verify JWT off** (the job proves itself
+   with `push_cron_key`).
+
+The first run marks the stories already on the site as done, so nobody gets a backlog. Sent alerts are listed in the
+`push_sent` table (with how many browsers got each one). To make new keys, run `npx web-push generate-vapid-keys`, put the
+public key in `config.json` and the private key in the Vault. Everyone then has to tap Get alerts again.
