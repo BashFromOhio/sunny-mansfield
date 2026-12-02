@@ -4119,7 +4119,7 @@ def render_shoutouts(cfg, birthdays, shoutouts, stories):
               req=True, consent="Person (or family) OK with a public shout-out"),
     ]
     form = sunny_form(cfg, "so-form", "Shout-Out", fields, "Send for review", title_tpl="{who}")
-    inner = f"""{page_title("Hey neighbor!", "Shout-Outs", "Celebrate the people who make Mansfield shine. Birthdays, anniversaries, big wins, thank-yous, new babies and the people we miss. Free, and an editor reviews every one.")}
+    inner = f"""{page_title("Hey neighbor!", "Shout-Outs", "Celebrate the people who make Mansfield shine. Birthdays, anniversaries, big wins, thank-yous, new babies and the people we miss. Free, on the site and our Facebook page, and an editor reviews every one.")}
 <section class="wrap so-cats" aria-label="Send a shout-out">{tiles}</section>
 {bdays}
 {latest}
@@ -4128,7 +4128,7 @@ def render_shoutouts(cfg, birthdays, shoutouts, stories):
 <section class="wrap civic"><div class="box"><span class="caps kicker">How it works</span><h2 class="hed">Three quick steps</h2>
 <ol class="steps"><li><span class="n">1</span><span>Pick the kind of shout-out and type who it's for.</span></li>
 <li><span class="n">2</span><span>Add a few kind words, and a photo if you like.</span></li>
-<li><span class="n">3</span><span>An editor approves it, and it stays on this page for two weeks.</span></li></ol></div>
+<li><span class="n">3</span><span>An editor approves it. It goes up on our Facebook page and stays on this page for two weeks.</span></li></ol></div>
 <div class="box"><span class="caps kicker">Good to know</span><h2 class="hed">Free and kind, always</h2>
 <ol class="steps"><li><span class="n">1</span><span>Use the name they go by. For kids, a parent or guardian should send it.</span></li>
 <li><span class="n">2</span><span>For a memorial, please make sure the family is OK with it.</span></li>
@@ -7252,7 +7252,7 @@ def main():
         make_quote_image(quote, out, credit, note=note)
         make_birthday_invite_image(out, credit, note=note)
         make_giveaway_images(cfg, out, note=note)
-        make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note)
+        make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note, shoutouts=got["shoutouts"])
         make_top_story_feed(cfg, stories, out, lambda s: page_url(cfg, s), note=note, posted=posted)
         save_posted(posted, out)
         make_community_feed(cfg, stories, flyers, got["fundraisers"], businesses, out, lambda s: page_url(cfg, s), UA, credit, note=note)

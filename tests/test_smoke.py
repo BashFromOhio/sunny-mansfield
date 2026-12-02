@@ -132,6 +132,8 @@ def test_new_series_slots_never_post_days_before_they_started():
     """A new daily slot must not back-fill the days before its launch (an RSS Zap would post them all at once)."""
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     import posts
     assert posts.SERIES_START["scent"] == "2026-12-01"
     feed = (SITE / "series.xml").read_text()
@@ -186,3 +188,19 @@ def test_shout_outs_tab():
     page = (SITE / "shoutouts.html").read_text()
     assert 'data-section="Shout-Out"' in page and "birthdays.html#form" in page
     assert (SITE / "birthdays.html").exists()
+
+
+def test_shout_out_facebook_post_once_per_shout_out():
+    import datetime
+    """Each fresh shout-out gets one feed item with a fixed guid at 10 a.m.; old ones don't post."""
+    import tempfile
+    from zoneinfo import ZoneInfo
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import posts
+    now = datetime.datetime(2026, 12, 2, 11, 0, tzinfo=ZoneInfo("America/New_York"))
+    xs = [{"id": "a", "cat": "thanks", "name": "Nurse Kelly", "message": "Thank you!", "by": "Jen", "date": now - datetime.timedelta(days=1), "image": None},
+          {"id": "b", "cat": "memory", "name": "Old", "message": "", "by": "", "date": now - datetime.timedelta(days=9), "image": None}]
+    with tempfile.TemporaryDirectory() as d:
+        items = posts.shoutout_items({"site_url": "https://example.com"}, xs, Path(d), "example.com", now)
+    assert len(items) == 1 and "sunny-shoutout-a" in items[0][1] and items[0][0].hour == 10
