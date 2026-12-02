@@ -153,3 +153,26 @@ def test_cashtag_link_only_accepts_real_cashtags():
     assert build.CASHTAG_LINK.match("https://cash.app/$Jake_99")
     for bad in ("https://cash.app/$123", "https://cash.app/$a b", "javascript:alert(1)", "https://cash.app/$" + "x" * 21):
         assert not build.CASHTAG_LINK.match(bad)
+
+
+def test_push_alert_files():
+    """Get alerts: the service worker, the web app manifest (needed for iPhone alerts) and the alert list."""
+    cfg = json.loads((SITE.parent / "config.json").read_text()) if (SITE.parent / "config.json").exists() else {}
+    if not cfg.get("push_public_key"):
+        pytest.skip("alerts are off (no push_public_key)")
+    sw = (SITE / "sw.js").read_text()
+    assert "addEventListener('push'" in sw and "notificationclick" in sw
+    m = json.loads((SITE / "manifest.webmanifest").read_text())
+    assert m["display"] == "standalone" and any(i["sizes"] == "192x192" for i in m["icons"])
+    items = json.loads((SITE / "push.json").read_text())["items"]
+    assert all(x["id"] and x["title"] and x["url"].startswith("http") for x in items)
+    html = (SITE / "index.html").read_text()
+    assert 'rel="manifest"' in html and "data-push" in html and 'id="pushask"' in html
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_service_worker_parses():
+    if not (SITE / "sw.js").exists():
+        pytest.skip("alerts are off")
+    r = subprocess.run(["node", "--check", str(SITE / "sw.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[:300]

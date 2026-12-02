@@ -125,3 +125,12 @@ Your picks show first, then the newest `from_channel` videos from the Videos tab
 description, or a `writeup` you add in `watch.json`) and a Share on Facebook button. The front-page spot has a Share
 button too. When shared, Facebook shows `watch/<video id>.jpg`: the video's preview inside the Watch Mansfield frame
 (orange tag, title, Sunny Mansfield name), with the writeup as the post's description.
+
+## Good news alerts (web push)
+
+Readers can tap **Get alerts** (bottom of every page, and a small card that offers it from their second visit) to get a
+notification on their phone or computer when a new neighbor story goes up. It's standard Web Push, with no outside push
+service and no fees: [push.py](push.py) adds the button, `sw.js`, `manifest.webmanifest` and `push.json` to the site; readers'
+browser push addresses are kept in Supabase; and the `push` Supabase function sends each new story once, 8 a.m. to 9 p.m.
+Eastern, at most 2 a day and at least 2 hours apart. iPhones get alerts once the reader adds the site to their Home Screen (the
+card shows them how). Setup is BACKEND.md step 10. To turn alerts off, empty `push_public_key` in `config.json`.

@@ -34,6 +34,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import push  # web push alerts (push.py)
+
 HERE = Path(__file__).resolve().parent
 
 SECTIONS = [
@@ -2124,7 +2126,7 @@ def visit_counter(cfg):
             "let r='';try{r=document.referrer?new URL(document.referrer).hostname:''}catch(x){}"
             "const h=u+' '+r;const src=/facebook|fb\\.com|fb\\.me/.test(h)?'facebook':/instagram/.test(h)?'instagram':/threads\\./.test(h)?'threads':"
             "/bsky/.test(h)?'bluesky':/(^|\\.)(t\\.co|x\\.com|twitter\\.com)$/.test(r)?'x':/google\\./.test(h)?'google':/bing\\.|duckduckgo|yahoo\\./.test(h)?'other-search':"
-            "/beehiiv|newsletter|email/.test(h)?'newsletter':r&&r!==location.hostname?'other-sites':'direct';"
+            "/^push/.test(u)?'push':/beehiiv|newsletter|email/.test(h)?'newsletter':r&&r!==location.hostname?'other-sites':'direct';"
             "sessionStorage.setItem('sm-src',src);send('/_from/'+src)}"
             "const k='sm-v:'+p;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');send(p)}catch(x){}})()</script>")
 
@@ -2152,7 +2154,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{e(image)}">
 {jsonld(data) if data else ""}
 <link rel="icon" type="image/svg+xml" href="/brand/mark.svg"><link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
-<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{google_head(cfg, ads_allowed(url, index))}
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{push.head_tags(cfg)}{google_head(cfg, ads_allowed(url, index))}
 <link rel="alternate" type="application/rss+xml" title="{e(cfg['site_name'])}" href="{e(cfg['site_url'].rstrip('/'))}/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">
@@ -2569,12 +2571,12 @@ Please read and support Richland Source, the Mansfield News Journal and our othe
 <span class="caps">Updated {datetime.now(timezone.utc).strftime('%b %-d, %Y')}</span></div>
 {sponsor_strip(cfg)}
 <div class="wrap credit"><span class="script">Made in Mansfield</span> <span>by Ofgeneration LLC</span>
-{follow_links(cfg)}<nav class="legal towns">Good news in {" ".join(f'<a href="{e(town_url(cfg, t))}">{e(t)}</a>' for t, _ in TOWNS)}</nav>
+{follow_links(cfg)}{push.footer_button(cfg)}<nav class="legal towns">Good news in {" ".join(f'<a href="{e(town_url(cfg, t))}">{e(t)}</a>' for t, _ in TOWNS)}</nav>
 {join_in(cfg)}
 <nav class="legal"><a href="{e(site)}/about.html">About</a><a href="{e(site)}/contact.html">Contact</a><a href="{e(site)}/privacy.html">Privacy</a><a href="{e(site)}/terms.html">Terms</a><a href="{e(site)}/rules.html#rules">Sunny rules</a><a href="{e(site)}/link.html">Link to us</a><a href="{e(report_link(cfg))}">Report or remove a post</a></nav>
 <small>&copy; {datetime.now(timezone.utc).year} Ofgeneration LLC. All rights reserved. {e(cfg['site_name'])} is a publication of Ofgeneration LLC.
 Stories from other outlets belong to their publishers.</small>
-<small class="addr">{e(mailing_address(cfg, " · "))}</small></div></footer>"""
+<small class="addr">{e(mailing_address(cfg, " · "))}</small></div></footer>{push.page_bits(cfg)}"""
 
 
 SCRIPT = ("""<script>
@@ -4326,6 +4328,11 @@ LEGAL = {
 COUNTER_PRIVACY = ("Each page you open adds one to that page's count for the day, so we can show advertisers honest "
                    "reach numbers on our Advertise page. The count stores only the date, the page address and the number. "
                    "No cookies, no IP address and nothing that says who you are.")
+PUSH_PRIVACY = ("If you tap Get alerts and allow notifications, your browser gives us a push address and two keys, and we store "
+                "only those, with the date. No name, no email and nothing else about you. We use them to send new Sunny Mansfield "
+                "stories, at most two a day and never at night, through your browser maker's push service (Google, Apple, Mozilla "
+                "or Microsoft). Tap Alerts on at the bottom of any page, or block notifications in your browser settings, and they stop. "
+                "Addresses that stop working are deleted automatically.")
 GOOGLE_PRIVACY = ("We advertise Sunny Mansfield on Google and use the Google tag to learn which ads bring readers here. It "
                   "sets cookies that tell Google you visited, which pages you opened and whether you came from one of our ads. "
                   "We see only totals, never who you are, and we don't sell or share anything you type into our forms. Google's "
@@ -4789,12 +4796,12 @@ def render_legal(cfg, stories, kind):
         parts[2:2] = extra
     if kind == "privacy" and backend_on(cfg):
         parts = list(parts)
-        parts[2:2] = [("Our visit counter", COUNTER_PRIVACY)]
+        parts[2:2] = [("Our visit counter", COUNTER_PRIVACY)] + ([("Good news alerts", PUSH_PRIVACY)] if push.enabled(cfg) else [])
     parts = list(parts) + [("Contact us", "Email {email}, or write to us at {address}.")]
     body = "".join(f'<h2 class="hed">{e(h)}</h2><p>{e(t).replace("{address}", mailing_address(cfg)).replace("{email}", email)}</p>'
                    for h, t in parts)
     inner = f"""{page_title("The fine print", title, desc)}
-<section class="wrap legaltext">{body}<p class="hint">Last updated November 18, 2026.</p></section>"""
+<section class="wrap legaltext">{body}<p class="hint">Last updated December 2, 2026.</p></section>"""
     return shell(cfg, f"{title} · {cfg['site_name']}", desc, f"{site}/{kind}.html", inner, stories)
 
 
@@ -6039,7 +6046,7 @@ function worth(S){{const all=S.all||0,m=C.m,box=$('reach-worth');if(!all){{box.i
   if(!base)return '';const lo=sp.price[0]/base*1000,hi=sp.price[1]/base*1000;
   return `<p class="reach-spot"><b>${{esc(sp.name)}} (${{sp.code}})</b>: $${{sp.price[0]}} to $${{sp.price[1]}} a month, seen on ${{n(base)}} ${{sp.where==='story'?'story page ':''}}views
   ${{next!==null&&sp.where==='all'?'(projected next 30 days)':'(last 30 days)'}}. That's <b>${{$$(lo)}} to ${{$$(hi)}} per 1,000 views</b>, compared with about $${{m.cpm}} on Facebook.</p>`}}).join('')}}
-const SRC={{facebook:'Facebook',instagram:'Instagram',threads:'Threads',bluesky:'Bluesky',x:'X',google:'Google search','other-search':'Other search',newsletter:'Newsletter','other-sites':'Other websites',direct:'Direct / typed in'}};
+const SRC={{facebook:'Facebook',instagram:'Instagram',threads:'Threads',bluesky:'Bluesky',x:'X',google:'Google search','other-search':'Other search',newsletter:'Newsletter',push:'Alerts','other-sites':'Other websites',direct:'Direct / typed in'}};
 function sources(S){{const rows=Object.keys(SRC).filter(k=>S[k]).map(k=>[SRC[k],S[k]]).sort((a,b)=>b[1]-a[1]);const top=rows.length?rows[0][1]:0;
  $('reach-src').innerHTML=rows.length?rows.map(([l,v])=>`<div class="reach-srcrow"><span>${{l}}</span><span class="reach-srcbar"><i style="width:${{Math.max(2,v/top*100)}}%"></i></span><b>${{n(v)}}</b></div>`).join(''):'<p class="hint">Fills in as visits are counted.</p>'}}
 Promise.all([fetch(C.url+'reach_daily?select=day,views&order=day.asc',{{headers:H}}).then(r=>r.ok?r.json():Promise.reject(r.status)),
@@ -6183,7 +6190,7 @@ const H={apikey:D.key,Authorization:'Bearer '+D.key};
 let views=0,visits=0,daily=[];
 try{const sm=await fetch(D.url+'reach_summary?select=k,views',{headers:H}).then(r=>r.ok?r.json():[]);
  const S=Object.fromEntries(sm.map(r=>[r.k,r.views]));views=S.all||0;
- visits=['facebook','instagram','threads','bluesky','x','google','other-search','newsletter','other-sites','direct'].reduce((t,k)=>t+(S[k]||0),0);
+ visits=['facebook','instagram','threads','bluesky','x','google','other-search','newsletter','push','other-sites','direct'].reduce((t,k)=>t+(S[k]||0),0);
  daily=await fetch(D.url+'reach_daily?select=day,views&order=day.asc',{headers:H}).then(r=>r.ok?r.json():[])}catch(x){}
 const days=daily.filter(r=>r.views>0),span=days.length?Math.max(1,Math.round((Date.parse(D.today)-Date.parse(days[0].day))/864e5)+1):0;
 const last7=daily.slice(-8,-1).reduce((t,r)=>t+r.views,0),prev7=daily.slice(-15,-8).reduce((t,r)=>t+r.views,0);
@@ -7131,6 +7138,7 @@ def main():
         note(f"Post images: skipped ({exc})")
     for s in stories + series_extra:
         (out / "s" / f"{s['id']}.html").write_text(rebase(render_story_page(cfg, s, stories)))
+    push.write_files(cfg, stories, out, lambda s: page_url(cfg, s))  # web push alerts: sw.js, manifest, push.json
     for key, page, *_ in SERIES:
         (out / page).write_text(rebase(render_series(cfg, key, series[key], stories, dogs)))
     videos = watch_entries(cfg.get("watch") or [])
@@ -7229,6 +7237,9 @@ def write_health(out, stories, sample):
         "community_30d": sum(1 for s in stories if s.get("community") and s["date"] > now - timedelta(days=30)),
         "newest_news_hours": round((now - newest).total_seconds() / 3600, 1) if newest else None,
         "feeds_skipped": skipped, "notes": NOTES[-40:]}, indent=1))
+
+
+CSS += push.CSS  # the Get alerts button and opt-in card
 
 
 if __name__ == "__main__":
