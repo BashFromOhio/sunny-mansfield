@@ -315,7 +315,7 @@ grant execute on function public.push_secrets(), public.push_report(text[], text
 
 -- Run the push function every 15 minutes, a few minutes after each site refresh (needs pg_cron and pg_net, and the
 -- Vault secrets push_cron_key and project_url, like https://abcdefgh.supabase.co).
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.schedule('push-alerts', '12,27,42,57 * * * *', $job$
