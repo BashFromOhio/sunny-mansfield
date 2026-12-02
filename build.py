@@ -6523,6 +6523,19 @@ v.addEventListener('touchstart',ev=>{x0=ev.touches[0].clientX},{passive:true});
 v.addEventListener('touchend',ev=>{if(x0===null)return;const d=ev.changedTouches[0].clientX-x0;if(Math.abs(d)>40)show(i+(d<0?1:-1));x0=null})})();</script>"""
 
 
+def watch_page_for(cfg, s):
+    """Our Watch Mansfield page for a neighbor's post whose link is a video listed in watch.json, else the video
+    itself when it's a Facebook or YouTube link, else "". Used when the story page can't play the video inline."""
+    more = (s.get("more") or "").strip()
+    if not s.get("community") or not more:
+        return ""
+    key = more.split("?")[0].rstrip("/").lower()
+    for v in cfg.get("watch") or []:
+        if (v.get("url") or "").split("?")[0].rstrip("/").lower() == key and v.get("page"):
+            return cfg["site_url"].rstrip("/") + "/" + v["page"]
+    return more if re.search(r"(?i)^https?://((www|m|web)\.)?(facebook\.com|fb\.watch)/(share/[rv]/|reel/|watch|.+/videos/)", more) else ""
+
+
 def render_story_page(cfg, s, stories):
     """A story page, laid out like the Watch Mansfield episode pages: photo or video, headline, byline and date,
     Share buttons, then the story in a card (neighbors' posts are formatted like the episode write-ups: section
@@ -6567,6 +6580,13 @@ def render_story_page(cfg, s, stories):
     extra = ""
     if s.get("community") and s.get("more"):
         extra = f'<a class="btn" href="{e(s["more"])}" target="_blank" rel="noopener nofollow ugc">Read more</a>'
+    watch = watch_page_for(cfg, s) if not media.startswith('<div class="photo video') else ""
+    if watch:  # a video we couldn't embed here: the photo and a button open it on our Watch Mansfield page
+        extra = f'<a class="btn solid" href="{e(watch)}">&#9654; Watch the video</a>'
+        if image or s.get("image"):
+            src = image or "/" + s["image"]
+            media = (f'<a class="photo" href="{e(watch)}" aria-label="Watch the video"><img src="{e(src)}" alt="{e(s["title"])}" '
+                     f'referrerpolicy="no-referrer"><span class="play"></span></a>')
     gallery = ""
     if s.get("gallery"):
         pics = [p if p.startswith("https://") else "/" + p for p in s["gallery"]]
