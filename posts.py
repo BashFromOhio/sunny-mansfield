@@ -478,12 +478,12 @@ def round_photo(im, photo, cx, top, size):
     im.paste(pic, (x, top), mask)
 
 
-def birthday_post(b, credit, photo=None):
+def birthday_post(b, credit, photo=None, heading="Happy Birthday!", icon=True):
     """One approved birthday shout-out: their photo (or a cake), the name big, the optional message, who it's from
-    and their Cash App, if the sender added one."""
+    and their Cash App, if the sender added one. Other shout-outs reuse it with their own heading and no cake."""
     im = stripes()
     d = ImageDraw.Draw(im)
-    d.text((W / 2, 190), "Happy Birthday!", font=font("Yellowtail", 110), fill=ORANGE, anchor="mm")
+    d.text((W / 2, 190), heading, font=font("Yellowtail", 110), fill=ORANGE, anchor="mm")
     spaced(d, (W / 2, 280), "A Sunny Mansfield shout-out", font("Josefin-700", 24), BROWN, anchor="m")
     f, lines = headline(d, b["name"], W - 200, (110, 96, 84, 72, 62), 2)
     step = round(f.size * 1.12)
@@ -506,7 +506,7 @@ def birthday_post(b, credit, photo=None):
     extra = (60 if b.get("by") else 0) + (100 if b.get("cashtag") else 0)
     pic = 360 if photo is not None else 0
     while True:  # shrink the photo (and then the message) until everything fits above the logo
-        top = pic + 50 if pic else 170
+        top = pic + 50 if pic else (170 if icon else 0)
         height = top + step * len(lines) + (40 + round(mf.size * 1.3) * len(got) if got else 0) + extra
         if height <= 1090 - 330 or not pic:
             break
@@ -520,7 +520,7 @@ def birthday_post(b, credit, photo=None):
     y = 330 + max(0, (1060 - 330 - height) // 2)
     if pic:
         round_photo(im, photo, W / 2, y, pic)
-    else:
+    elif icon:
         cake(d, W / 2, y, scale=0.7)
     y += top
     for line in lines:
@@ -645,6 +645,59 @@ def birthday_items(cfg, birthdays, folder, credit, now, note=print, ua="Mozilla/
 INVITE_START = date(2026, 11, 17)  # invites go out on this day and every second day after
 
 
+# ---- Other shout-outs (shoutouts.html): anniversaries, congrats, thank-yous, new babies, in memory.
+# kind: (image heading, caption opening, emoji, hashtag)
+SHOUTOUT_POST = {
+    "anniversary": ("Happy Anniversary!", "Happy anniversary, {name}!", "\U0001F48D", "#HappyAnniversary"),
+    "congrats": ("Congratulations!", "Congratulations, {name}!", "\U0001F389", "#Congratulations"),
+    "thanks": ("Thank You!", "A big thank-you to {name}!", "\U0001F49B", "#ThankYou"),
+    "baby": ("Welcome, Baby!", "Welcome to the world, {name}!", "\U0001F476", "#NewBaby"),
+    "memory": ("In Loving Memory", "In loving memory of {name}.", "\U0001F54A\uFE0F", "#InLovingMemory"),
+}
+SHOUTOUT_HOUR = 10      # approved shout-outs post at 10 a.m. Eastern
+SHOUTOUT_POST_DAYS = 4  # the post stays in the feed for 4 mornings after it was sent, in case the editor approves it late
+SHOUTOUT_MAX = 3        # at most this many shout-out posts a morning
+
+
+def shoutout_items(cfg, shoutouts, folder, credit, now, note=print, ua="Mozilla/5.0 (Sunny Mansfield)"):
+    """One feed item per approved shout-out, posted once at 10 a.m. Eastern. Its guid never changes, and its time is
+    the latest 10 a.m., so whichever morning the shout-out is first approved, it posts then (fb_post.py skips
+    anything already on the Page, and Zapier skips a guid it has seen)."""
+    from email.utils import format_datetime
+    from html import escape as e
+    site = cfg["site_url"].rstrip("/")
+    link = f"{site}/shoutouts.html"
+    at = now.replace(hour=SHOUTOUT_HOUR, minute=0, second=0, microsecond=0)
+    if now < at:
+        at -= timedelta(days=1)
+    items = []
+    fresh = [x for x in shoutouts if timedelta(0) <= at.date() - x["date"].astimezone(now.tzinfo).date() < timedelta(days=SHOUTOUT_POST_DAYS)]
+    for x in sorted(fresh, key=lambda x: x["date"])[:SHOUTOUT_MAX]:
+        heading, opening, emoji, tag = SHOUTOUT_POST.get(x.get("cat"), SHOUTOUT_POST["congrats"])
+        key = x["id"]
+        try:
+            photo = load_photo(x.get("image"), ua)
+            if photo is not None and min(photo.size) < 200:
+                photo = None
+            birthday_post(x, credit, photo, heading=heading, icon=False).save(folder / f"shoutout-{key}.jpg", quality=88,
+                                                                             optimize=True, progressive=False)
+        except Exception as exc:
+            note(f"Shout-out post: skipped ({exc})")
+            continue
+        line = f"\n\n\u201c{x['message']}\u201d" if x.get("message") else ""
+        line += f"\n\u2014 {x['by']}" if x.get("by") else ""
+        title = opening.format(name=x["name"])
+        caption = (f"{emoji} {title}{line}\n\n"
+                   + ("Want to remember someone special? " if x.get("cat") == "memory" else "Want to celebrate someone? ")
+                   + f"Send a free Sunny Mansfield shout-out: {link}\n\n"
+                   f"#SunnyMansfield #MansfieldOhio #RichlandCounty {tag}")
+        image = f"{site}/social/shoutout-{key}.jpg"
+        items.append((at, f"""<item><title>{e(title)}</title><link>{e(image)}</link>
+<guid isPermaLink="false">sunny-shoutout-{key}</guid><pubDate>{format_datetime(at)}</pubDate>
+<description>{e(caption)}</description><enclosure url="{e(image)}" type="image/jpeg" length="0"/></item>"""))
+    return items
+
+
 # ---- Giveaway countdown: a signup-only post on the Facebook Page while the newsletter giveaway runs.
 # It rides in quotes.xml, so the quote Zap posts it. 3 p.m. Eastern on the days between birthday invites
 # (so the Page never gets two asks at noon), and every day for the last three days.
@@ -757,7 +810,7 @@ def giveaway_items(cfg, folder, now, note=print):
     return items
 
 
-def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print):
+def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print, shoutouts=()):
     """quotes.xml: a framed quote image twice a day (8 a.m. and 8 p.m. Eastern), ready to post to Facebook.
     Like social.xml, each item's link is the image itself and the caption is in the description.
     The same feed carries birthday posts, so the quote's Facebook Zap posts them too: each approved shout-out
@@ -787,6 +840,7 @@ def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print):
 <description>{e(caption)}</description><enclosure url="{e(image)}" type="image/jpeg" length="0"/></item>"""))
     items += birthday_items(cfg, list(birthdays), folder, credit, datetime.now(ZoneInfo("America/New_York")), note=note)
     items += giveaway_items(cfg, folder, datetime.now(ZoneInfo("America/New_York")), note=note)
+    items += shoutout_items(cfg, list(shoutouts), folder, credit, datetime.now(ZoneInfo("America/New_York")), note=note)
     items.sort(key=lambda x: x[0], reverse=True)
     (Path(out) / "quotes.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>{e(cfg['site_name'])} quote of the day</title><link>{e(site)}/</link>
