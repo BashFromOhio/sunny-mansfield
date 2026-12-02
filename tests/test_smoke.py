@@ -204,3 +204,13 @@ def test_shout_out_facebook_post_once_per_shout_out():
     with tempfile.TemporaryDirectory() as d:
         items = posts.shoutout_items({"site_url": "https://example.com"}, xs, Path(d), "example.com", now)
     assert len(items) == 1 and "sunny-shoutout-a" in items[0][1] and items[0][0].hour == 10
+
+
+def test_main_menu_groups_every_page_link():
+    """The main menu has five top items; every section page is still one tap away in a drop-down."""
+    home = (SITE / "index.html").read_text()
+    nav = home.split('class="navbar"', 1)[1].split("</header>", 1)[0]
+    for page in ["events.html", "sports.html", "students.html", "watch.html", "shoutouts.html", "businesses.html",
+                 "shop.html", "jobs.html", "homes.html", "free.html", "pets.html", "fundraisers.html"]:
+        assert f'/{page}"' in nav, page
+    assert nav.count('class="navdrop') == 3
