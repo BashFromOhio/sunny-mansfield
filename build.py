@@ -825,7 +825,7 @@ def load_submissions(config, sample):
             link = ""
         got["stories"].append({"athlete": facts if section == "sports" and (facts or row["section"].lower() == "athlete spotlight") else None,
                         "student": facts if section == "students" else None, "id": sid, "title": clean(fix_pasted_title(row["title"]), 200), "summary": clean(row["summary"], 400),
-                        "body": paragraphs(row["summary"]), "link": link, "video": video, "fb_video": fb_video, "source": byline,
+                        "body": paragraphs(row["summary"]), "link": link, "posted_link": full_link(row["link"]), "video": video, "fb_video": fb_video, "source": byline,
                         "role": row["role"], "image": image, "date": date, "section": section, "community": True,
                         "town": row["town"], "gallery": photos[:MAX_PHOTOS] if len(photos) > 1 else []})
     got["flyers"].sort(key=lambda f: f["day"] or f["date"] + timedelta(days=LISTING_DAYS))
@@ -2181,7 +2181,7 @@ def photo(s):
 
 def kicker(s):
     kind = (s.get("student") or {}).get("Story type")  # Student Voices posts say what kind: CTE Spotlight, Athlete's View...
-    return f'<span class="caps kicker">{e(SECTION_NAMES[s["section"]])}{" · " + e(kind) if kind else ""}</span>'
+    return f'<span class="caps kicker">{e(s.get("label") or SECTION_NAMES[s["section"]])}{" · " + e(kind) if kind else ""}</span>'
 
 
 def meta(s):
@@ -3616,7 +3616,7 @@ def ticker(stories):
     if not stories:
         return ""
     ON = ' class="on"'
-    items = "".join(f'<li{"" if i else ON}><a href="{e(s["link"])}"{target(s)}><span class="tick-tag">{e(SECTION_NAMES[s["section"]])}</span>'
+    items = "".join(f'<li{"" if i else ON}><a href="{e(s["link"])}"{target(s)}><span class="tick-tag">{e(s.get("label") or SECTION_NAMES[s["section"]])}</span>'
                     f'{e(s["title"])}</a></li>' for i, s in enumerate(stories))
     return (f'<div class="wrap ticker" role="region" aria-label="Good news now"><span class="tick-label">Good news</span>'
             f'<ul class="tick-list">{items}</ul><div class="tick-nav"><button type="button" data-tick="-1" aria-label="Previous headline">&lsaquo;</button>'
@@ -6322,7 +6322,7 @@ def render_admin(cfg, stories, headline=None):
             btn += (f'<button class="btn sm ghost" type="button" data-hide="{e(json.dumps({"title": s["title"], "link": s["link"]}))}">'
                     'Remove from site</button>')
         return (f'<article class="qitem pick{" on" if now else ""}"><span class="qphoto">{img}</span><div class="qbody">'
-                f'<span class="caps kicker">{e(SECTION_NAMES[s["section"]])} · {e(s["source"])}</span><h3 class="hed">{e(s["title"])}</h3>'
+                f'<span class="caps kicker">{e(s.get("label") or SECTION_NAMES[s["section"]])} · {e(s["source"])}</span><h3 class="hed">{e(s["title"])}</h3>'
                 f'<div class="share">{btn}</div></div></article>')
     current = (f'Right now the headline is <b>{e(headline["title"])}</b>, picked by an editor.' if headline
                else "Right now the site picks the headline on its own: the newest story with a photo.")
@@ -6543,7 +6543,7 @@ v.addEventListener('touchend',ev=>{if(x0===null)return;const d=ev.changedTouches
 def watch_page_for(cfg, s):
     """Our Watch Mansfield page for a neighbor's post whose link is a video listed in watch.json, else the video
     itself when it's a Facebook or YouTube link, else "". Used when the story page can't play the video inline."""
-    more = (s.get("more") or "").strip()
+    more = (s.get("more") or s.get("posted_link") or "").strip()  # a YouTube link is played in place, so "more" is empty
     if not s.get("community") or not more:
         return ""
     key = more.split("?")[0].rstrip("/").lower()
@@ -6578,7 +6578,7 @@ def render_story_page(cfg, s, stories):
         media = (f'<span class="photo"><img src="{e(src)}" alt="{e(s["title"])}" referrerpolicy="no-referrer"></span>')  # plain photo, no link to its Supabase storage address
     elif s.get("image"):
         media = photo(s)
-    section = SECTION_NAMES.get(s["section"], "Celebrations of Life" if life else "Good News")
+    section = s.get("label") or SECTION_NAMES.get(s["section"], "Celebrations of Life" if life else "Good News")
     by = f'By {e(s["source"])}' if s.get("community") else e(s["source"])
     bits = [by] + ([e(s["role"])] if s.get("community") and s.get("role") else []) + [s["date"].strftime("%B %-d, %Y")]
     facts = s.get("athlete") or s.get("student") or {}
@@ -6869,6 +6869,8 @@ def merge_community(cfg, stories, community):
     for s in community:
         # A neighbor's post always opens its own page; any outside link becomes a "Read more" button there.
         s["more"], s["link"] = s["link"], page_url(cfg, s)
+        if watch_page_for(cfg, s).startswith(cfg["site_url"].rstrip("/") + "/watch/"):
+            s["label"] = "Watch Mansfield"  # a neighbor's post about a video that's also on Watch Mansfield
     return sorted(stories + community, key=lambda s: s["date"], reverse=True)
 
 
