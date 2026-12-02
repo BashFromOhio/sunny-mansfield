@@ -185,6 +185,14 @@ def make_post_images(stories, out, section_names, ua, credit, outlet_photos=Fals
         photo = load_photo(s.get("image"), ua) if own else None
         section = section_names.get(s["section"], "Good News")
         count = 0
+        if photo and s.get("community"):
+            # Our own 1200x630 copy of the story's photo for its Facebook link preview. Facebook falls back to some
+            # other picture on the page (e.g. a neighboring story's thumbnail) when it can't use the og:image it's
+            # given, so the preview always points at a right-sized image on our own site.
+            (Path(out) / "og").mkdir(exist_ok=True)
+            ImageOps.fit(ImageOps.exif_transpose(photo).convert("RGB"), (1200, 630), centering=(0.5, 0.4)).save(
+                Path(out) / "og" / f"{s['id']}.jpg", quality=86, optimize=True, progressive=False)
+            s["og_image"] = f"og/{s['id']}.jpg"
         if photo and s.get("community") and len(s.get("gallery") or []) > 1:
             more = [p for p in (load_photo(x, ua) for x in s["gallery"][1:4]) if p]
             if more:  # preview the first few photos; the rest are on the story page

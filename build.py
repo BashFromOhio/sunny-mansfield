@@ -19,6 +19,7 @@ import io
 import email.utils
 import hashlib
 import html
+import functools
 import json
 import base64
 import os
@@ -866,6 +867,7 @@ def youtube_id(link):
 FB_VIDEO = re.compile(r"(?i)^https?://(?:www\.|m\.|web\.)?facebook\.com/(?:reel/\d+|watch/?\?(?:.*&)?v=\d+|[^?#]+/videos/(?:[^/?#]+/)?\d+)")
 
 
+@functools.lru_cache(maxsize=None)
 def facebook_video(link):
     """A Facebook reel or video address the embedded player accepts, or "". Short share links
     (facebook.com/share/r/..., /share/v/..., fb.watch/...) are followed to the reel or video they open."""
@@ -2145,7 +2147,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="theme-color" content="#D9531E">
 <meta property="og:type" content="{kind}"><meta property="og:site_name" content="{e(cfg['site_name'])}"><meta property="og:locale" content="en_US">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">
-<meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}">
+<meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}">{'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if "/og/" in image else ""}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{e(image)}">
 {jsonld(data) if data else ""}
@@ -3166,7 +3168,9 @@ def tv_embed(url):
     if m:
         return "video", f"https://player.vimeo.com/video/{m.group(1)}", "", 0
     if re.search(r"facebook\.com/(.+/videos/|share/[rv]/|reel/|watch)|fb\.watch/", url):
-        fb = facebook_video(url) or url  # short share links are followed to the video they open
+        fb = facebook_video(url)  # short share links are followed to the video they open
+        if not fb:  # Facebook wouldn't say which video a short link opens; its player shows "Video unavailable" for those
+            return "fblink", url, "", 0
         return "video", ("https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&href="
                          + urllib.parse.quote(fb, safe="")), "", 0
     m = re.search(r"open\.spotify\.com/(?:embed/)?(episode|show)/(\w+)", url)
@@ -3266,11 +3270,11 @@ def watch_entries(videos):
     out = []
     for x in videos:
         kind, src, thumb, _ = tv_embed(x.get("url", ""))
-        if kind in ("youtube", "video"):
+        if kind in ("youtube", "video", "fblink"):
             url = (x.get("url") or "").strip()
             thumb = x.get("image") or (thumb.replace("/hqdefault.jpg", "/maxresdefault.jpg") if thumb else "")
             vid = youtube_id(url) or slug(x.get("title") or url)[:48].strip("-") or f"video-{len(out) + 1}"
-            out.append({**x, "src": src, "thumb": thumb, "href": x.get("link") or (url if url.startswith("http") else ""),
+            out.append({**x, "kind": kind, "src": src, "thumb": thumb, "href": x.get("link") or (url if url.startswith("http") else ""),
                         "id": vid, "page": f"watch/{vid}.html"})
     return out
 
@@ -3563,8 +3567,10 @@ def watch_card(cfg, videos, solo=False):
         hed_link = title if solo else f'<a href="{e(watch_url(cfg, v))}">{title}</a>'
         fb = f'<a class="w-share" href="{e(fb_share(watch_url(cfg, v)))}" target="_blank" rel="noopener" aria-label="Share {title} on Facebook">{FB_ICON}Share</a>'
         host = f'<span class="ov-meta">{e(v.get("host") or "")}{"" if solo else fb}</span>'
-        slides.append(f'<div class="w-slide"{"" if i == 0 else " hidden"}><div class="w-media">{img}'
-                      f'<button class="w-play" type="button" data-tv="{e(v["src"])}" aria-label="Play {title}"><span></span></button></div>'
+        play = (f'<a class="w-play" href="{e(v["src"])}" target="_blank" rel="noopener" aria-label="Watch {title} on Facebook"><span></span></a>'
+                if v.get("kind") == "fblink" else  # a video we can't embed opens on Facebook instead
+                f'<button class="w-play" type="button" data-tv="{e(v["src"])}" aria-label="Play {title}"><span></span></button>')
+        slides.append(f'<div class="w-slide"{"" if i == 0 else " hidden"}><div class="w-media">{img}{play}</div>'
                       f'<div class="ov-text"><span class="caps kicker">Watch Mansfield</span><h3 class="hed">{hed_link}</h3>{host}</div></div>')
     n = len(videos)
     CUR = ' aria-current="true"'
@@ -6617,7 +6623,7 @@ def render_story_page(cfg, s, stories):
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>"""
     return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
-            f"{head(cfg, story_title(cfg, s), story_desc(cfg, s), url, image, 'article', story_data(cfg, s, image), indexable(s))}"
+            f"{head(cfg, story_title(cfg, s), story_desc(cfg, s), url, (site + '/' + s['og_image']) if s.get('og_image') else image, 'article', story_data(cfg, s, image), indexable(s))}"
             f"</head><body>{body}{SCRIPT}</body></html>")
 
 
