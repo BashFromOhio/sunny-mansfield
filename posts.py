@@ -1143,7 +1143,14 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
         im.save(path, quality=86, optimize=True, progressive=False)
         return f"{site}/p/{path.name}"
 
+    videos = []  # neighbors' video stories go out as link posts to the video itself, so Facebook shows it playing
     for s in stories:
+        clip = s.get("fb_video") or (f"https://www.youtube.com/watch?v={s['video']}" if s.get("video") else "")
+        if s.get("community") and clip:
+            link = page_url(s)
+            videos.append((s["date"], f"v-{s['id']}", s["title"], clip,
+                           fb_caption(s["title"], story_text(s), link, tags, "\U0001F449 Full story:", campaign="community-video")))
+            continue
         if s.get("community") and s.get("post_image"):
             link = page_url(s)
             items.append((s["date"], f"c-{s['id']}", s["title"], link, f"{site}/{s['post_image']}",
@@ -1180,7 +1187,15 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
     (Path(out) / "community.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>{e(cfg['site_name'])}: posted by neighbors</title>
 <link>{e(site)}/</link><description>Everything posted through Sunny Mansfield, for the Facebook Page</description>{body}</channel></rss>""")
-    note(f"Community feed: {len(items)} posts")
+    videos.sort(key=lambda x: x[0], reverse=True)
+    body = "".join(
+        f"<item><title>{e(t)}</title><link>{e(clip)}</link><guid isPermaLink=\"false\">sunny-video-{gid}</guid>"
+        f"<pubDate>{format_datetime(d)}</pubDate><description>{e(with_signup(cap, cfg, 'community'))}</description></item>"
+        for d, gid, t, clip, cap in videos[:30])
+    (Path(out) / "videos.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>{e(cfg['site_name'])}: neighbors' videos</title>
+<link>{e(site)}/</link><description>Video stories posted through Sunny Mansfield, as Facebook link posts to the video</description>{body}</channel></rss>""")
+    note(f"Community feed: {len(items)} posts, {len(videos)} videos")
 
 
 # ---- Daily series for the Facebook Page: Adopt-a-Paw (dog of the day) and Home of the day ----
