@@ -5,6 +5,7 @@ It reads the posting feeds build.py writes into site/ and posts each item whose 
 
   social.xml, community.xml, quotes.xml, series.xml  -> photo post (item link = the framed image, description = caption)
   links.xml                                          -> link post  (item link = the page,  description = message)
+  videos.xml                                         -> link post  (item link = the Facebook reel or YouTube video, so it plays)
 
 No state file: before posting, it reads the Page's recent posts and skips anything already there (same opening
 text), so a missed or repeated run never double-posts, and items Zapier already posted are skipped too.
@@ -31,7 +32,7 @@ from pathlib import Path
 
 GRAPH = "https://graph.facebook.com"
 FEEDS = [("social.xml", "photo"), ("community.xml", "photo"), ("quotes.xml", "photo"),
-         ("series.xml", "photo"), ("links.xml", "link")]
+         ("series.xml", "photo"), ("links.xml", "link"), ("videos.xml", "link")]
 WINDOW = timedelta(hours=3)     # post items that came due in the last 3 hours (GitHub's schedule can run late)
 LOOKBACK = timedelta(days=4)    # how far back to look on the Page for an item that's already posted
 MAX_PER_RUN = 4                 # never flood the Page, even if many items come due at once
