@@ -536,10 +536,12 @@ SUBMIT_COLS = ["when", "section", "title", "summary", "photo", "link", "name", "
                "event_date", "price", "contact"]
 SECTION_BY_LABEL = {**{n.lower(): k for k, n in SECTIONS}, "cool research": "good",  # section retired; old posts go to Good News
                     "business spotlight": "spotlight",
+                    "celebration of life": "good",  # for now: shows with Good News, labeled Celebration Of Life (see LIFE_LABEL)
                     "event flyer": "flyer", "free stuff": "market", "buy & sell": "market", "buy and sell": "market",
                     "job": "job", "jobs": "job", "home for rent or sale": "home", "home": "home", "homes": "home",
                     "athlete spotlight": "athlete", "bracket": "bracket", "fundraiser": "fund",
                     "headline": "headline", "link": "link", "birthday": "birthday", "shout-out": "shoutout", "hide": "hide"}
+LIFE_LABEL = "Celebration Of Life"  # an editor can move a post here from the admin page's "Move to" menu
 FUND_DAYS = 90  # fundraisers without an end date come down after this
 MAX_PHOTOS = 10  # photos per post: the first leads the story, all of them make the gallery on its page
 ATHLETE_FACTS = ("Sport", "School", "Class of")  # folded into the summary by the submit form
@@ -835,6 +837,8 @@ def load_submissions(config, sample):
                         "body": paragraphs(row["summary"]), "link": link, "posted_link": full_link(row["link"]), "video": video, "fb_video": fb_video, "source": byline,
                         "role": row["role"], "image": image, "still": "" if sample else video_still(fb_video or (f"https://youtu.be/{video}" if video else "")), "date": date, "section": section, "community": True,
                         "town": row["town"], "gallery": photos[:MAX_PHOTOS] if len(photos) > 1 else []})
+        if row["section"].lower() == LIFE_LABEL.lower():
+            got["stories"][-1]["label"] = LIFE_LABEL
     got["flyers"].sort(key=lambda f: f["day"] or f["date"] + timedelta(days=LISTING_DAYS))
     got["listings"].sort(key=lambda x: x["date"], reverse=True)
     got["listings"].sort(key=lambda x: bool(x.get("given")))  # given-away posts sink to the bottom, greyed out
@@ -6654,7 +6658,7 @@ async function counts(){{for(const [k,f] of [['pending',()=>ok(sb.from('submissi
  ['apps',()=>sb.from('submissions').select('id',{{count:'exact',head:true}}).eq('section','Join the team').eq('status','pending')],
  ['ads',()=>sb.from('submissions').select('id',{{count:'exact',head:true}}).eq('section','Advertise').eq('status','pending')]]){{
  const {{count}}=await f();document.querySelector(`[data-q="${{k}}"] .n`).textContent=count||''}}}}
-const MOVABLE={json.dumps([n for _, n in SECTIONS] + ['Free Stuff'])};  // Free Stuff: things given away, not write-ups
+const MOVABLE={json.dumps([n for _, n in SECTIONS] + [LIFE_LABEL, 'Free Stuff'])};  // Free Stuff: things given away, not write-ups
 const NO5W=['Birthday','Shout-Out','Join the team','Advertise','Bracket','Headline','Hide','Link'];
 // Basics check: a quick look for who, what, where, when and why in a post. A hint for the editor, not a verdict.
 function basics(r){{if(NO5W.includes(r.section))return null;const t=`${{r.title||''}} ${{r.summary||''}}`;
