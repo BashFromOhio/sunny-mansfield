@@ -3842,10 +3842,11 @@ def magazine(cfg, top, also, videos=(), tabs=""):
 
 def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=()):
     site = cfg["site_url"].rstrip("/")
-    stories = [s for s in stories if s["section"] != "life"]  # Celebrations of Life live on their own page
+    lives = [s for s in stories if s["section"] == "life"]  # Celebrations of Life: their own shelf, and the headline if pinned
+    everything, stories = stories, [s for s in stories if s["section"] != "life"]
     # The front page leads with the editor's pick, or else the newest story with a photo; the rest stay newest first.
     # The two hero spots beside it lay the headline over the picture, so they also take the newest photo stories.
-    pick = pinned(stories, headlines) or next((s for s in stories if s.get("image")), None)
+    pick = pinned(everything, headlines) or next((s for s in stories if s.get("image")), None)
     rest = [s for s in stories if s is not pick]
     beside = [s for s in rest if s.get("image")][:2]
     news = ([pick] if pick else []) + beside + [s for s in rest if s not in beside]
@@ -3876,6 +3877,9 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
                 slides.insert(min(3, len(slides)), ad)  # one sponsor spot every few shelves
         see = f'{sponsor_tag(cfg, k, site)}<button class="link" type="button" data-show="{k}">See all {counts[k]}</button>'
         rails.append((k, rail(e(name), "".join(slides), see, kind="sec")))
+        if k == "good" and lives:  # Celebrations of Life right under Good News
+            rails.append(("life", rail("Celebrations of Life", "".join(slide(cfg, s) for s in lives[:12]),
+                                       f'<a class="link" href="{e(site)}/celebrations.html">See all</a>', kind="sec life")))
     ev_ad = (f'<a class="slide flyer evad" href="{e(events_ad[0]["link"])}" target="_blank" rel="noopener sponsored"><span class="flyer-img">'
              f'<img src="{e(events_ad[0]["image"])}" alt="{e(events_ad[0]["name"])}" loading="lazy"></span><span class="caps sponsor">Sponsor</span>'
              f'<span class="hed">{e(events_ad[0]["name"])}</span></a>') if events_ad else (
@@ -7532,7 +7536,7 @@ def main():
         (out / "homes" / f"{h['id']}.html").write_text(rebase(render_home_page(cfg, h, stories)))
     (out / "404.html").write_text(rebase(render_not_found(cfg, stories)))
     (out / "advertise.html").write_text(rebase(render_advertise(cfg, stories) if ads_open(cfg) else render_ads_soon(cfg, stories)))
-    (out / "admin.html").write_text(rebase((render_admin(cfg, stories, pinned([s for s in stories if s["section"] != "life"], got["headlines"])))))
+    (out / "admin.html").write_text(rebase((render_admin(cfg, stories, pinned(stories, got["headlines"])))))
     (out / "town").mkdir(exist_ok=True)
     live_towns = []
     for name, about in TOWNS:
