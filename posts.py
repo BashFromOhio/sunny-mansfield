@@ -185,6 +185,12 @@ def make_post_images(stories, out, section_names, ua, credit, outlet_photos=Fals
         photo = load_photo(s.get("image"), ua) if own else None
         section = section_names.get(s["section"], "Good News")
         count = 0
+        # A video story always shows a real frame from the video, never a made-up title card.
+        still = load_photo(s.get("still"), ua) if s.get("still") else None
+        if still is not None and still.width <= 200 and "maxresdefault" in s["still"]:  # YouTube's tiny placeholder
+            still = load_photo(s["still"].replace("maxresdefault", "hqdefault"), ua)
+        if still is not None and s.get("community"):
+            photo = still
         if photo and s.get("community"):
             # Our own 1200x630 copy of the story's photo for its Facebook link preview. Facebook falls back to some
             # other picture on the page (e.g. a neighboring story's thumbnail) when it can't use the og:image it's
