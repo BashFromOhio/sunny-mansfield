@@ -47,7 +47,7 @@ SECTIONS = [
     ("sales", "Garage Sales"),
     ("seniors", "Seniors"),
 ]
-SECTION_NAMES = dict(SECTIONS)
+SECTION_NAMES = {**dict(SECTIONS), "life": "Celebrations of Life"}  # life: its own page (celebrations.html), not a front page shelf
 
 # A story with any of these words is dropped, however upbeat the rest is.
 NEGATIVE = r"""shoot|shot|killed|kill|murder|homicide|stabb|dead\b|death|died|dies|fatal|crash|
@@ -536,12 +536,13 @@ SUBMIT_COLS = ["when", "section", "title", "summary", "photo", "link", "name", "
                "event_date", "price", "contact"]
 SECTION_BY_LABEL = {**{n.lower(): k for k, n in SECTIONS}, "cool research": "good",  # section retired; old posts go to Good News
                     "business spotlight": "spotlight",
-                    "celebration of life": "good",  # for now: shows with Good News, labeled Celebration Of Life (see LIFE_LABEL)
+                    "celebration of life": "life", "celebrations of life": "life",
                     "event flyer": "flyer", "free stuff": "market", "buy & sell": "market", "buy and sell": "market",
                     "job": "job", "jobs": "job", "home for rent or sale": "home", "home": "home", "homes": "home",
                     "athlete spotlight": "athlete", "bracket": "bracket", "fundraiser": "fund",
                     "headline": "headline", "link": "link", "birthday": "birthday", "shout-out": "shoutout", "hide": "hide"}
 LIFE_LABEL = "Celebration Of Life"  # an editor can move a post here from the admin page's "Move to" menu
+LIFE_DAYS = 90  # a Celebration of Life shout-out stays on celebrations.html this long
 FUND_DAYS = 90  # fundraisers without an end date come down after this
 MAX_PHOTOS = 10  # photos per post: the first leads the story, all of them make the gallery on its page
 ATHLETE_FACTS = ("Sport", "School", "Class of")  # folded into the summary by the submit form
@@ -664,7 +665,7 @@ def fetch_published(config):
 def load_submissions(config, sample):
     """Approved posts: from Supabase on the live site, from sample_submissions.csv in the preview."""
     got = {"stories": [], "spotlights": [], "flyers": [], "listings": [], "jobs": [], "brackets": [], "fundraisers": [],
-           "headlines": [], "links": [], "birthdays": [], "shoutouts": [], "homes": [], "hidden": []}
+           "headlines": [], "links": [], "birthdays": [], "shoutouts": [], "lives": [], "homes": [], "hidden": []}
     try:
         if sample:
             rows = list(csv.reader(io.StringIO((HERE / "sample_submissions.csv").read_text())))
@@ -783,10 +784,11 @@ def load_submissions(config, sample):
                                      "today": on == today, "image": image, "cashtag": "$" + cash.group(1) if cash else ""})
             continue
         if section == "shoutout":  # anniversaries, congrats, thank-yous, new babies, in memory: up for two weeks
-            if date + timedelta(days=SHOUTOUT_DAYS) < now:
-                continue
             cat = SHOUTOUT_BY_NAME.get(row["role"].strip().lower(), "congrats")
-            got["shoutouts"].append({"id": sid, "cat": cat, "name": clean(row["title"], 80), "message": clean(row["summary"], 500),
+            life = cat == "memory"  # Celebration of Life shout-outs go on celebrations.html, not the Shout-Outs tab
+            if date + timedelta(days=LIFE_DAYS if life else SHOUTOUT_DAYS) < now:
+                continue
+            got["lives" if life else "shoutouts"].append({"id": sid, "cat": cat, "name": clean(row["title"], 80), "message": clean(row["summary"], 500),
                                      "by": clean(row["name"], 80), "date": date, "image": image})
             continue
         if section == "link":  # an editor pasted an article link; it becomes a regular news story
@@ -838,13 +840,12 @@ def load_submissions(config, sample):
                         "body": paragraphs(row["summary"]), "link": link, "posted_link": full_link(row["link"]), "video": video, "fb_video": fb_video, "fb_tall": fb_tall, "source": byline,
                         "role": row["role"], "image": image, "still": "" if sample else video_still(fb_video or (f"https://youtu.be/{video}" if video else "")), "date": date, "section": section, "community": True,
                         "town": row["town"], "gallery": photos[:MAX_PHOTOS] if len(photos) > 1 else []})
-        if row["section"].lower() == LIFE_LABEL.lower():
-            got["stories"][-1]["label"] = LIFE_LABEL
     got["flyers"].sort(key=lambda f: f["day"] or f["date"] + timedelta(days=LISTING_DAYS))
     got["listings"].sort(key=lambda x: x["date"], reverse=True)
     got["listings"].sort(key=lambda x: bool(x.get("given")))  # given-away posts sink to the bottom, greyed out
     got["birthdays"].sort(key=lambda b: (not b["today"], b["date"]))  # today's first, then yesterday's
     got["shoutouts"].sort(key=lambda x: x["date"], reverse=True)
+    got["lives"].sort(key=lambda x: x["date"], reverse=True)
     note("Community: " + ", ".join(f"{len(v)} {k}" for k, v in got.items()))
     return got
 
@@ -2362,7 +2363,7 @@ NAV = [("front", "Front page"),
        ("shoutouts.html", "Shout-Outs"),
        ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
                         ("free.html", "Free Stuff")]),
-       ("Community", [("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
+       ("Community", [("celebrations.html", "Celebrations of Life"), ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
 NAV_ALIAS = {"index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
@@ -4192,10 +4193,11 @@ SHOUTOUT_CATS = [
     ("congrats", "Congratulations", "Congratulations", "Congratulations", "\U0001F389", "Graduations, new jobs, promotions, a big win or a goal reached."),
     ("thanks", "Thank you", "Thank-yous", "Thank you", "\U0001F49B", "A neighbor, teacher, nurse or first responder who went above and beyond."),
     ("baby", "New baby", "New babies", "Welcome to the world", "\U0001F476", "Welcome the newest little Mansfielder."),
-    ("memory", "In memory", "In memory", "In loving memory", "\U0001F54A️", "Remember someone special with a few kind words."),
+    ("memory", "Celebration of Life", "Celebrations of Life", "In loving memory", "\U0001F54A️",
+     "Remember someone special with a few kind words. These go on the Celebrations of Life page."),
 ]
 SHOUTOUT_CAT = {c[0]: c for c in SHOUTOUT_CATS}
-SHOUTOUT_BY_NAME = {n.lower(): k for k, n, *_ in SHOUTOUT_CATS}
+SHOUTOUT_BY_NAME = {**{n.lower(): k for k, n, *_ in SHOUTOUT_CATS}, "in memory": "memory"}  # "In memory": the old name
 SHOUTOUT_DAYS = 14  # a shout-out stays on shoutouts.html for two weeks after it is approved
 
 
@@ -5664,6 +5666,26 @@ Each organizer is responsible for their own fundraiser, its claims and its use o
                  "Fundraisers and special causes from Mansfield and Richland County neighbors: medical bills, team trips, fire "
                  "recovery and school projects. Give if you can, share if you can't.",
                  f"{site}/fundraisers.html", inner, stories, data=hub_data(cfg, "Local fundraisers", "fundraisers.html"))
+
+
+def render_celebrations(cfg, lives, stories):
+    """celebrations.html: Celebration of Life shout-outs plus posts an editor moved to Celebration Of Life."""
+    site = cfg["site_url"].rstrip("/")
+    posts = [s for s in stories if s["section"] == "life"]
+    with_photo = [s for s in posts if s.get("image")]
+    carousel = rail("Remembering", "".join(slide(cfg, s) for s in with_photo[:16]), kind="sec life") if with_photo else ""
+    notes = (f'<section class="wrap"><h2 class="label">In loving memory</h2><div class="bday-grid so-grid" style="margin-bottom:32px">{shoutout_cards(lives)}</div></section>'
+             if lives else "")
+    grid = (f'<section class="wrap latest"><h2 class="label">Celebrations of Life</h2><div class="grid">{"".join(card(cfg, s) for s in posts)}</div></section>'
+            if posts else "")
+    empty = "" if (lives or posts) else '<section class="wrap"><p class="empty">No celebrations of life posted right now.</p></section>'
+    inner = f"""{page_title("With love", "Celebrations of Life", "Remembering the neighbors who made Richland County home.")}
+{carousel}{notes}{grid}{empty}
+<section class="wrap"><p class="note" style="text-align:center">Want to remember someone special? <a class="link" href="{e(site)}/shoutouts.html#form">Send a shout-out</a>
+and pick <b>Celebration of Life</b>. An editor reviews every one.</p></section>"""
+    data = [breadcrumbs([("Sunny Mansfield", f"{site}/"), ("Celebrations of Life", f"{site}/celebrations.html")])]
+    return shell(cfg, f"Celebrations of Life · {cfg['site_name']}", "Remembering Mansfield and Richland County neighbors.",
+                 f"{site}/celebrations.html", inner, stories, data=data)
 
 
 def town_items(name, stories, businesses, funds):
@@ -7177,7 +7199,7 @@ def merge_community(cfg, stories, community):
 
 PAGES = [("", "daily", "1.0"), ("events.html", "daily", "0.9"), ("sports.html", "daily", "0.8"), ("students.html", "daily", "0.7"), ("write.html", "monthly", "0.5"), ("send-a-story.html", "monthly", "0.4"), ("pets.html", "daily", "0.8"), ("businesses.html", "weekly", "0.8"), ("shop.html", "daily", "0.8"),
          ("fundraisers.html", "daily", "0.7"), ("free.html", "daily", "0.6"), ("jobs.html", "daily", "0.7"), ("homes.html", "daily", "0.7"), ("watch.html", "daily", "0.7"),
-         ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
+         ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("celebrations.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
          ("advertise.html", "monthly", "0.4"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
 
 
@@ -7436,7 +7458,7 @@ def main():
         make_quote_image(quote, out, credit, note=note)
         make_birthday_invite_image(out, credit, note=note)
         make_giveaway_images(cfg, out, note=note)
-        make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note, shoutouts=got["shoutouts"])
+        make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note, shoutouts=got["shoutouts"] + got["lives"])
         make_top_story_feed(cfg, stories, out, lambda s: page_url(cfg, s), note=note, posted=posted)
         save_posted(posted, out)
         make_community_feed(cfg, stories, flyers, got["fundraisers"], businesses, out, lambda s: page_url(cfg, s), UA, credit, note=note)
@@ -7492,7 +7514,7 @@ def main():
     (out / "give").mkdir(exist_ok=True)
     for f in got["fundraisers"]:
         (out / "give" / f"{f['id']}.html").write_text(rebase(render_fund_page(cfg, f, got["fundraisers"], stories)))
-    (out / "celebrations.html").write_text(rebase(render_moved(cfg, stories, "", "Good news")))  # page retired; old links go home
+    (out / "celebrations.html").write_text(rebase(render_celebrations(cfg, got["lives"], stories)))
     (out / "sports.html").write_text(rebase(render_sports(cfg, stories, got["brackets"])))
     (out / "free.html").write_text(rebase(render_market(cfg, listings, stories)))
     (out / "market.html").write_text(rebase(render_moved(cfg, stories, "free.html", "Free Stuff")))
