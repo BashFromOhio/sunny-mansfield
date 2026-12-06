@@ -825,6 +825,7 @@ def load_submissions(config, sample):
         link = full_link(row["link"])
         video = youtube_id(link)
         fb_video = "" if video or sample else facebook_video(link)
+        fb_tall = bool(fb_video) and is_reel(link)
         if video:  # play it right on the story page instead of sending readers off to YouTube
             image = image or f"https://img.youtube.com/vi/{video}/hqdefault.jpg"
             link = ""
@@ -832,7 +833,7 @@ def load_submissions(config, sample):
             link = ""
         got["stories"].append({"athlete": facts if section == "sports" and (facts or row["section"].lower() == "athlete spotlight") else None,
                         "student": facts if section == "students" else None, "id": sid, "title": clean(fix_pasted_title(row["title"]), 200), "summary": clean(row["summary"], 400),
-                        "body": paragraphs(row["summary"]), "link": link, "posted_link": full_link(row["link"]), "video": video, "fb_video": fb_video, "source": byline,
+                        "body": paragraphs(row["summary"]), "link": link, "posted_link": full_link(row["link"]), "video": video, "fb_video": fb_video, "fb_tall": fb_tall, "source": byline,
                         "role": row["role"], "image": image, "still": "" if sample else video_still(fb_video or (f"https://youtu.be/{video}" if video else "")), "date": date, "section": section, "community": True,
                         "town": row["town"], "gallery": photos[:MAX_PHOTOS] if len(photos) > 1 else []})
     got["flyers"].sort(key=lambda f: f["day"] or f["date"] + timedelta(days=LISTING_DAYS))
@@ -909,6 +910,18 @@ def facebook_video(link):
     if m:
         return reel_to_watch(f"https://www.facebook.com/reel/{m.group(1)}")
     return reel_to_watch(final.split("#")[0]) if FB_VIDEO.match(final) else ""
+
+
+def is_reel(link):
+    """True for a Facebook reel (a vertical, phone-shaped video): a /reel/ address, a share/r/ short link, or a short link
+    that config.json facebook_videos maps to a /reel/ address. Reels get the tall player so faces aren't cropped
+    (June Burrage, December 2026). Plain videos (/videos/, watch?v=, share/v/) keep the wide player."""
+    link = (link or "").strip()
+    if re.search(r"(?i)facebook\.com/(reel/|share/r/)", link):
+        return True
+    known = json.loads((HERE / "config.json").read_text()).get("facebook_videos") or {}
+    key = link.split("?")[0].rstrip("/")
+    return any(k.split("?")[0].rstrip("/") == key and "/reel/" in v for k, v in known.items())
 
 
 def reel_to_watch(link):
@@ -1397,7 +1410,7 @@ footer .sponsors a{color:inherit}
 .play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(46,26,16,.78);border:3px solid var(--tertiary)}
 .play::after{content:"";position:absolute;left:24px;top:17px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent var(--tertiary)}
 .photo.video{aspect-ratio:16/9;background:#000}.photo.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.photo.video.fb.tall{aspect-ratio:3/4;width:100%;max-width:480px;margin-left:auto;margin-right:auto}
+.photo.video.fb.tall{aspect-ratio:9/16;width:100%;max-width:360px;margin-left:auto;margin-right:auto}
 .fund .tagline{font:700 10px/1 var(--caps);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
 .fund .report{font-size:12px;color:var(--text-3);text-decoration:underline;justify-self:start}
 .fund .report:hover{color:var(--secondary)}
@@ -6812,10 +6825,10 @@ def render_story_page(cfg, s, stories):
         media = (f'<div class="photo video"><iframe src="https://www.youtube-nocookie.com/embed/{e(s["video"])}" title="{e(s["title"])}" '
                  f'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>')
     elif s.get("fb_video"):  # reels are tall, so the player is phone-shaped and centered
-        tall = "/reel/" in s["fb_video"]
+        tall = s.get("fb_tall") or "/reel/" in s["fb_video"]
         # autoplay=true starts the clip from the beginning as the page opens (browsers keep it muted until tapped)
-        src = ("https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&width=" + ("480" if tall else "720")
-               + "&href=" + urllib.parse.quote(s["fb_video"], safe=""))
+        src = ("https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&"
+               + ("width=360&height=640" if tall else "width=720") + "&href=" + urllib.parse.quote(s["fb_video"], safe=""))
         media = (f'<div class="photo video fb{" tall" if tall else ""}"><iframe src="{e(src)}" title="{e(s["title"])}" scrolling="no" '
                  f'allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe></div>')
     elif s.get("community") and "/s/" in s["link"] and s.get("image"):
