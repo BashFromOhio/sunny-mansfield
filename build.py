@@ -686,7 +686,7 @@ def load_submissions(config, sample):
             date = parse_date(row["when"])
         row["link"] = full_link(row["link"])  # only http(s), so a typed javascript: or data: link never becomes an href
         # photo_url can hold several photos, one per line (the submit form takes up to 10). The first is the main photo.
-        photos = [p for p in (drive_image(x) for x in row["photo"].split())
+        photos = [p for p in (site_asset(drive_image(x), config.get("site_url", "")) for x in row["photo"].split())
                   if p.startswith("https://") or (sample and p.startswith("assets/"))]
         image = photos[0] if photos else None
         sid = hashlib.sha1(("community" + row.get("id", "") + row["when"] + row["title"]).encode()).hexdigest()[:10]
@@ -889,13 +889,13 @@ def facebook_video(link):
     if not re.search(r"(?i)^https?://((www|m|web)\.)?(facebook\.com|fb\.watch)/", link):
         return ""
     if FB_VIDEO.match(link):
-        return link.split("#")[0]
+        return reel_to_watch(link.split("#")[0])
     if not re.search(r"(?i)facebook\.com/share/[rv]/|fb\.watch/", link):
         return ""
     known = json.loads((HERE / "config.json").read_text()).get("facebook_videos") or {}  # short link -> full address
     key = link.split("?")[0].rstrip("/")
     if any(k.split("?")[0].rstrip("/") == key for k in known):
-        return next(v for k, v in known.items() if k.split("?")[0].rstrip("/") == key)
+        return reel_to_watch(next(v for k, v in known.items() if k.split("?")[0].rstrip("/") == key))
     try:
         req = urllib.request.Request(link, headers={"User-Agent": UA, "Accept-Language": "en-US,en"})
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -907,8 +907,22 @@ def facebook_video(link):
     final = nxt[0] if nxt else final
     m = re.search(r"/reel/(\d+)", final)
     if m:
-        return f"https://www.facebook.com/reel/{m.group(1)}"
-    return final.split("#")[0] if FB_VIDEO.match(final) else ""
+        return reel_to_watch(f"https://www.facebook.com/reel/{m.group(1)}")
+    return reel_to_watch(final.split("#")[0]) if FB_VIDEO.match(final) else ""
+
+
+def reel_to_watch(link):
+    """facebook.com/reel/<id> -> facebook.com/watch/?v=<id>. Facebook's embedded player shows a black box on phones for
+    reel addresses, but plays the same video from its watch address (the Myles Bradley clip, December 2026)."""
+    m = re.search(r"(?i)facebook\.com/reel/(\d+)", link or "")
+    return f"https://www.facebook.com/watch/?v={m.group(1)}" if m else link
+
+
+def site_asset(url, site):
+    """A photo in this repo linked through raw.githubusercontent.com -> the same file on our own site. Phones were
+    showing a broken-image icon for the raw GitHub address (June Burrage lead story, December 2026)."""
+    m = re.match(r"(?i)^https://raw\.githubusercontent\.com/BashFromOhio/sunny-mansfield/(?:main|refs/heads/main)/(.+)$", url or "")
+    return f"{site.rstrip('/')}/{m.group(1)}" if m else url
 
 
 FB_BOT_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
@@ -7096,6 +7110,45 @@ def drop_feed_duplicates(stories):
     return keep
 
 
+def video_story_watch(cfg, community, watch_json):
+    """The standard path for a neighbor's Facebook video story, so none needs fixing by hand (Myles Bradley, then June
+    Burrage, December 2026): a story without a photo gets a Watch Mansfield cover made from its headline, and every
+    Facebook video story joins Watch Mansfield right after the hand-picked videos, unless it's already there.
+    Returns the stories whose covers still need drawing (make_video_covers, once the output folder exists)."""
+    site = cfg["site_url"].rstrip("/")
+    covers = []
+    for s in community:
+        if s.get("fb_video") and not s.get("image"):
+            s["image"] = f"{site}/v/{s['id']}.jpg"
+            covers.append(s)
+    picks = cfg.setdefault("watch", [])
+    have = {facebook_video(x.get("url", "")) for x in picks} - {""}
+    spot = len([x for x in (watch_json.get("videos") or []) if x])  # right after the hand-picked videos
+    for s in sorted(community, key=lambda s: s["date"]):
+        if s.get("fb_video") and s["fb_video"] not in have:
+            text = (s.get("summary") or "").split("\n")[0]
+            picks.insert(min(spot, len(picks)), {"url": s["fb_video"], "title": s["title"], "image": s["image"], "writeup": text})
+            have.add(s["fb_video"])
+    return covers
+
+
+def make_video_covers(stories, out):
+    """v/<id>.jpg: the Watch Mansfield frame with the headline, for Facebook video stories sent in without a photo."""
+    if not stories:
+        return
+    try:
+        from posts import watch_image
+    except ImportError as exc:
+        note(f"Video covers: skipped ({exc})")
+        return
+    (out / "v").mkdir(parents=True, exist_ok=True)
+    for s in stories:
+        try:
+            watch_image(s["title"], "", None).save(out / "v" / f"{s['id']}.jpg", quality=86, optimize=True, progressive=False)
+        except Exception as exc:
+            note(f"Video cover for {s['id']}: {exc}")
+
+
 def merge_community(cfg, stories, community):
     for s in community:
         # A neighbor's post always opens its own page; any outside link becomes a "Read more" button there.
@@ -7309,6 +7362,7 @@ def main():
     businesses = json.loads((HERE / "businesses.json").read_text())
     stories = collect(cfg, args.sample)
     got = load_submissions(cfg, args.sample)
+    covers = video_story_watch(cfg, got["stories"], json.loads(watch_file.read_text()) if watch_file.exists() else {})
     stories = add_links(cfg, stories, got["links"], args.sample)
     stories = merge_community(cfg, stories, got["stories"])
     stories = drop_feed_duplicates(drop_hidden(stories, got["hidden"]))
@@ -7325,6 +7379,7 @@ def main():
         b.setdefault("slug", slug(b["name"]))
     out = Path(args.out)
     (out / "s").mkdir(parents=True, exist_ok=True)
+    make_video_covers(covers, out)
     quote = quote_of_the_day()
     shops = load_shops(args.sample)  # Shop Local: read once, used by shop.html, the front page's scent of the day and Facebook
     page = render_index(cfg, stories, businesses, flyers, listings, got["fundraisers"], got["headlines"], quote, got["jobs"],
