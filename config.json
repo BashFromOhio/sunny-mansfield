@@ -5,6 +5,8 @@
     "https://www.facebook.com/share/r/19pfB1rtNG/": "https://www.facebook.com/reel/4556693987876969",
     "https://www.facebook.com/share/r/1CHjnAWtBt/": "https://www.facebook.com/reel/3141050212757954"
   },
+  "_video_stills_how_to": "Video stories always use a real frame from the video for their Facebook link preview. The build finds it on its own; if Facebook won't give it, save a screenshot of the video to assets/stills/ and add a line here: video link -> assets/stills/name.jpg.",
+  "video_stills": {},
   "site_name": "Sunny Mansfield",
   "tagline": "Good news from Mansfield and Richland County. Read it, share it, shop local.",
   "site_url": "https://sunnymansfield.com",
