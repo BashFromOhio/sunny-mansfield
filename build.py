@@ -833,7 +833,7 @@ def load_submissions(config, sample):
         got["stories"].append({"athlete": facts if section == "sports" and (facts or row["section"].lower() == "athlete spotlight") else None,
                         "student": facts if section == "students" else None, "id": sid, "title": clean(fix_pasted_title(row["title"]), 200), "summary": clean(row["summary"], 400),
                         "body": paragraphs(row["summary"]), "link": link, "posted_link": full_link(row["link"]), "video": video, "fb_video": fb_video, "source": byline,
-                        "role": row["role"], "image": image, "date": date, "section": section, "community": True,
+                        "role": row["role"], "image": image, "still": "" if sample else video_still(fb_video or (f"https://youtu.be/{video}" if video else "")), "date": date, "section": section, "community": True,
                         "town": row["town"], "gallery": photos[:MAX_PHOTOS] if len(photos) > 1 else []})
     got["flyers"].sort(key=lambda f: f["day"] or f["date"] + timedelta(days=LISTING_DAYS))
     got["listings"].sort(key=lambda x: x["date"], reverse=True)
@@ -909,6 +909,50 @@ def facebook_video(link):
     if m:
         return f"https://www.facebook.com/reel/{m.group(1)}"
     return final.split("#")[0] if FB_VIDEO.match(final) else ""
+
+
+FB_BOT_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+
+
+@functools.lru_cache(maxsize=None)
+def video_still(link):
+    """A real frame from the video itself, for its link preview. Never a made-up title card.
+
+    config.json "video_stills" names one by hand (video link -> image address or assets/ path) for when Facebook
+    won't say. Otherwise YouTube's own thumbnail, or the still Facebook shows for a reel or video (its og:image).
+    "" when none can be found; the story's own photo is used then."""
+    link = (link or "").strip()
+    if not link:
+        return ""
+    key = link.split("?")[0].rstrip("/")
+    hand = json.loads((HERE / "config.json").read_text()).get("video_stills") or {}
+    for k, v in hand.items():
+        if k.split("?")[0].rstrip("/") == key and v:
+            return v
+    vid = youtube_id(link)
+    if vid:
+        return f"https://img.youtube.com/vi/{vid}/maxresdefault.jpg"
+    fb = facebook_video(link)
+    if not fb:
+        return ""
+    for k, v in hand.items():  # a short share link may be listed by the reel it opens
+        if k.split("?")[0].rstrip("/") == fb.rstrip("/") and v:
+            return v
+    try:
+        req = urllib.request.Request(fb, headers={"User-Agent": FB_BOT_UA, "Accept-Language": "en-US,en"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            page = resp.read(2_000_000).decode("utf-8", "replace")
+        found = (re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', page)
+                 or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', page))
+        if not found:
+            raise ValueError("no og:image")
+        still = html.unescape(found.group(1))
+        if not still.startswith("https://") or "static.xx.fbcdn" in still:  # Facebook's logo, not a frame
+            raise ValueError("no frame")
+        return still
+    except Exception as exc:
+        note(f"Video still for {fb} not found ({exc}); add it to config.json video_stills")
+        return ""
 
 
 def add_photos(stories, limit=80):
@@ -3368,9 +3412,11 @@ def watch_entries(videos):
         kind, src, thumb, _ = tv_embed(x.get("url", ""))
         if kind in ("youtube", "video", "fblink"):
             url = (x.get("url") or "").strip()
+            # Link previews use a real frame from the video, never a title card (see make_watch_images).
+            still = video_still(url) if "facebook" in url + src else ""
             thumb = x.get("image") or (thumb.replace("/hqdefault.jpg", "/maxresdefault.jpg") if thumb else "")
             vid = youtube_id(url) or slug(x.get("title") or url)[:48].strip("-") or f"video-{len(out) + 1}"
-            out.append({**x, "kind": kind, "src": src, "thumb": thumb, "href": x.get("link") or (url if url.startswith("http") else ""),
+            out.append({**x, "kind": kind, "src": src, "thumb": thumb, "still": still, "href": x.get("link") or (url if url.startswith("http") else ""),
                         "id": vid, "page": f"watch/{vid}.html"})
     return out
 
@@ -3386,7 +3432,7 @@ def make_watch_images(videos, out):
     (out / "watch").mkdir(parents=True, exist_ok=True)
     for v in videos:
         photo = None
-        for src in ([v["thumb"], v["thumb"].replace("maxresdefault", "hqdefault")] if v["thumb"] else []):
+        for src in ([v["still"]] if v.get("still") else []) + ([v["thumb"], v["thumb"].replace("maxresdefault", "hqdefault")] if v["thumb"] else []):
             photo = load_photo(src, UA)
             if photo and photo.width > 200:  # YouTube answers a missing maxres picture with a tiny placeholder
                 break
