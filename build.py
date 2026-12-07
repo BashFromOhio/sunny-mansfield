@@ -680,6 +680,21 @@ def fetch_published(config):
     return [{rename.get(k, k): ("" if v is None else str(v)) for k, v in r.items()} for r in rows]
 
 
+EMAIL_LIKE = re.compile(r"^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$")
+
+
+def byline_name(name, config):
+    """A byline that is an email address: the site's own address becomes the site name, any other becomes blank
+    (so the usual fallback, such as "A neighbor", shows) and nobody's email is published."""
+    if not EMAIL_LIKE.match(name):
+        return name
+    own = {config.get("submit_email", "").strip().lower()}
+    host = re.sub(r"^https?://(www\.)?", "", config.get("site_url", "")).split("/")[0].lower()
+    if host and name.strip().lower().endswith("@" + host):
+        return config.get("site_name") or "Sunny Mansfield"
+    return (config.get("site_name") or "Sunny Mansfield") if name.strip().lower() in own else ""
+
+
 def load_submissions(config, sample):
     """Approved posts: from Supabase on the live site, from sample_submissions.csv in the preview."""
     got = {"stories": [], "spotlights": [], "flyers": [], "listings": [], "jobs": [], "brackets": [], "fundraisers": [],
@@ -705,6 +720,7 @@ def load_submissions(config, sample):
             date = datetime.strptime(row["when"], "%m/%d/%Y %H:%M:%S").replace(tzinfo=timezone.utc)
         except ValueError:
             date = parse_date(row["when"])
+        row["name"] = byline_name(row.get("name") or "", config)  # never print a raw email address as a byline
         row["link"] = full_link(row["link"])  # only http(s), so a typed javascript: or data: link never becomes an href
         # photo_url can hold several photos, one per line (the submit form takes up to 10). The first is the main photo.
         photos = [p for p in (site_asset(drive_image(x), config.get("site_url", "")) for x in row["photo"].split())
