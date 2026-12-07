@@ -35,6 +35,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import push  # web push alerts (push.py)
+import bestof  # Best of Mansfield voting page (bestof.py)
 
 HERE = Path(__file__).resolve().parent
 
@@ -7977,6 +7978,7 @@ def main():
     cfg["watch"] = load_watch(json.loads(watch_file.read_text()), args.sample) if watch_file.exists() else []
     for key in ("supabase_url", "supabase_anon_key"):
         cfg[key] = os.environ.get(key.upper()) or cfg.get(key, "")
+    bestof.add_to_menu(cfg, NAV)  # "Best of Mansfield" in the Community menu while a contest is on
     # Sites served from a sub-folder (like user.github.io/sunny-mansfield) need it on local file paths.
     base = urllib.parse.urlparse(cfg["site_url"]).path.rstrip("/")
     rebase = lambda text: re.sub(r'(["(])/(assets|brand)/', rf"\1{base}/\2/", text)
@@ -8135,6 +8137,7 @@ def main():
                                       ("businesses.html", businesses)) if not items]
     for page in thin:
         mark_thin(out / page)
+    bestof.write(cfg, out, stories, shell, SB_JS, rebase)  # Best of Mansfield voting (config.json "best_of")
     (out / "saved.html").write_text(rebase(render_saved(cfg, stories)))  # saved stories and home town (the bookmark in the menu bar)
     (out / "search.html").write_text(rebase(render_search(cfg, stories)))  # the magnifying glass in the menu bar
     (out / "search.json").write_text(json.dumps(search_index(cfg, stories, flyers, businesses, got["jobs"]), ensure_ascii=False,
