@@ -1731,6 +1731,8 @@ html{background:#fff}html::before{display:none}
 .navbar .navgroup a.on{background:var(--secondary);color:#fff}
 .navbar .navcta{align-self:center;background:var(--primary);color:#fff;padding:9px 14px 8px;white-space:nowrap;text-decoration:none}
 .navbar .navcta:hover{background:var(--secondary);color:#fff}
+.navbar .navsearch{align-self:center;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:auto;flex:none;color:var(--text)}
+.navbar .navsearch:hover,.navbar .navsearch.on{color:var(--secondary)}
 .ticker{display:flex;align-items:stretch;gap:0;margin-block:20px 0;background:none;color:var(--text)}
 .ticker>*{border-block:1px solid var(--border-subtle)}
 .tick-label{flex:none;display:flex;align-items:center;margin:0;padding:0 16px;background:var(--secondary);color:#fff;border:0;
@@ -2243,7 +2245,7 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
 # without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
 NO_AD_PAGES = {"submit.html", "birthdays.html", "shoutouts.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
                "send-a-story.html", "write.html", "giveaway.html", "given.html", "connect.html", "advertise.html", "admin.html", "404.html",
-               "partners.html", "start.html"}
+               "partners.html", "start.html", "search.html"}
 
 
 def ads_allowed(url, index=True):
@@ -2465,6 +2467,7 @@ def masthead(cfg, site, stories, quote=None, current=""):
 </div>
 <nav class="navbar" aria-label="Main"><div class="wrap strip caps">
 <div class="navgroup">{links}</div>
+<a class="navsearch{' on' if current == 'search.html' else ''}" href="{e(site)}/search.html" aria-label="Search the site" title="Search">{SEARCH_ICON}</a>
 <a class="navcta" href="{e(site)}/submit.html"{' aria-current="page"' if current == "submit.html" else ""}>Submit news</a></div></nav>{menus}
 </header>{NAV_JS}
 <aside class="about" id="about" role="dialog" aria-labelledby="about-h" hidden>
@@ -2879,6 +2882,86 @@ def write_roundups(cfg, stories, out, rebase=lambda t: t):
         (folder / f"{r['date']}.html").write_text(rebase(render_roundup_page(cfg, r, roundups, stories)))
     (folder / "index.html").write_text(rebase(render_roundup_index(cfg, roundups, stories)))
     return roundups
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Search: a magnifying glass in the menu bar opens search.html, which searches search.json in the reader's browser
+# (no search service, nothing sent anywhere). Rebuilt every run, so it always matches what's on the site.
+SEARCH_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5" fill="none" '
+               'stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>')
+SEARCH_CSS = """
+.searchbox{display:flex;gap:8px;max-width:680px;margin:0 auto 8px}
+.searchbox input{flex:1;min-width:0;min-height:48px;padding:0 14px;border:2px solid var(--text);border-radius:0;font:500 17px/1.3 var(--sans);background:#fff}
+.searchbox input:focus{outline:3px solid var(--secondary);outline-offset:1px}
+.search-count{max-width:680px;margin:6px auto 18px;color:var(--muted,#6b625a);font:600 13px/1.4 var(--sans)}
+.search-results{list-style:none;margin:0 auto;padding:0;max-width:680px}
+.search-results li{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--border-subtle)}
+.search-results li.noimg{grid-template-columns:1fr}
+.search-results img{width:96px;height:72px;object-fit:cover;display:block;background:#eee}
+.search-results .hed{font-size:18px;margin:2px 0 4px}.search-results .hed a{color:inherit;text-decoration:none}
+.search-results .hed a:hover{text-decoration:underline}
+.search-results p{margin:0;font-size:14px;line-height:1.5}
+.search-results mark{background:#ffe2b8;color:inherit}
+"""
+SEARCH_JS = r"""<script>(()=>{const box=document.getElementById('q'),list=document.getElementById('results'),count=document.getElementById('count');
+let all=[];const norm=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const esc=t=>(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mark=(t,ws)=>{let h=esc(t);ws.forEach(w=>{if(w.length>1)h=h.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>')});return h};
+function run(){const q=box.value.trim(),ws=norm(q).split(/\s+/).filter(Boolean);
+ history.replaceState(null,'',q?'?q='+encodeURIComponent(q):location.pathname);
+ if(!ws.length){list.innerHTML='';count.textContent=all.length?'Search '+all.length+' stories, events, businesses and jobs.':'';return}
+ const hits=all.map(x=>{const t=norm(x.t),b=norm(x.t+' '+x.k+' '+x.s+' '+x.x);if(!ws.every(w=>b.includes(w)))return null;
+  return [x,ws.filter(w=>t.includes(w)).length]}).filter(Boolean).sort((a,b)=>b[1]-a[1]||(b[0].n||0)-(a[0].n||0)).slice(0,60);
+ count.textContent=hits.length?(hits.length===60?'Top 60 results':hits.length+' result'+(hits.length===1?'':'s'))+' for \u201c'+q+'\u201d':'Nothing found for \u201c'+q+'\u201d. Try fewer or shorter words.';
+ list.innerHTML=hits.map(([x])=>'<li'+(x.i?'':' class="noimg"')+'>'+(x.i?'<a href="'+esc(x.u)+'" tabindex="-1" aria-hidden="true"><img src="'+esc(x.i)+'" alt="" loading="lazy" referrerpolicy="no-referrer"></a>':'')
+  +'<div><span class="caps kicker">'+esc(x.k)+(x.d?' \u00b7 '+esc(x.d):'')+'</span><h2 class="hed"><a href="'+esc(x.u)+'">'+mark(x.t,ws)+'</a></h2>'
+  +(x.x?'<p>'+mark(x.x,ws)+'</p>':'')+'</div></li>').join('')}
+let t=0;box.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(run,120)});
+document.getElementById('searchform').addEventListener('submit',ev=>{ev.preventDefault();run()});
+box.value=new URLSearchParams(location.search).get('q')||'';
+fetch(document.getElementById('searchform').dataset.index).then(r=>r.json()).then(d=>{all=d;run()}).catch(()=>{count.textContent='Search is unavailable right now. Please try again in a minute.'})})();</script>"""
+
+
+def search_index(cfg, stories, flyers=(), businesses=(), jobs=()):
+    """Everything worth finding, newest first: stories, upcoming and recent events, business spotlights and jobs."""
+    site = cfg["site_url"].rstrip("/")
+    short = lambda t, n=180: (lambda t: t if len(t) <= n else t[:n - 10].rsplit(" ", 1)[0] + "…")(" ".join((t or "").split()))
+    pic = lambda src: img_src(src) if src else ""
+    when = lambda d: d.strftime("%b %-d, %Y") if d else ""
+    out = []
+    for s in stories:
+        if not s.get("image"):
+            continue  # no story shows without a photo
+        out.append({"t": s["title"], "u": page_url(cfg, s), "k": s.get("label") or SECTION_NAMES.get(s["section"], "Good News"),
+                    "s": s.get("source") or "", "x": short(s.get("summary")), "i": pic(s["image"]), "d": when(s["date"]),
+                    "n": int(s["date"].timestamp())})
+    for f in flyers:
+        day = f.get("day")
+        stamp = int(datetime.combine(day if not isinstance(day, datetime) else day.date(), datetime.min.time()).timestamp()) if day else 0
+        out.append({"t": f["title"], "u": site + event_url(f), "k": "Event" + (f" · {f['town']}" if f.get("town") else ""), "s": "",
+                    "x": short(f.get("summary")), "i": pic(f.get("image")), "d": when(day), "n": stamp})
+    for b in businesses:
+        if b.get("sample"):
+            continue
+        out.append({"t": b["name"], "u": biz_url(cfg, b), "k": "Business spotlight", "s": b.get("neighborhood") or "",
+                    "x": short(b.get("what")), "i": pic(b.get("image")), "d": "", "n": 0})
+    for j in jobs:
+        out.append({"t": j["title"], "u": job_url(cfg, j), "k": "Job", "s": " ".join(v for v in (j.get("employer"), j.get("town")) if v),
+                    "x": " · ".join(v for v in (j.get("employer"), j.get("pay"), j.get("town")) if v), "i": "", "d": when(j.get("date")),
+                    "n": int(j["date"].timestamp()) if j.get("date") else 0})
+    return out
+
+
+def render_search(cfg, stories):
+    site = cfg["site_url"].rstrip("/")
+    inner = f"""{page_title("Find it", "Search Sunny Mansfield", "Stories, events, local businesses and jobs from around Mansfield and Richland County.")}
+<section class="wrap"><form class="searchbox" id="searchform" role="search" data-index="{e(site)}/search.json" action="{e(site)}/search.html">
+<label class="vh" for="q">Search</label><input id="q" name="q" type="search" placeholder="Try Shelby, football, bakery…" autocomplete="off" autofocus>
+<button class="btn solid" type="submit">Search</button></form>
+<p class="search-count" id="count" role="status" aria-live="polite"></p><ul class="search-results" id="results"></ul></section>
+<style>{SEARCH_CSS}</style>"""
+    return shell(cfg, f"Search · {cfg['site_name']}", "Search good news, events, local businesses and jobs on Sunny Mansfield.",
+                 f"{site}/search.html", inner, stories, extra=SEARCH_JS, index=False)
 
 
 def submit_band(cfg, site):
@@ -7877,6 +7960,9 @@ def main():
                                       ("businesses.html", businesses)) if not items]
     for page in thin:
         mark_thin(out / page)
+    (out / "search.html").write_text(rebase(render_search(cfg, stories)))  # the magnifying glass in the menu bar
+    (out / "search.json").write_text(json.dumps(search_index(cfg, stories, flyers, businesses, got["jobs"]), ensure_ascii=False,
+                                                separators=(",", ":")))
     write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos, thin, roundups)
     localize_photos(cfg, out)
     check_seo(out)
