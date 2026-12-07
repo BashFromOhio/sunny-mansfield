@@ -1598,6 +1598,8 @@ input[type=file]{font:400 14px/1.4 var(--sans)}
 .formnote{grid-column:1/-1;margin:0;padding:12px 16px;background:var(--surface);font-size:14px}
 .btn:disabled{opacity:.35;cursor:not-allowed}
 .signin{background:var(--surface);padding:16px;gap:8px}
+.btn.social{background:#fff;color:#1f1f1f;border-color:#747775;text-transform:none;letter-spacing:0;font-size:15px;padding:10px 16px}
+.btn.social svg{width:20px;height:20px;flex:none}.socialrow{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1 1 220px;width:auto}
 .thanks{background:var(--tertiary);border:2px solid var(--border-subtle);border-top:4px solid var(--secondary);padding:32px;text-align:center;display:grid;justify-items:center;gap:8px}
 .thanks .script{font-size:40px;color:var(--secondary)}
@@ -2967,7 +2969,7 @@ def render_connect(cfg, stories):
     inner = f"""{page_title("Contributors", "Connect an app", "Let an AI assistant like Muse post stories to Sunny Mansfield for you.")}
 <section class="wrap admin">
 <div class="box" id="c-login" hidden><span class="caps kicker">Step 1</span><h2 class="hed">Sign in to Sunny Mansfield</h2>
-<p class="hint">Use the email and password Sunny Mansfield set up for you.</p>
+{f'<div class="socialrow" data-oauth-box>{social_buttons(cfg)}<p class="hint" data-oauth-msg role="status"></p></div><p class="hint">Or use the email and password Sunny Mansfield set up for you.</p>' if social_on(cfg) else '<p class="hint">Use the email and password Sunny Mansfield set up for you.</p>'}
 <form class="logform" id="c-form"><input type="email" id="c-email" placeholder="you@example.com" aria-label="Your email" autocomplete="username" required>
 <input type="password" id="c-pass" placeholder="password" aria-label="Password" autocomplete="current-password" required>
 <button class="btn solid" type="submit" id="c-btn">Sign in</button></form></div>
@@ -2996,6 +2998,7 @@ async function decide(action){{$('c-yes').disabled=$('c-no').disabled=true;msg.t
 $('c-form').addEventListener('submit',async ev=>{{ev.preventDefault();$('c-btn').disabled=true;
  const {{error}}=await sb.auth.signInWithPassword({{email:$('c-email').value.trim(),password:$('c-pass').value}});$('c-btn').disabled=false;
  if(error){{msg.textContent='Could not sign in: '+error.message;return}}show()}});
+{OAUTH_JS}
 $('c-yes').onclick=()=>decide('approve');$('c-no').onclick=()=>decide('deny');$('c-out').onclick=async()=>{{await sb.auth.signOut();show()}};
 show()}})()</script>"""
     return shell(cfg, f"Connect an app · {cfg['site_name']}", "Let an AI assistant post stories to Sunny Mansfield for you.",
@@ -4018,6 +4021,41 @@ def shell(cfg, title, desc, url, inner, stories, image=None, extra="", data=None
 
 
 SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"
+
+# "Continue with Google / Facebook" (Supabase Auth social providers). A button only shows once its provider is turned on
+# in Supabase and listed in config.json "social_login" (like ["google", "facebook"]). See BACKEND.md, step 12.
+OAUTH_PROVIDERS = {
+    "google": ("Google", '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.7 6c4.5-4.1 7.1-10.2 6.6-17.4z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.2-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>'),
+    "facebook": ("Facebook", '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4h-3V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg>'),
+}
+
+
+def social_on(cfg):
+    return [k for k in cfg.get("social_login") or [] if k in OAUTH_PROVIDERS] if backend_on(cfg) else []
+
+
+def social_buttons(cfg):
+    """The "Continue with ..." buttons, or "" while no provider is on."""
+    return "".join(f'<button class="btn social" type="button" data-oauth="{k}">{OAUTH_PROVIDERS[k][1]}<span>Continue with {OAUTH_PROVIDERS[k][0]}</span></button>'
+                   for k in social_on(cfg))
+
+
+def social_names(cfg):
+    return " or ".join(OAUTH_PROVIDERS[k][0] for k in social_on(cfg))
+
+
+# Starts a Google/Facebook sign-in and comes back to the same page. Whatever was typed in the form is kept in this tab
+# (sessionStorage, never photos or passwords) and filled back in on return. Needs a client named sb.
+OAUTH_JS = r"""document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-oauth]');if(!b)return;b.disabled=true;
+ const f=b.closest('form[id]');if(f){const keep={};f.querySelectorAll('[name]').forEach(x=>{if(x.type==='file'||x.type==='password'||x.name==='hp'||x.readOnly)return;
+  if(x.type==='radio'){if(x.checked)keep[x.name]=x.value;return}keep[x.name]=x.type==='checkbox'?x.checked:x.value});
+  try{sessionStorage.setItem('sm-draft:'+f.id,JSON.stringify(keep))}catch(_){}}
+ const {error}=await sb.auth.signInWithOAuth({provider:b.dataset.oauth,options:{redirectTo:location.href.split('#')[0]}});
+ if(error){b.disabled=false;const m=(b.closest('[data-oauth-box]')||document).querySelector('[data-oauth-msg]');if(m)m.textContent='Could not start that sign-in: '+error.message}});
+document.querySelectorAll('form[id]').forEach(f=>{let d=null;try{d=JSON.parse(sessionStorage.getItem('sm-draft:'+f.id)||'null');sessionStorage.removeItem('sm-draft:'+f.id)}catch(_){}
+ if(!d)return;for(const [k,v] of Object.entries(d)){f.querySelectorAll('[name="'+k.replace(/"/g,'')+'"]').forEach(x=>{if(x.type==='radio')x.checked=x.value===v;else if(x.type==='checkbox')x.checked=!!v;else x.value=v})}});
+if(/[#&]error_description=/.test(location.hash)){const m=document.querySelector('[data-oauth-msg]');const why=decodeURIComponent((location.hash.match(/error_description=([^&]*)/)||[])[1]||'').replace(/\+/g,' ');
+ if(m)m.textContent='That sign-in did not work: '+why;history.replaceState(null,'',location.pathname+location.search)}"""
 EXTRA_SECTIONS = ["Fundraiser", "Athlete Spotlight", "Business Spotlight", "Event Flyer", "Free Stuff", "Job", "Home for Rent or Sale"]
 PRIVATE_REPLY = ["Free Stuff", "Job", "Home for Rent or Sale"]  # people answer these through the reply form, so the poster's email is required
 
@@ -4053,14 +4091,28 @@ def field(name, label, kind="text", req=False, hint="", show=None, opts=None, ex
 
 
 def sunny_form(cfg, fid, section, fields, button, title_tpl="", signin=False, verify=False):
-    """verify=True: after sending, the sender types a 6-digit code we email them (the "verify" function)."""
+    """verify=True: after sending, the sender types a 6-digit code we email them (the "verify" function).
+    signin=True: the verified-contributor box (Google/Facebook, password or email link).
+    signin="social": a Google/Facebook-only box; on a verify form, signing in skips the emailed code."""
     on = backend_on(cfg)
     sign = ""
-    if signin:
-        sign = """<div class="signin fld wide"><span class="caps">Verified contributor?</span>
-<p class="hint" data-out>Sign in with the email and password your editor gave you, and your posts go live on their own.</p>
-<p class="hint" data-in hidden>Signed in as <b data-who></b>. <button class="textbtn" type="button" data-signout>Sign out</button></p>
-<div class="row" data-out><input type="email" placeholder="you@example.com" data-signin-email aria-label="Email to sign in" autocomplete="username">
+    social = social_buttons(cfg)
+    who_line = """<p class="hint" data-in hidden>Signed in as <b data-who></b>. <button class="textbtn" type="button" data-signout>Sign out</button></p>"""
+    if signin == "social" and social:
+        if verify:
+            head, why = "Skip the email code", f"Sign in with {social_names(cfg)} and we know the email is yours, so there is no code to type."
+        else:
+            head, why = "Save a step", f"Sign in with {social_names(cfg)} and we fill in your email for you. It is never shown on the site."
+        sign = f"""<div class="signin fld wide" data-oauth-box><span class="caps">{head}</span>
+<p class="hint" data-out>{why}</p>{who_line}
+<div class="row" data-out>{social}</div><p class="hint" data-oauth-msg role="status" aria-live="polite"></p></div>"""
+    elif signin == True:
+        intro = (f"Sign in with {social_names(cfg)}, or with the email and password your editor gave you. If that email is on our "
+                 "verified list, your posts go live on their own." if social else
+                 "Sign in with the email and password your editor gave you, and your posts go live on their own.")
+        sign = f"""<div class="signin fld wide" data-oauth-box><span class="caps">Verified contributor?</span>
+<p class="hint" data-out>{intro}</p>{who_line}
+{f'<div class="row" data-out>{social}</div><p class="hint" data-oauth-msg role="status" aria-live="polite"></p>' if social else ""}<div class="row" data-out><input type="email" placeholder="you@example.com" data-signin-email aria-label="Email to sign in" autocomplete="username">
 <input type="password" placeholder="password" data-signin-pass aria-label="Password" autocomplete="current-password">
 <button class="btn sm" type="button" data-signin>Sign in</button></div>
 <p class="hint" data-out>No password? <button class="textbtn" type="button" data-signin-link>Email me a sign-in link</button></p></div>"""
@@ -4099,6 +4151,7 @@ function syncSign(){{document.querySelectorAll('[data-out]').forEach(x=>x.hidden
  document.querySelectorAll('[data-who]').forEach(x=>x.textContent=who||'');document.querySelectorAll('input[name=email]').forEach(x=>{{if(who){{x.value=who;x.readOnly=true}}else x.readOnly=false}})}}
 sb.auth.getSession().then(r=>{{who=r.data.session?.user?.email||null;syncSign()}});
 sb.auth.onAuthStateChange((_,s)=>{{who=s?.user?.email||null;syncSign()}});
+/*OAUTH*/
 document.addEventListener('click',async ev=>{{
  const b=ev.target.closest('[data-signin],[data-signin-link]');if(b){{const box=b.closest('.signin');const em=box.querySelector('[data-signin-email]').value.trim();const msg=box.querySelector('[data-out].hint');
   if(!/^\S+@\S+\.\S+$/.test(em)){{msg.textContent='Type your email first.';return}}b.disabled=true;let error;
@@ -4152,6 +4205,8 @@ document.querySelectorAll('form.sunny').forEach(f=>{{showFor(f);f.addEventListen
    let {{error}}=await sb.from('submissions').insert(row);
    if(error&&/consent/.test(error.message||'')){{delete row.consent;({{error}}=await sb.from('submissions').insert(row))}}  // until the consent column exists
    if(error)throw error;
+   if(f.dataset.verify&&who){{try{{const r=await vcall({{action:'signed_in',id:row.id}});if(r&&r.verified){{msg.textContent='';
+    done('Confirmed with your sign-in, no code needed. Your shout-out is in the review queue. Once an editor approves it, it shows on their birthday.');return}}}}catch(_){{}}}}  // else fall back to the emailed code
    if(f.dataset.verify){{let why='';try{{await vcall({{action:'send',id:row.id,email:row.email}})}}catch(x){{why=x.message||String(x)}}
     msg.textContent='';delete f.dataset.piiOk;showVerify(f,row.id,row.email,why);return}}
    msg.textContent='';done(f.dataset.section==='Join the team'?'Your application is in. An editor will email you soon.':
@@ -4166,7 +4221,7 @@ document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',(
 {{const f=document.getElementById('send'),id=location.hash.slice(1),b=id&&/^[\w-]+$/.test(id)&&document.querySelector('#'+id+' [data-pick]');
  if(f&&b){{f.section.value=b.dataset.pick;showFor(f)}}}}  // submit.html#student arrives with Student Voices already picked
 }})();
-</script>""".replace("/*VERIFY*/", VERIFY_JS)
+</script>""".replace("/*VERIFY*/", VERIFY_JS).replace("/*OAUTH*/", OAUTH_JS)
 
 
 VERIFY_JS = r"""// Email check (birthday shout-outs): the row is saved unverified, we email a code, and a match sends it to the queue.
@@ -4329,7 +4384,7 @@ def render_shoutouts(cfg, birthdays, shoutouts, stories):
               "(for anyone under 18, I'm their parent or guardian, or have their OK; for a memorial, the family is OK with it).", "checkbox",
               req=True, consent="Person (or family) OK with a public shout-out"),
     ]
-    form = sunny_form(cfg, "so-form", "Shout-Out", fields, "Send for review", title_tpl="{who}")
+    form = sunny_form(cfg, "so-form", "Shout-Out", fields, "Send for review", title_tpl="{who}", signin="social")
     inner = f"""{page_title("Hey neighbor!", "Shout-Outs", "Celebrate the people who make Mansfield shine. Birthdays, anniversaries, big wins, thank-yous, new babies and the people we miss. Free, on the site and our Facebook page, and an editor reviews every one.")}
 <section class="wrap so-cats" aria-label="Send a shout-out">{tiles}</section>
 {bdays}
@@ -4376,7 +4431,7 @@ def render_birthdays(cfg, birthdays, stories):
               "and its Facebook page (for anyone under 18, I'm their parent or guardian, or have their OK).", "checkbox",
               req=True, consent="Birthday person OK with a public shout-out"),
     ]
-    form = sunny_form(cfg, "bday-form", "Birthday", fields, "Send for review", title_tpl="Happy birthday, {who}!", verify=True)
+    form = sunny_form(cfg, "bday-form", "Birthday", fields, "Send for review", title_tpl="Happy birthday, {who}!", verify=True, signin="social")
     inner = f"""{page_title("Hey neighbor!", "Birthday shout-outs", "Know someone with a birthday coming up? Send a free shout-out and we'll wish them a happy birthday on the front page and on Facebook, on their big day.")}
 {today}
 <section class="wrap formbox" id="form"><h2 class="label">Send a birthday shout-out</h2>{form}</section>
@@ -6690,8 +6745,8 @@ The site also skips a news story by itself when it matches a story posted throug
     inner = f"""{page_title("Editors only", "Review queue", "Approve posts to put them on the site. Approved posts appear within 20 minutes.")}
 <section class="wrap admin">
 <div class="box" id="login"><span class="caps kicker">Sign in</span><h2 class="hed">Editor sign-in</h2>
-<p class="hint">Use the email and password set up for you in Supabase. Only emails on the admin list can review posts.</p>
-<form class="logform" id="login-form"><input type="email" id="login-email" placeholder="you@example.com" aria-label="Your email" autocomplete="username" required>
+<p class="hint">Use the email and password set up for you in Supabase{f", or {social_names(cfg)} with the same email" if social_on(cfg) else ""}. Only emails on the admin list can review posts.</p>
+{f'<div class="socialrow" data-oauth-box>{social_buttons(cfg)}<p class="hint" data-oauth-msg role="status"></p></div>' if social_on(cfg) else ""}<form class="logform" id="login-form"><input type="email" id="login-email" placeholder="you@example.com" aria-label="Your email" autocomplete="username" required>
 <input type="password" id="login-pass" placeholder="password" aria-label="Password" autocomplete="current-password">
 <button class="btn solid" type="submit" id="login-btn">Sign in</button></form>
 <p class="hint">No password yet? <button class="textbtn" type="button" id="login-link">Email me a sign-in link</button></p>
@@ -6747,6 +6802,7 @@ $('login-link').onclick=async()=>{{const em=$('login-email').value.trim();if(!em
 $('pw-btn').onclick=async()=>{{const pw=$('pw-new').value;if(pw.length<8){{say('Use at least 8 characters.');return}}
  const {{error}}=await sb.auth.updateUser({{password:pw}});$('pw-new').value='';say(error?'Could not change it: '+error.message:'Password saved. Use it to sign in from now on.')}};
 $('logout').onclick=()=>sb.auth.signOut().then(()=>location.reload());
+{OAUTH_JS}
 async function start(s){{if(me&&s&&s.user.email===me)return;if(!s){{$('login').hidden=false;$('desk').hidden=true;return}}
  me=s.user.email;const {{data}}=await sb.from('admins').select('email').limit(1);
  if(!data||!data.length){{$('login').hidden=false;$('login-msg').textContent=me+' is not on the admin list.';return}}
