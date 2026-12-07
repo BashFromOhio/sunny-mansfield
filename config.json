@@ -150,6 +150,10 @@
   "social_login": [
     "google"
   ],
+  "_social_login_preview_how_to": "Providers waiting on approval. Their buttons stay hidden unless the address ends in ?preview=facebook (for Meta's App Review). Move one to social_login once it's approved.",
+  "social_login_preview": [
+    "facebook"
+  ],
   "newsletter": {
     "beehiiv_form": "2a7e175b-acb9-410d-b238-957c579d0361",
     "page": "https://sunnymansfield.beehiiv.com",

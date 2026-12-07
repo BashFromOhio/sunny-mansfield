@@ -4498,10 +4498,19 @@ def social_on(cfg):
     return [k for k in cfg.get("social_login") or [] if k in OAUTH_PROVIDERS] if backend_on(cfg) else []
 
 
+def social_preview(cfg):
+    """Providers still waiting on approval (config "social_login_preview"): their buttons are on the page but hidden
+    unless the address has ?preview=<provider>, so a reviewer (like Meta's App Review) can try them."""
+    on = social_on(cfg)
+    return [k for k in cfg.get("social_login_preview") or [] if k in OAUTH_PROVIDERS and k not in on] if on else []
+
+
 def social_buttons(cfg):
     """The "Continue with ..." buttons, or "" while no provider is on."""
-    return "".join(f'<button class="btn social" type="button" data-oauth="{k}">{OAUTH_PROVIDERS[k][1]}<span>Continue with {OAUTH_PROVIDERS[k][0]}</span></button>'
-                   for k in social_on(cfg))
+    btn = lambda k, extra="": (f'<button class="btn social" type="button" data-oauth="{k}"{extra}>{OAUTH_PROVIDERS[k][1]}'
+                               f'<span>Continue with {OAUTH_PROVIDERS[k][0]}</span></button>')
+    return ("".join(btn(k) for k in social_on(cfg))
+            + "".join(btn(k, f' data-oauth-preview="{k}" hidden') for k in social_preview(cfg)))
 
 
 def social_names(cfg):
@@ -4518,6 +4527,7 @@ OAUTH_JS = r"""document.addEventListener('click',async ev=>{const b=ev.target.cl
  if(error){b.disabled=false;const m=(b.closest('[data-oauth-box]')||document).querySelector('[data-oauth-msg]');if(m)m.textContent='Could not start that sign-in: '+error.message}});
 document.querySelectorAll('form[id]').forEach(f=>{let d=null;try{d=JSON.parse(sessionStorage.getItem('sm-draft:'+f.id)||'null');sessionStorage.removeItem('sm-draft:'+f.id)}catch(_){}
  if(!d)return;for(const [k,v] of Object.entries(d)){f.querySelectorAll('[name="'+k.replace(/"/g,'')+'"]').forEach(x=>{if(x.type==='radio')x.checked=x.value===v;else if(x.type==='checkbox')x.checked=!!v;else x.value=v})}});
+{const pv=new URLSearchParams(location.search).get('preview');if(pv)document.querySelectorAll('[data-oauth-preview]').forEach(b=>{if(b.dataset.oauthPreview===pv)b.hidden=false})}
 if(/[#&]error_description=/.test(location.hash)){const m=document.querySelector('[data-oauth-msg]');const why=decodeURIComponent((location.hash.match(/error_description=([^&]*)/)||[])[1]||'').replace(/\+/g,' ');
  if(m)m.textContent='That sign-in did not work: '+why;history.replaceState(null,'',location.pathname+location.search)}"""
 EXTRA_SECTIONS = ["Fundraiser", "Athlete Spotlight", "Business Spotlight", "Event Flyer", "Free Stuff", "Job", "Home for Rent or Sale"]
