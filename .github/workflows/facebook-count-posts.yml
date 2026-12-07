@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: "50 4 * * *"
   workflow_dispatch:
+  # Also runs whenever this job's code changes on main, so a change is tested right away.
+  push:
+    branches: [main]
+    paths: [tools/fb_count_posts.py, .github/workflows/facebook-count-posts.yml]
 permissions:
   contents: write
 concurrency: { group: count-facebook-posts, cancel-in-progress: false }
