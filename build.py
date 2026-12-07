@@ -2637,6 +2637,15 @@ def make_newsletter_issue(cfg, out, stories, flyers=(), funds=(), listings=(), j
             {"title": "Happy birthday, " + ", ".join(b["name"] for b in cakes[:-1]) + (" and " if len(cakes) > 1 else "") + cakes[-1]["name"] + "!",
              "url": utm(canon + "/birthdays.html"), "text": "Want to surprise someone? Send a free birthday shout-out.", "button": "Send a shout-out"}]))
 
+    # Once the subscriber giveaway is over, every issue asks readers to pass the newsletter on (free, no beehiiv plan needed).
+    g = (cfg.get("newsletter") or {}).get("giveaway") or {}
+    nl = ((cfg.get("newsletter") or {}).get("page") or "").rstrip("/")
+    if nl and not (g.get("live") and g.get("ends", "") >= today.isoformat()):
+        sections.append(("Pass it on", [
+            {"title": "Know someone who'd love good news from Mansfield?", "url": f"{nl}/subscribe?utm_source=newsletter&utm_medium=email&utm_campaign=pass-it-on",
+             "text": "Forward this email to a neighbor, a friend who moved away or anyone who could use some good news. "
+                     "It's free, it comes once a week, and they can sign up in ten seconds.", "button": "Share the sign-up link"}]))
+
     header = canon + "/brand/email-weekly.png"
     week_of = (today - timedelta(days=today.weekday())).strftime("%B %-d, %Y")
     intro = "Hi neighbor! Here's the good news from around Mansfield and Richland County this week."
