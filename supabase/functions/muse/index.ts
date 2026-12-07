@@ -13,7 +13,7 @@ const FROM = Deno.env.get("VERIFY_FROM") ?? "Sunny Mansfield <hello@sunnymansfie
 const SELF = `${SUPABASE_URL}/functions/v1/muse`;
 const META = `${SELF}/.well-known/oauth-protected-resource`;
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = 24; // same as the story gallery cap in build.py
 const MAX_BYTES = 6 * 1024 * 1024; // same cap as the photos bucket
 const POSTS_PER_DAY = 10;
 
@@ -154,8 +154,11 @@ async function postStory(u: User, a: Record<string, unknown>) {
   if (urls.length + raw.length > MAX_PHOTOS) return text(`Up to ${MAX_PHOTOS} photos per story.`, true);
   const photos: string[] = [];
   try {
-    for (const p of raw) if (p?.data) photos.push(await savePhoto(fromBase64(p.data), p.mime_type ?? "image/jpeg"));
-    for (const url of urls) photos.push(await fetchPhoto(url));
+    // All at once (order kept), so a full gallery doesn't run past the function's time limit.
+    photos.push(...await Promise.all([
+      ...raw.filter((p) => p?.data).map((p) => savePhoto(fromBase64(p.data!), p.mime_type ?? "image/jpeg")),
+      ...urls.map(fetchPhoto),
+    ]));
   } catch (e) {
     return text(`Nothing was posted. ${(e as Error).message}`, true);
   }

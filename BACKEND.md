@@ -150,6 +150,6 @@ WhatsApp. Muse talks to the `muse` function, a small MCP connector, and people s
    `https://<project-ref>.supabase.co/functions/v1/muse`, and sign in with the Sunny Mansfield email and password, then
    tap **Allow**.
 
-Muse can then post a story (title, text, town, link, up to 10 photos), list the contributor's own stories and take one
+Muse can then post a story (title, text, town, link, up to 24 photos in one go), list the contributor's own stories and take one
 down. Photos are copied into the `photos` bucket. Each person can post 10 stories a day. Editors get an email for every
 post with a link to the admin page.
