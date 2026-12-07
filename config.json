@@ -104,6 +104,33 @@
   "ads_open": false,
   "shop_local_shelf": false,
   "ads": [],
+  "_best_of_how_to": "Best of Mansfield voting (growth plan automation 12). Set \"live\" to true and pick the dates to open it: from nominate_from people nominate and vote, after nominate_until it's voting only, after vote_until the winners show. Needs supabase/best-of-mansfield.sql run and the bestof function deployed (GROWTH-AUTOMATIONS.md). Use a new id for each contest.",
+  "best_of": {
+    "live": false,
+    "id": "2027-summer",
+    "title": "Best of Mansfield 2027",
+    "nominate_from": "2027-05-03",
+    "nominate_until": "2027-05-23",
+    "vote_until": "2027-06-13",
+    "categories": [
+      "Best Coffee",
+      "Best Breakfast",
+      "Best Pizza",
+      "Best Burger",
+      "Best Ice Cream",
+      "Best Bakery",
+      "Best Restaurant",
+      "Best Local Shop",
+      "Best Boutique",
+      "Best Salon or Barber",
+      "Best Auto Repair",
+      "Best Place for Family Fun",
+      "Best Park",
+      "Best Event",
+      "Best Nonprofit",
+      "Best Church Community"
+    ]
+  },
   "_design_services_how_to": "Prices and contact for the Design Services page (design.html). Leave a price blank to show 'Custom quote'. Blank email/phone are hidden; the inquiry form always works.",
   "design_services": {
     "company": "Ofgeneration LLC",

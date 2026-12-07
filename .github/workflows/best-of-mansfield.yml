@@ -1,0 +1,21 @@
+name: Best of Mansfield posts
+# Growth plan automation 12. While config.json "best_of" is live: a "who's leading" Facebook post on Fridays from 6 p.m.
+# Eastern, and a winners post after voting closes. Dry run until FB_POSTING is "on". Does nothing while no contest is on.
+on:
+  schedule:
+    - cron: "15 23 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python3 tools/bestof_post.py ${{ github.event_name == 'workflow_dispatch' && '--now' || '' }}
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_POSTING: ${{ vars.FB_POSTING }}
