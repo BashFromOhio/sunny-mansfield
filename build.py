@@ -2252,7 +2252,7 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
 # without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
 NO_AD_PAGES = {"submit.html", "birthdays.html", "shoutouts.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
                "send-a-story.html", "write.html", "giveaway.html", "given.html", "connect.html", "advertise.html", "admin.html", "404.html",
-               "partners.html", "start.html", "search.html", "saved.html"}
+               "partners.html", "start.html", "search.html", "saved.html", "design.html"}
 
 
 def ads_allowed(url, index=True):
@@ -2419,7 +2419,7 @@ NAV = [("front", "Front page"),
        ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield"), ("roundup/", "Sunny Roundup")]),
        ("shoutouts.html", "Shout-Outs"),
        ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
-                        ("free.html", "Free Stuff")]),
+                        ("free.html", "Free Stuff"), ("design.html", "Design Services")]),
        ("Community", [("celebrations.html", "Celebrations of Life"), ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
 NAV_ALIAS = {"roundup": "roundup/", "index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
@@ -3142,7 +3142,8 @@ def join_in(cfg):
     site = cfg["site_url"].rstrip("/")
     items = [("start.html", "Start here"), ("submit.html", "Share good news"), ("submit.html#flyer", "Post an event"),
              ("submit.html#job", "Post a job"), ("submit.html#free", "Give away free stuff"), ("shoutouts.html", "Shout-Outs"),
-             ("partners.html", "Become a Sunny Partner"), ("rules.html", "Join the team"), ("write.html", "Student writers")]
+             ("partners.html", "Become a Sunny Partner"), ("rules.html", "Join the team"), ("write.html", "Student writers"),
+             ("design.html", "Design for your business")]
     if ads_open(cfg):
         items.append(("advertise.html", "Advertise"))
     links = "".join(f'<a href="{e(site)}/{h}">{e(t)}</a>' for h, t in items)
@@ -3157,7 +3158,7 @@ def footer(cfg):
 Please read and support Richland Source, the Mansfield News Journal and our other local outlets.</p>
 <span class="caps">Updated {datetime.now(timezone.utc).strftime('%b %-d, %Y')}</span></div>
 {sponsor_strip(cfg)}
-<div class="wrap credit"><span class="script">Made in Mansfield</span> <span>by Ofgeneration LLC</span>
+<div class="wrap credit"><span class="script">Made in Mansfield</span> <span>by <a href="{e(site)}/design.html">Ofgeneration LLC</a></span>
 {follow_links(cfg)}{push.footer_button(cfg)}<nav class="legal towns">Good news in {" ".join(f'<a href="{e(town_url(cfg, t))}">{e(t)}</a>' for t, _ in TOWNS)}</nav>
 {join_in(cfg)}
 <nav class="legal"><a href="{e(site)}/about.html">About</a><a href="{e(site)}/contact.html">Contact</a><a href="{e(site)}/privacy.html">Privacy</a><a href="{e(site)}/terms.html">Terms</a><a href="{e(site)}/rules.html#rules">Sunny rules</a><a href="{e(site)}/link.html">Link to us</a><a href="{e(report_link(cfg))}">Report or remove a post</a></nav>
@@ -6969,6 +6970,82 @@ def render_advertise(cfg, stories):
                  f"{site}/advertise.html", inner, stories, extra=form_script(cfg))
 
 
+# ---------- Design services from Ofgeneration LLC, the company that publishes Sunny Mansfield ----------
+# Prices and contact details live in config.json "design_services". A blank price shows "Custom quote",
+# so the page never shows a made-up number. Inquiries land in the admin Ads tab as "Design inquiry: <business>".
+DESIGN_SERVICES = [
+    {"key": "website", "name": "Website redesign", "pick": True,
+     "best": "For businesses whose site is out of date, hard to use on a phone, or missing the basics.",
+     "gets": ["A fast site that works on phones first", "Hours, address, map, phone and menu where people look for them",
+              "Online ordering or a shop when you need one (Shopify, Square and more)",
+              "Set up so Google can find you: titles, descriptions and photo alt text",
+              "Your own social links, photos and story, not template filler"]},
+    {"key": "branding", "name": "Logo and branding",
+     "best": "For new businesses, or ones ready for a fresh look.",
+     "gets": ["A logo in full color, one color and reversed", "Colors and fonts that work together",
+              "Files for signs, shirts, menus and the web", "A one-page brand guide so everything matches"]},
+    {"key": "social", "name": "Social media graphics",
+     "best": "For businesses that post on Facebook and Instagram and want to look sharp doing it.",
+     "gets": ["Profile picture and cover photo sized for each platform", "Post and story templates you can reuse",
+              "Graphics for specials, events and holidays", "Flyers that look good printed or posted"]},
+]
+DESIGN_STEPS = [
+    ("Tell us what you need.", "Fill in the form below. It takes two minutes."),
+    ("We take a look.", "We review your current site and social pages and get back to you within two business days with ideas and a price."),
+    ("We build it together.", "You see drafts along the way, and nothing goes live until you say it's right."),
+    ("You own it.", "Your files, your domain and your accounts stay yours."),
+]
+
+
+def design_cfg(cfg):
+    d = cfg.get("design_services") or {}
+    return {"company": d.get("company") or "Ofgeneration LLC", "email": d.get("email") or "", "phone": d.get("phone") or "",
+            "prices": d.get("prices") or {}, "price_note": d.get("price_note") or ""}
+
+
+def render_design(cfg, stories):
+    site = cfg["site_url"].rstrip("/")
+    d = design_cfg(cfg)
+    tiers = ""
+    for s in DESIGN_SERVICES:
+        price = (d["prices"].get(s["key"]) or "").strip()
+        cost = f'<p class="cost"><b>{e(price)}</b></p>' if price else '<p class="cost"><b style="font-size:24px">Custom quote</b></p>'
+        tiers += (f'<article class="tier{" pick" if s.get("pick") else ""}">'
+                  f'{"<span class=" + chr(34) + "caps picked" + chr(34) + ">Most asked for</span>" if s.get("pick") else ""}'
+                  f'<h3>{e(s["name"])}</h3>{cost}<p class="hint">{e(s["best"])}</p>'
+                  f'<ul>{"".join(f"<li>{e(g)}</li>" for g in s["gets"])}</ul>'
+                  f'<a class="btn{" solid" if s.get("pick") else ""} sm" href="#ask">Ask about {e(s["name"].lower())}</a></article>')
+    steps = "".join(f"<li><b>{e(t)}</b> {e(x)}</li>" for t, x in DESIGN_STEPS)
+    reach = []
+    if d["email"]:
+        reach.append(f'email <a class="link" href="mailto:{e(d["email"])}?subject=Design%20services">{e(d["email"])}</a>')
+    if d["phone"]:
+        reach.append(f'call <a class="link" href="tel:{e(re.sub(r"[^0-9+]", "", d["phone"]))}">{e(d["phone"])}</a>')
+    reach = f'<p class="note" style="text-align:center">Rather talk first? {" or ".join(reach).capitalize()}.</p>' if reach else ""
+    note = f'<p class="note" style="text-align:center">{e(d["price_note"])}</p>' if d["price_note"] else ""
+    inner = f"""{page_title("Look as good as you are", "Design services for local businesses", f"Websites, logos and social media graphics from {e(d['company'])}, the Mansfield company behind Sunny Mansfield. Built for Richland County businesses, at small-business prices.")}
+<section class="wrap"><p style="max-width:68ch;margin:0 auto 24px;font-size:16px;line-height:1.7;color:var(--text-2)">We see a lot of great local businesses whose websites don't do them justice: no hours, no address, a menu that's
+hard to find, or photos that won't load on a phone. Customers check your site before they visit. We'll help it say what makes you worth the trip.
+Sunny Mansfield itself is our work, from the logo to the site you're reading now.</p></section>
+<section class="wrap latest" id="services"><h2 class="label">What we do</h2><div class="tiers">{tiers}</div>{note}
+<div class="more-row"><a class="btn solid" href="#ask">Get a free look at your site</a></div></section>
+<section class="wrap latest" id="how"><h2 class="label">How it works</h2><ul class="reqs">{steps}</ul></section>
+<section class="wrap formbox" id="ask"><h2 class="label">Ask about design work</h2>{sunny_form(cfg, "design-form", "Advertise", [
+        field("business", "Business name", req=True),
+        field("name", "Your name", req=True),
+        field("email", "Email", "email", True),
+        field("contact", "Phone", "tel"),
+        field("link", "Current website or Facebook page", "url"),
+        field("interest", "What do you need?", "select", opts=[s["name"] for s in DESIGN_SERVICES] + ["More than one of these", "Not sure yet"], extra="Design service"),
+        field("budget", "Budget", "select", opts=["Under $500", "$500 to $1,500", "$1,500 to $5,000", "Over $5,000", "Not sure yet"], extra="Budget"),
+        field("when", "When do you need it?", "select", opts=["As soon as possible", "Within a month", "In the next few months", "Just exploring"], extra="Timeline"),
+        field("summary", "Tell us about your business", "textarea", hint="What you sell, what you like or don't like about your current look, and anything you've seen that you love."),
+    ], "Send", title_tpl="Design inquiry: {business}")}{reach}</section>"""
+    return shell(cfg, f"Website, Logo and Social Media Design in Mansfield, Ohio · {cfg['site_name']}",
+                 f"Website redesigns, logos and branding, and social media graphics for Mansfield and Richland County businesses, from {d['company']}.",
+                 f"{site}/design.html", inner, stories, extra=form_script(cfg))
+
+
 # ---------- Admin "Goals" tab: where the site stands against the $75K-a-month goal ----------
 # Rough planning numbers, not measurements. Replace them with real ones as they come in
 # (AdSense shows your real RPM once it's approved). Everything live on the tab comes from the database.
@@ -7795,7 +7872,7 @@ def merge_community(cfg, stories, community):
 PAGES = [("", "daily", "1.0"), ("events.html", "daily", "0.9"), ("sports.html", "daily", "0.8"), ("students.html", "daily", "0.7"), ("write.html", "monthly", "0.5"), ("send-a-story.html", "monthly", "0.4"), ("pets.html", "daily", "0.8"), ("businesses.html", "weekly", "0.8"), ("shop.html", "daily", "0.8"),
          ("fundraisers.html", "daily", "0.7"), ("free.html", "daily", "0.6"), ("jobs.html", "daily", "0.7"), ("homes.html", "daily", "0.7"), ("watch.html", "daily", "0.7"),
          ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("celebrations.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
-         ("advertise.html", "monthly", "0.4"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
+         ("advertise.html", "monthly", "0.4"), ("design.html", "monthly", "0.5"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
 
 
 AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot",
@@ -8134,6 +8211,7 @@ def main():
         (out / "homes" / f"{h['id']}.html").write_text(rebase(render_home_page(cfg, h, stories)))
     (out / "404.html").write_text(rebase(render_not_found(cfg, stories)))
     (out / "advertise.html").write_text(rebase(render_advertise(cfg, stories) if ads_open(cfg) else render_ads_soon(cfg, stories)))
+    (out / "design.html").write_text(rebase(render_design(cfg, stories)))
     (out / "admin.html").write_text(rebase((render_admin(cfg, stories, pinned(stories, got["headlines"])))))
     (out / "town").mkdir(exist_ok=True)
     live_towns = []
