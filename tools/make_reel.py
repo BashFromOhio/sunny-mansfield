@@ -3,6 +3,8 @@ their real photos and headlines. No AI footage: every picture is the one the nei
 
   python3 tools/make_reel.py site            # live: stories from Supabase, ranked by page views this week
   python3 tools/make_reel.py site --sample   # preview: sample photos and headlines
+  python3 tools/make_reel.py site --daily    # the daily reel (growth plan automation 8): today's top 5 neighbor stories,
+                                             # written to site/reel/today.mp4, today.jpg, today-caption.txt (Instagram posts it)
 
 Writes site/reel/this-week.mp4, site/reel/this-week.jpg (cover) and site/reel/caption.txt. Needs ffmpeg (GitHub's
 Ubuntu runners have it). If anything is missing it prints why and exits 0, so it never breaks the site build.
@@ -17,6 +19,7 @@ import sys
 import tempfile
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -31,6 +34,15 @@ SLIDES = 7                     # top stories in the reel (fewer if the week had 
 INTRO, OUTRO, FADE = 2.6, 3.0, 0.6
 STORY = 3.8                    # seconds per story: time to read each headline; 7 stories make a reel of about 29 seconds
 FFMPEG = "ffmpeg"
+# What the reel covers. --daily switches to MODES["day"]; the weekly reel stays exactly as it was.
+MODES = {
+    "week": {"name": "this-week", "caption": "caption.txt", "days": (7,), "slides": 7, "title": "This week's top stories",
+             "opener": "This week's good news from Mansfield ☀️", "campaign": "weekly_reel"},
+    # Neighbors don't send 5 stories every day, so look back 1 day, then 2, then 3, until there are at least 3 with photos.
+    "day": {"name": "today", "caption": "today-caption.txt", "days": (1, 2, 3), "slides": 5, "title": "Today's good news",
+            "opener": "Today's good news from Mansfield ☀️", "campaign": "daily_reel"},
+}
+MODE = MODES["week"]
 UA = "Mozilla/5.0 (sunnymansfield.com reel maker)"
 
 
@@ -160,7 +172,7 @@ def intro_layers(span):
     t = ImageDraw.Draw(text)
     lg = logo(LOGO_REV, 900)
     text.paste(lg, ((W - lg.width) // 2, 300), lg)
-    t.text((W / 2, 300 + lg.height + 90), "This week's top stories", font=font("Yellowtail", 92), fill=CREAM, anchor="mm")
+    t.text((W / 2, 300 + lg.height + 90), MODE["title"], font=font("Yellowtail", 92), fill=CREAM, anchor="mm")
     t.text((W / 2, 300 + lg.height + 190), span.upper(), font=font("Josefin-700", 42), fill=CREAM, anchor="mm")
     return bg, sun, text
 
@@ -189,11 +201,11 @@ def get(url, headers=None, limit=12_000_000):
         return r.read(limit)
 
 
-def live_stories():
+def live_stories(days=7):
     cfg = json.loads((HERE / "config.json").read_text())
     base, key = cfg["supabase_url"].rstrip("/") + "/rest/v1/", cfg["supabase_anon_key"]
     h = {"apikey": key, "Authorization": f"Bearer {key}"}
-    since = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%S")
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
     rows = json.loads(get(base + f"published?select=id,created_at,section,title,photo_url&created_at=gte.{since}&order=created_at.desc", h))
     try:
         views = {p["path"]: p["views"] for p in json.loads(get(base + "reach_pages?select=path,views", h))}
@@ -248,7 +260,7 @@ def render(stories, out):
     tmp = Path(tempfile.mkdtemp())
     fps, args, flt, slides = 30, [FFMPEG, "-y", "-loglevel", "error"], [], []
     now = datetime.now(timezone.utc)
-    span = f"{(now - timedelta(days=6)):%b %-d} – {now:%b %-d}"
+    span = f"{(now - timedelta(days=6)):%b %-d} – {now:%b %-d}" if MODE["name"] == "this-week" else f"{now.astimezone(ZoneInfo('America/New_York')):%A, %B %-d}"
     n_in = 0
 
     def add(img, dur, name):
@@ -317,17 +329,17 @@ def render(stories, out):
         args += ["-map", f"{n_in}:a", "-af", f"atrim=0:{total:.2f},afade=out:st={total - 1.5:.2f}:d=1.5",
                  "-c:a", "aac", "-b:a", "160k", "-shortest"]
     args += ["-map_chapters", "-1", "-map_metadata", "-1", "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast",
-             "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "this-week.mp4")]
+             "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / f"{MODE['name']}.mp4")]
     subprocess.run(args, check=True)
-    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-ss", f"{INTRO + 0.8:.2f}", "-i", str(out / "this-week.mp4"),
-                    "-frames:v", "1", "-q:v", "3", str(out / "this-week.jpg")], check=True)
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-ss", f"{INTRO + 0.8:.2f}", "-i", str(out / f"{MODE['name']}.mp4"),
+                    "-frames:v", "1", "-q:v", "3", str(out / f"{MODE['name']}.jpg")], check=True)
     shutil.rmtree(tmp, ignore_errors=True)
 
 
 def caption(stories):
-    lines = ["This week's good news from Mansfield ☀️", ""]
+    lines = [MODE["opener"], ""]
     lines += [f"{i}. {headline(s['title'])}" for i, s in enumerate(stories, 1)]
-    lines += ["", "Read every story 👉 https://sunnymansfield.com/?utm_source=facebook&utm_medium=social&utm_campaign=weekly_reel",
+    lines += ["", "Read every story 👉 https://sunnymansfield.com/?utm_source=facebook&utm_medium=social&utm_campaign=" + MODE["campaign"],
               "", "Know a neighbor doing great things? Tell us!", "", "#Mansfield #MansfieldOhio #RichlandCounty #GoodNews"]
     return "\n".join(lines)
 
@@ -346,31 +358,39 @@ def ffmpeg_path():
 def main():
     site = Path(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else "site")
     sample = "--sample" in sys.argv
-    global FFMPEG
+    global FFMPEG, MODE
+    MODE = MODES["day" if "--daily" in sys.argv else "week"]
     FFMPEG = ffmpeg_path()
     if not FFMPEG:
         print("Reel: ffmpeg not installed (pip install imageio-ffmpeg), skipped")
         return
     try:
-        stories = sample_stories() if sample else live_stories()
+        if sample:
+            stories = sample_stories()
+        else:
+            for days in MODE["days"]:
+                stories = live_stories(days)
+                if len(stories) >= 3:
+                    break
     except Exception as ex:
         print(f"Reel: couldn't read stories ({ex}), skipped")
         return
-    if len(stories) < 2:
-        print(f"Reel: only {len(stories)} story with a photo this week, skipped")
+    least = 3 if MODE["name"] == "today" else 2
+    if len(stories) < least:
+        print(f"Reel ({MODE['name']}): only {len(stories)} neighbor stories with a photo, skipped")
         return
-    stories = stories[:SLIDES]
+    stories = stories[:MODE["slides"]]
     try:
         render(stories, site / "reel")
     except Exception as ex:
         print(f"Reel: couldn't make the video ({ex}), skipped")
         return
-    (site / "reel" / "caption.txt").write_text(caption(stories))
-    (site / "reel" / "stories.json").write_text(json.dumps(stories, indent=1))
+    (site / "reel" / MODE["caption"]).write_text(caption(stories))
+    (site / "reel" / ("stories.json" if MODE["name"] == "this-week" else "today-stories.json")).write_text(json.dumps(stories, indent=1))
     secs = round(INTRO + OUTRO + STORY * len(stories) - FADE * (len(stories) + 1))
-    probe = subprocess.run([FFMPEG, "-hide_banner", "-i", str(site / "reel" / "this-week.mp4")], capture_output=True, text=True).stderr
+    probe = subprocess.run([FFMPEG, "-hide_banner", "-i", str(site / "reel" / f"{MODE['name']}.mp4")], capture_output=True, text=True).stderr
     sound = "with sound" if re.search(r"Stream #\S+: Audio", probe) else "NO SOUND"
-    print(f"Reel: made a {secs}-second reel ({sound}) of {len(stories)} stories -> {site / 'reel' / 'this-week.mp4'}")
+    print(f"Reel: made a {secs}-second reel ({sound}) of {len(stories)} stories -> {site / 'reel' / (MODE['name'] + '.mp4')}")
 
 
 if __name__ == "__main__":
