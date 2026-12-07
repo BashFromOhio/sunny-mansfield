@@ -1,0 +1,44 @@
+name: Weekly scoreboard and follow invites
+# Growth plan automations 3 and 10. Sunday about 7 p.m. Eastern (00:05 UTC Monday; GitHub's schedule is UTC and can run late):
+#  - tools/scoreboard.py emails Bash this week's numbers against the month's targets (growth/targets.json) and saves them
+#    to growth/scoreboard.json for next week's comparison
+#  - tools/engager_list.py emails Bash the week's most-engaged Facebook posts to invite reactors from
+# Emails are a dry run until the repo variable EMAIL_SENDING is "on". "Run workflow" on the Actions tab runs it now.
+on:
+  schedule:
+    - cron: "5 0 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: growth-weekly, cancel-in-progress: false }
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    env:
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
+      OWNER_EMAIL: ${{ vars.OWNER_EMAIL || secrets.OWNER_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install google-auth requests
+      - name: Scoreboard email
+        run: python3 tools/scoreboard.py
+      - name: Follow-invite list
+        if: always()
+        run: python3 tools/engager_list.py
+      - name: Save this week's numbers
+        if: always()
+        run: |
+          git add growth/scoreboard.json 2>/dev/null || true
+          git diff --cached --quiet && { echo "Nothing new."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Scoreboard, week of $(TZ=America/New_York date +%F)"
+          git pull --rebase -q && git push

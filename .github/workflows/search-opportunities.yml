@@ -1,0 +1,23 @@
+name: Search opportunities
+# Growth plan automation 11. On the 2nd of each month: reads Search Console (last 28 days) and opens an issue in this repo
+# listing searches where the site sits at positions 8-20, the topics most worth a new or better page.
+# Needs the secret GOOGLE_SERVICE_ACCOUNT_JSON (see GROWTH-AUTOMATIONS.md); until then it just says so.
+on:
+  schedule:
+    - cron: "15 13 2 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install google-auth requests
+      - run: python3 tools/search_opportunities.py
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Save this week's roundup
+        id: save
         run: |
           day=$(TZ=America/New_York date +%F)
           file="roundups/$day.json"
@@ -31,6 +32,7 @@ jobs:
           json.dump(r, open(dest, "w"), ensure_ascii=False, indent=1)
           print(f"Saved {dest} with {len(r['items'])} stories.")
           PY
+          if [ -e "$file" ]; then echo "file=$file" >> "$GITHUB_OUTPUT"; fi
       - name: Commit
         run: |
           git add roundups
@@ -39,3 +41,14 @@ jobs:
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git commit -m "Sunny Roundup, $(TZ=America/New_York date +%F)"
           git pull --rebase -q && git push
+      # Growth plan automation 4: turn the saved roundup into a beehiiv draft (or email it to Bash ready to paste).
+      # Dry run until the repo variables BEEHIIV_DRAFTS / EMAIL_SENDING are "on".
+      - name: Newsletter draft
+        if: steps.save.outputs.file != ''
+        run: python3 tools/roundup_to_beehiiv.py "${{ steps.save.outputs.file }}"
+        env:
+          BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}
+          BEEHIIV_DRAFTS: ${{ vars.BEEHIIV_DRAFTS }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
+          OWNER_EMAIL: ${{ vars.OWNER_EMAIL || secrets.OWNER_EMAIL }}

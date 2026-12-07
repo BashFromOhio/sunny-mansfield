@@ -1,0 +1,18 @@
+{
+  "_how_to": "Monthly targets from the Sunny Mansfield Growth Plan 2027 (the $50,000-a-year tier). The weekly scoreboard email compares this month's numbers with these. fb = Facebook followers, visitors = monthly site visitors, email = newsletter readers, sponsors = paying businesses.",
+  "months": {
+    "2026-12": {"fb": 600, "visitors": 4000, "email": 75, "sponsors": 1},
+    "2027-01": {"fb": 900, "visitors": 5500, "email": 200, "sponsors": 3},
+    "2027-02": {"fb": 1300, "visitors": 7000, "email": 350, "sponsors": 5},
+    "2027-03": {"fb": 1800, "visitors": 9000, "email": 550, "sponsors": 8},
+    "2027-04": {"fb": 2400, "visitors": 11000, "email": 800, "sponsors": 11},
+    "2027-05": {"fb": 3100, "visitors": 13000, "email": 1050, "sponsors": 14},
+    "2027-06": {"fb": 3900, "visitors": 15000, "email": 1300, "sponsors": 17},
+    "2027-07": {"fb": 4700, "visitors": 17000, "email": 1600, "sponsors": 20},
+    "2027-08": {"fb": 5500, "visitors": 19000, "email": 1900, "sponsors": 23},
+    "2027-09": {"fb": 6300, "visitors": 21000, "email": 2250, "sponsors": 26},
+    "2027-10": {"fb": 7100, "visitors": 23000, "email": 2600, "sponsors": 29},
+    "2027-11": {"fb": 8000, "visitors": 25000, "email": 3000, "sponsors": 32},
+    "2027-12": {"fb": 8800, "visitors": 27000, "email": 3300, "sponsors": 34}
+  }
+}
