@@ -89,9 +89,23 @@ def graph(method, path, token, **params):
 
 
 def recent_keys(page, token, now):
+    """Opening text of everything the Page posted lately: posts (message) and uploaded photos (caption = name).
+    Photo posts are read from /photos too, because a photo's caption doesn't always come back as the post's message."""
     since = int((now - LOOKBACK).timestamp())
-    got = graph("GET", f"{page}/posts", token, fields="message,created_time", limit=100, since=since)
-    return {key(p.get("message", "")) for p in got.get("data", []) if p.get("message")}
+    keys = set()
+    for path, field in ((f"{page}/posts", "message"), (f"{page}/photos", "name")):
+        params = {"fields": f"{field},created_time", "limit": 100, "since": since}
+        if path.endswith("/photos"):
+            params["type"] = "uploaded"
+        try:
+            got = graph("GET", path, token, **params)
+        except RuntimeError as x:
+            print(f"! couldn't read {path.split('/')[-1]}: {x}")
+            continue
+        found = [p.get(field, "") for p in got.get("data", []) if p.get(field)]
+        print(f"  checked {len(found)} recent {path.split('/')[-1]} on the Page")
+        keys |= {key(m) for m in found}
+    return keys
 
 
 def main(folder):

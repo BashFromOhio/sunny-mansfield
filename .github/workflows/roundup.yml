@@ -1,0 +1,41 @@
+name: Save the Sunny Roundup
+# Sunday about 6 p.m. Eastern: saves this week's roundup (the live site's roundup/this-week.json) into roundups/,
+# so it gets its own page that stays up. The next site refresh (every 15 minutes) publishes it.
+# "Run workflow" on the Actions tab saves one right away (only once per day).
+on:
+  schedule:
+    - cron: "5 23 * * 0"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: save-roundup, cancel-in-progress: false }
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save this week's roundup
+        run: |
+          day=$(TZ=America/New_York date +%F)
+          file="roundups/$day.json"
+          [ -e "$file" ] && { echo "Already saved $file."; exit 0; }
+          curl -fsSL --retry 3 "https://sunnymansfield.com/roundup/this-week.json?v=$(date +%s)" -o /tmp/week.json
+          python3 - "$day" /tmp/week.json "$file" <<'PY'
+          import json, sys
+          day, src, dest = sys.argv[1:]
+          r = json.load(open(src))
+          if len(r.get("items") or []) < 3:
+              print(f"Only {len(r.get('items') or [])} stories with photos this week; no roundup saved.")
+              sys.exit(0)
+          r["date"] = day
+          json.dump(r, open(dest, "w"), ensure_ascii=False, indent=1)
+          print(f"Saved {dest} with {len(r['items'])} stories.")
+          PY
+      - name: Commit
+        run: |
+          git add roundups
+          git diff --cached --quiet && { echo "Nothing new."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sunny Roundup, $(TZ=America/New_York date +%F)"
+          git pull --rebase -q && git push

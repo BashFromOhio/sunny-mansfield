@@ -11,7 +11,9 @@ it first looks at the Page's recent posts and stops if this week's thank-you is 
 Uses the same settings as fb_post.py: secrets FB_PAGE_ID and FB_PAGE_TOKEN, and variable FB_POSTING = "on" to really
 post (anything else is a dry run that prints the post it would make).
 
-Usage: python3 tools/fb_weekly_thanks.py [--now]
+Usage: python3 tools/fb_weekly_thanks.py [--now | --check]
+  --now    skip the Sunday-afternoon time check (still posts at most once a week)
+  --check  test run: read the Page and show what it would do, never post (runs on every push that changes this job)
 """
 import os
 import sys
@@ -50,7 +52,18 @@ def message(week):
 
 
 def week_totals(page, token, now):
-    fields = "id,comments.filter(stream).summary(true).limit(0),reactions.summary(true).limit(0),shares"
+    """The week's comment, reaction and share totals. Comment counts need the pages_read_user_content permission,
+    so without it this counts reactions and shares only; with neither, the post simply goes out without numbers."""
+    for fields in ("id,comments.filter(stream).summary(true).limit(0),reactions.summary(true).limit(0),shares",
+                   "id,reactions.summary(true).limit(0),shares", "id,shares"):
+        try:
+            return _totals(page, token, now, fields)
+        except RuntimeError as x:
+            print(f"  (counting without {fields.split(',')[1].split('.')[0]}: {x})")
+    return {"posts": 0, "comments": 0, "reactions": 0, "shares": 0}
+
+
+def _totals(page, token, now, fields):
     got = graph("GET", f"{page}/posts", token, fields=fields, limit=100, since=int((now - timedelta(days=7)).timestamp()))
     week = {"posts": 0, "comments": 0, "reactions": 0, "shares": 0}
     for _ in range(10):
@@ -67,10 +80,11 @@ def week_totals(page, token, now):
     return week
 
 
-def main(force=False):
+def main(force=False, check=False):
     now = datetime.now(timezone.utc)
     local = now.astimezone(EASTERN)
-    live = os.environ.get("FB_POSTING", "").strip().lower() == "on"
+    live = os.environ.get("FB_POSTING", "").strip().lower() == "on" and not check
+    force = force or check
     page, token = os.environ.get("FB_PAGE_ID", "").strip(), os.environ.get("FB_PAGE_TOKEN", "").strip()
     print(f"Mode: {'LIVE' if live else 'dry run (set FB_POSTING=on to post)'}. Eastern time: {local:%a %b %-d, %-I:%M %p}")
     if not force and not (local.weekday() == 6 and local.hour >= 14):
@@ -79,7 +93,8 @@ def main(force=False):
     if not (page and token):
         print("FB_PAGE_ID / FB_PAGE_TOKEN aren't set yet, so nothing can be counted or posted.")
         return 0
-    if key(OPENING) in {k[:len(key(OPENING))] for k in recent_keys(page, token, now)}:
+    opening = key(OPENING)
+    if any(k.startswith(opening[:60]) for k in recent_keys(page, token, now)):
         print("This week's thank-you is already on the Page.")
         return 0
     week = week_totals(page, token, now)
@@ -94,4 +109,4 @@ def main(force=False):
 
 
 if __name__ == "__main__":
-    sys.exit(main(force="--now" in sys.argv))
+    sys.exit(main(force="--now" in sys.argv, check="--check" in sys.argv))
