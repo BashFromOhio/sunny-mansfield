@@ -4537,7 +4537,7 @@ LEGAL = {
          "newsletter service. We email you once to confirm, and every newsletter has an unsubscribe link. We use the address only "
          "to send the newsletter and never sell or share it."),
         ("Who helps us run the site", "Our database and photo storage are hosted by Supabase, the site is hosted by GitHub Pages, "
-         "sign-in emails and private replies are sent through Resend, the newsletter is sent through beehiiv, and approved posts are shared to Facebook through Zapier. They process data "
+         "sign-in emails and private replies are sent through Resend, the newsletter is sent through beehiiv, and approved posts are shared to our Facebook Page through Facebook's own posting tools. They process data "
          "only to provide those services. We never sell your information."),
         ("How long we keep it", "Approved posts stay up until they're taken down. Event flyers come down after the event, "
          "Free Stuff, job and home posts after 30 days, and fundraisers after 90 days or their end date. We erase the email address "
@@ -6195,7 +6195,7 @@ def spot_price(code):
 
 
 def facebook_posts():
-    """Facebook posts in the last 30 days from social.json, which a daily Zapier workflow updates. None if missing."""
+    """Facebook posts in the last 30 days from social.json, which the nightly GitHub workflow tools/fb_count_posts.py updates. None if missing."""
     try:
         fb = json.loads((HERE / "social.json").read_text())["facebook"]
         today = eastern().date()
@@ -6212,14 +6212,14 @@ def facebook_posts():
 
 REACH_PENDING = [
     ("Facebook reach, clicks and reactions", "Facebook won't share per-post numbers for the Page yet (it answers "
-     "\u201cinsights not available\u201d). That usually lifts once the Page has about 100 followers, or the Zapier Facebook "
-     "connection may need the insights permission. Checked November 24, 2026; the daily workflow can add them once Facebook allows it."),
-    ("Facebook followers", "Needs a direct Facebook access key for the Page. Zapier's Facebook steps don't offer a follower count."),
-    ("Facebook posts before November 20, 2026", "The nightly \u201cCount Facebook posts\u201d Zapier workflow (11:45 p.m.) reads the "
-     "Page's 25 newest posts, so the count starts November 20 and builds up from there. It runs nightly because the Page "
+     "\u201cinsights not available\u201d). That usually lifts once the Page has about 100 followers, or the Page access key "
+     "may need the read_insights permission. Checked November 24, 2026; the daily workflow can add them once Facebook allows it."),
+    ("Facebook followers", "Needs a direct Facebook access key for the Page. The Page access key used for posting can read it; it isn't shown here yet."),
+    ("Facebook posts before November 20, 2026", "The nightly \u201cCount Facebook posts\u201d GitHub workflow (about 11:50 p.m.) reads the "
+     "Page's posts from the last few days, so the count starts November 20 and builds up from there. It runs nightly because the Page "
      "posts about 5 to 10 times a day: a weekly run would only see the last few days."),
     ("Instagram, Threads, Bluesky and X posts and followers", "Not connected yet. Visits that come from these apps are counted "
-     "below; their own numbers need each account connected (Zapier or each app's access key)."),
+     "below; their own numbers need each app's access key."),
     ("Google Analytics reports", "Analytics (G-X41ZCEZNXY) collects everything from the day the tag went live, but its reports stay "
      "in analytics.google.com. Showing them here needs a Google service account with read access to the property."),
     ("Google Search Console", "Search clicks and impressions stay in search.google.com/search-console. Showing them here needs "
