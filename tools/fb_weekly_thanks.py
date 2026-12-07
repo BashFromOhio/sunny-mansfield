@@ -95,13 +95,13 @@ def main(force=False, check=False):
         return 0
     opening = key(OPENING)
     if any(k.startswith(opening[:60]) for k in recent_keys(page, token, now)):
-        print("This week's thank-you is already on the Page.")
+        print("::notice::Sunday thank-you: already on the Page this week.")
         return 0
     week = week_totals(page, token, now)
     text = message(week)
     print(f"This week: {week}\n--- post ---\n{text}\n------------")
     if not live:
-        print("Dry run: not posted.")
+        print(f"::notice::Sunday thank-you (dry run): would post now. Totals {week}")
         return 0
     r = graph("POST", f"{page}/photos", token, url=IMAGE, caption=text)
     print(f"Posted -> {r.get('post_id') or r.get('id')}")
