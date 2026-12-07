@@ -31,6 +31,8 @@ Everything runs in this repository's GitHub Actions, with the Page access key st
 | Sunday thank-you to everyone who engaged that week | Sunday from 2 p.m. Eastern | `tools/fb_weekly_thanks.py`, `facebook-weekly-thanks.yml` |
 | Posts-per-day count for the admin Reach tab (`social.json`) | Nightly, about 11:50 p.m. Eastern | `tools/fb_count_posts.py`, `facebook-count-posts.yml` |
 
+Both Facebook jobs also run a test on their own whenever their code changes on main (the thank-you test never posts), and every site build re-checks the Sunday thank-you in case GitHub skipped its schedule.
+
 There's no monthly post limit, and GitHub Actions is free for this public repo.
 
 Instagram isn't posted automatically yet (it needs its own access key). Instagram doesn't make links clickable in captions, so add the site link to your Instagram bio.
