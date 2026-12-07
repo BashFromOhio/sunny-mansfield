@@ -133,3 +133,23 @@ Home listings use the same private replies as Free Stuff and jobs. After this ch
 The first run marks the stories already on the site as done, so nobody gets a backlog. Sent alerts are listed in the
 `push_sent` table (with how many browsers got each one). To make new keys, run `npx web-push generate-vapid-keys`, put the
 public key in `config.json` and the private key in the Vault. Everyone then has to tap Get alerts again.
+
+## 11. Post from Muse (Meta's AI assistant)
+
+Trusted contributors can post a story by asking Muse ("post this to Sunny Mansfield") on muse.ai, the Meta AI app or
+WhatsApp. Muse talks to the `muse` function, a small MCP connector, and people sign in through `connect.html`.
+
+1. In Supabase, open **Authentication > OAuth Server** and turn it on. Set **Authorization Path** to `/connect.html` and
+   turn on **Dynamic client registration** (Muse registers itself). Check that **Authentication > URL Configuration >
+   Site URL** is `https://sunnymansfield.com`.
+2. Deploy `supabase/functions/muse/index.ts` as a function named exactly `muse`, with **Verify JWT off** (it checks the
+   sign-in itself). It uses the `RESEND_API_KEY` secret to email editors about each post.
+3. Give the contributor a password (step 5). To let their posts go live without review, add them under **Verified
+   people** on the admin page. Anyone else's posts wait in the queue.
+4. In Muse: **Settings > Connectors > Add custom connector**, name it Sunny Mansfield, paste
+   `https://<project-ref>.supabase.co/functions/v1/muse`, and sign in with the Sunny Mansfield email and password, then
+   tap **Allow**.
+
+Muse can then post a story (title, text, town, link, up to 24 photos in one go), list the contributor's own stories and take one
+down. Photos are copied into the `photos` bucket. Each person can post 10 stories a day. Editors get an email for every
+post with a link to the admin page.

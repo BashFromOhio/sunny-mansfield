@@ -2222,7 +2222,7 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
 # Pages that never carry AdSense: forms, sign-ups, rules and legal pages. Google's policies don't allow ads on screens
 # without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
 NO_AD_PAGES = {"submit.html", "birthdays.html", "shoutouts.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
-               "send-a-story.html", "write.html", "giveaway.html", "given.html", "advertise.html", "admin.html", "404.html",
+               "send-a-story.html", "write.html", "giveaway.html", "given.html", "connect.html", "advertise.html", "admin.html", "404.html",
                "partners.html", "start.html"}
 
 
@@ -2956,6 +2956,50 @@ try{{const sb=supabase.createClient(C.url,C.key);const {{data,error}}=await sb.f
 catch(err){{m.textContent='We could not mark it: '+(err.message||err)}}}})()</script>"""
     return shell(cfg, f"Given away · {cfg['site_name']}", "Mark a Free Stuff post as given away.", f"{site}/given.html",
                  inner, stories, extra=script, index=False)
+
+
+def render_connect(cfg, stories):
+    """connect.html: the sign-in and "allow" page Supabase sends people to when they add the Sunny Mansfield connector
+    in Muse (Meta's assistant) or another AI app. Supabase Auth's OAuth server passes ?authorization_id=...; we sign the
+    person in with their Sunny Mansfield password, show which app is asking, and approve or deny. See BACKEND.md, step 11."""
+    site = cfg["site_url"].rstrip("/")
+    conf = json.dumps({"url": cfg["supabase_url"].rstrip("/"), "key": cfg["supabase_anon_key"]})
+    inner = f"""{page_title("Contributors", "Connect an app", "Let an AI assistant like Muse post stories to Sunny Mansfield for you.")}
+<section class="wrap admin">
+<div class="box" id="c-login" hidden><span class="caps kicker">Step 1</span><h2 class="hed">Sign in to Sunny Mansfield</h2>
+<p class="hint">Use the email and password Sunny Mansfield set up for you.</p>
+<form class="logform" id="c-form"><input type="email" id="c-email" placeholder="you@example.com" aria-label="Your email" autocomplete="username" required>
+<input type="password" id="c-pass" placeholder="password" aria-label="Password" autocomplete="current-password" required>
+<button class="btn solid" type="submit" id="c-btn">Sign in</button></form></div>
+<div class="box" id="c-ask" hidden><span class="caps kicker">Step 2</span><h2 class="hed"><span id="c-app">An app</span> wants to post for you</h2>
+<p class="hint">Signed in as <b id="c-who"></b>. If you allow it, it can post stories to Sunny Mansfield under your name, list your stories and take
+them down. It can't see anyone else's posts or change your password. You can disconnect it any time in the app.</p>
+<p><button class="btn solid" type="button" id="c-yes">Allow</button> <button class="btn" type="button" id="c-no">Don't allow</button>
+<button class="textbtn" type="button" id="c-out">Not you? Sign out</button></p></div>
+<p class="formmsg" id="c-msg">Loading…</p>
+<p class="hint">Only people Sunny Mansfield has set up can connect. Want to post stories? <a href="{e(site)}/contact.html">Get in touch</a>.</p>
+</section>"""
+    script = f"""<script src="{SB_JS}"></script><script>(async()=>{{const C={conf};const sb=supabase.createClient(C.url,C.key);
+const $=i=>document.getElementById(i),msg=$('c-msg'),id=new URLSearchParams(location.search).get('authorization_id');
+if(!id||!/^[\w-]{{8,100}}$/.test(id)){{msg.textContent='Start from the app you are connecting (like Muse). This page opens by itself when it needs you.';return}}
+async function call(method,body){{const s=(await sb.auth.getSession()).data.session;const r=await fetch(C.url+'/auth/v1/oauth/authorizations/'+encodeURIComponent(id)+(body?'/consent':''),
+ {{method,headers:{{apikey:C.key,Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'}},body:body?JSON.stringify(body):undefined}});
+ const j=await r.json().catch(()=>({{}}));if(!r.ok)throw new Error(j.msg||j.message||j.error_description||('error '+r.status));return j}}
+async function show(){{const s=(await sb.auth.getSession()).data.session;$('c-login').hidden=!!s;$('c-ask').hidden=true;
+ if(!s){{msg.textContent='';return}}msg.textContent='Checking the request…';
+ try{{const d=await call('GET');if(d.redirect_url&&!d.client){{location.assign(d.redirect_url);return}}
+  $('c-app').textContent=(d.client&&(d.client.name||d.client.client_name))||'An app';$('c-who').textContent=s.user.email;$('c-ask').hidden=false;msg.textContent=''}}
+ catch(err){{msg.textContent='This request has expired or was already used. Go back to the app and connect again. ('+err.message+')'}}}}
+async function decide(action){{$('c-yes').disabled=$('c-no').disabled=true;msg.textContent=action==='approve'?'Connecting…':'Cancelling…';
+ try{{const d=await call('POST',{{action}});if(d.redirect_url){{location.assign(d.redirect_url);return}}msg.textContent='Done. You can go back to the app.'}}
+ catch(err){{msg.textContent='Something went wrong: '+err.message;$('c-yes').disabled=$('c-no').disabled=false}}}}
+$('c-form').addEventListener('submit',async ev=>{{ev.preventDefault();$('c-btn').disabled=true;
+ const {{error}}=await sb.auth.signInWithPassword({{email:$('c-email').value.trim(),password:$('c-pass').value}});$('c-btn').disabled=false;
+ if(error){{msg.textContent='Could not sign in: '+error.message;return}}show()}});
+$('c-yes').onclick=()=>decide('approve');$('c-no').onclick=()=>decide('deny');$('c-out').onclick=async()=>{{await sb.auth.signOut();show()}};
+show()}})()</script>"""
+    return shell(cfg, f"Connect an app · {cfg['site_name']}", "Let an AI assistant post stories to Sunny Mansfield for you.",
+                 f"{site}/connect.html", inner, stories, extra=script, index=False)
 
 
 def free_url(cfg, x):
@@ -7543,6 +7587,8 @@ def main():
     (out / "free.html").write_text(rebase(render_market(cfg, listings, stories)))
     (out / "market.html").write_text(rebase(render_moved(cfg, stories, "free.html", "Free Stuff")))
     (out / "given.html").write_text(rebase(render_given(cfg, stories)))
+    if backend_on(cfg):
+        (out / "connect.html").write_text(rebase(render_connect(cfg, stories)))
     (out / "free").mkdir(exist_ok=True)
     for x in listings:
         (out / "free" / f"{x['id']}.html").write_text(rebase(render_free_page(cfg, x, stories)))
