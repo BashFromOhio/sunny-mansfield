@@ -358,12 +358,10 @@ def collect(config, sample):
         add_photos(stories)
         stories = [s for s in stories if not skipped(s)]  # Google News links only show the real address once decoded
         if config.get("require_photos", True):
-            # Some sites block photo lookups, so a brand-new story can arrive with no photo.
-            # Keep the last two days' stories anyway with their section's line drawing, so today's news always shows.
-            fresh = datetime.now(timezone.utc) - timedelta(days=2)
-            dropped = [s for s in stories if not s.get("image") and s["date"] < fresh]
-            stories = [s for s in stories if s.get("image") or s["date"] >= fresh]
-            note(f"Left out {len(dropped)} older stories with no photo")
+            # Every news-feed story needs a photo, brand-new ones included (Bash, Dec 2026): no line-drawing placeholders.
+            dropped = [s for s in stories if not s.get("image")]
+            stories = [s for s in stories if s.get("image")]
+            note(f"Left out {len(dropped)} stories with no photo")
     return stories
 
 
