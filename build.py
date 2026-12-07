@@ -1481,10 +1481,37 @@ footer .sponsors a{color:inherit}
 .givefacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 32px;margin:0;padding:24px clamp(16px,3vw,32px);background:var(--surface);border:2px solid var(--border-strong);list-style:none}
 .givefacts li{font-size:14px;line-height:1.55;color:var(--text-2)}
 .givefacts b{display:block;font:700 12px/1.3 var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--text);margin-bottom:4px}
-.workgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:24px}
-.work{background:var(--tertiary);border:2px solid var(--border-strong);display:grid;gap:6px;align-content:start;padding-bottom:16px}
-.work img{width:100%;height:auto;display:block;border-bottom:2px solid var(--border-strong);aspect-ratio:960/527;object-fit:cover;object-position:top}
-.work h3{font:700 20px/1.25 var(--serif);margin:8px 16px 0}.work p{margin:0 16px;font-size:14px;line-height:1.55;color:var(--text-2)}.work .link{margin:4px 16px 0;justify-self:start}
+.showreel{background:var(--primary);color:var(--tertiary);margin-block:48px;padding-block:44px 36px;position:relative;overflow:hidden}
+.showreel::before,.showreel::after{content:"";position:absolute;left:0;right:0;height:8px;background:repeating-linear-gradient(-45deg,var(--secondary) 0 10px,var(--tertiary) 10px 20px)}
+.showreel::before{top:0}.showreel::after{bottom:0}
+.showreel .reelhead{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.showreel .script{color:var(--secondary);font-size:34px;display:block;line-height:1}
+.showreel h2{font:700 38px/1.1 var(--serif);margin:4px 0 0;color:var(--tertiary)}
+.reel-ctl{display:flex;gap:8px}
+.reel-ctl button{touch-action:manipulation;min-width:44px;height:44px;padding:0 14px;border:2px solid var(--tertiary);background:transparent;color:var(--tertiary);font:700 13px/1 var(--caps);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.reel-ctl button:hover{background:var(--secondary);border-color:var(--secondary)}
+.reel-ctl button:focus-visible,.reel-dots button:focus-visible,.reel-track:focus-visible{outline:3px solid var(--secondary);outline-offset:3px}
+.reel-track{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y;padding-block:6px 22px}
+.reel-track::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:no-preference){.reel-track{scroll-behavior:smooth}}
+.reel-slide{flex:0 0 100%;scroll-snap-align:center;position:relative;margin:0}
+.reel-slide img{display:block;width:calc(100% - 14px);height:auto;aspect-ratio:1440/790;object-fit:cover;object-position:top;border:4px solid var(--tertiary);box-shadow:14px 14px 0 var(--secondary);background:var(--tertiary)}
+.reel-cap{position:absolute;left:24px;bottom:24px;max-width:min(520px,calc(100% - 48px));background:var(--tertiary);color:var(--primary);border:3px solid var(--primary);padding:16px 20px;display:grid;gap:4px}
+.reel-cap .caps{color:var(--secondary);font-size:12px}
+.reel-cap h3{font:700 28px/1.1 var(--serif);margin:0}.reel-cap p{margin:0;font-size:15px;line-height:1.5;color:var(--text-2)}
+.reel-foot{display:flex;align-items:center;gap:16px;margin-top:8px}
+.reel-dots{display:flex;gap:6px}
+.reel-dots button{width:30px;height:30px;padding:0;border:0;background:transparent;cursor:pointer;display:grid;place-items:center}
+.reel-dots button::before{content:"";width:12px;height:12px;border:2px solid var(--tertiary);transition:width .3s}
+.reel-dots button[aria-current="true"]::before{width:28px;background:var(--secondary);border-color:var(--secondary)}
+.reel-bar{flex:1;height:4px;background:rgba(251,246,236,.2);position:relative;overflow:hidden}
+.reel-bar i{position:absolute;inset:0;background:var(--secondary);transform-origin:left;transform:scaleX(0)}
+.reel-bar.run i{animation:reelbar var(--reel-ms,6000ms) linear forwards}
+@keyframes reelbar{to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:no-preference){@supports ((animation-timeline:view()) and (animation-range:entry)){
+ .reel-slide{view-timeline:--reel inline}.reel-slide img,.reel-cap{animation:reelin auto linear both;animation-timeline:--reel}
+ @keyframes reelin{0%{opacity:.2;scale:.86}35%,65%{opacity:1;scale:1}100%{opacity:.2;scale:.86}}}}
+@media (max-width:640px){.showreel h2{font-size:28px}.reel-cap{position:static;max-width:none;margin-top:18px;box-shadow:none}.reel-slide img{box-shadow:8px 8px 0 var(--secondary)}}
 .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;align-items:stretch}
 .tier{position:relative;background:var(--tertiary);border:2px solid var(--border-strong);padding:24px 20px;display:grid;gap:8px;align-content:start}
 .tier.pick{border:3px solid var(--secondary);background:#fffdf8}
@@ -7009,11 +7036,11 @@ DESIGN_SERVICES = [
               "Graphics for specials, events and holidays", "Flyers that look good printed or posted"]},
 ]
 # Sites we've built, shown as "Recent work" on design.html. Images are real screenshots in assets/services/.
-DESIGN_WORK = [
-    ("work-sunny.jpg", "Sunny Mansfield", "The site you're on: a daily good-news paper for Richland County, with its own logo, Facebook graphics and newsletter.", ""),
-    ("work-droptable.jpg", "Drop Table", "A free coding course told through a rare-sneaker shop in Atlanta, with its own characters and story.", "https://bashfromohio.github.io/droptable/"),
-    ("work-tally.jpg", "Tally", "A grading helper for teachers that works inside Google Classroom.", ""),
-    ("work-spark.jpg", "SPARK Digital", "A year-round platform that keeps high school students connected to mentors, careers and opportunities.", ""),
+DESIGN_WORK = [  # image, name, kind of work, one line about it
+    ("work-sunny.jpg", "Sunny Mansfield", "News site · Logo · Social", "The site you're on: a daily good-news paper for Richland County, with its own logo, Facebook graphics and newsletter."),
+    ("work-droptable.jpg", "Drop Table", "Learning site · Characters · Story", "A free coding course told through a rare-sneaker shop in Atlanta, with its own characters and story."),
+    ("work-tally.jpg", "Tally", "Product site · Teacher tool", "A grading helper for teachers that works inside Google Classroom."),
+    ("work-spark.jpg", "SPARK Digital", "Student platform · Events", "A year-round platform that keeps high school students connected to mentors, careers and opportunities."),
 ]
 DESIGN_STEPS = [
     ("Tell us what you need.", "Fill in the form below. It takes two minutes."),
@@ -7021,6 +7048,58 @@ DESIGN_STEPS = [
     ("We build it together.", "You see drafts along the way, and nothing goes live until you say it's right."),
     ("You own it.", "Your files, your domain and your accounts stay yours."),
 ]
+
+
+def work_carousel():
+    """'Recent work' on design.html: a full-width showreel of sites we've built. Native scroll-snap (swipe works with
+    no script), Previous/Next and one dot per slide, auto-advances every 6 seconds with a Pause button, stops when
+    someone hovers, focuses or swipes it, and never auto-plays for people who ask for reduced motion."""
+    items = [w for w in DESIGN_WORK if (HERE / "assets" / "services" / w[0]).exists()]
+    if not items:
+        return ""
+    n = len(items)
+    slides = "".join(
+        f'<figure class="reel-slide" role="group" aria-roledescription="slide" aria-label="{k} of {n}: {e(name)}">'
+        f'<img src="/assets/services/{img}" alt="The {e(name)} website" width="1440" height="790"{" loading=" + chr(34) + "lazy" + chr(34) if k > 1 else ""}>'
+        f'<figcaption class="reel-cap"><span class="caps">{e(kind)}</span><h3>{e(name)}</h3><p>{e(about)}</p></figcaption></figure>'
+        for k, (img, name, kind, about) in enumerate(items, 1))
+    return f"""<section class="showreel" id="work" aria-roledescription="carousel" aria-label="Recent work"><div class="wrap">
+<div class="reelhead"><div><span class="script">Our work</span><h2>Recent work</h2></div>
+<div class="reel-ctl"><button type="button" data-reel="prev" aria-label="Previous slide">&#8592;</button><button type="button" data-reel="play">Pause</button><button type="button" data-reel="next" aria-label="Next slide">&#8594;</button></div></div>
+<div class="reel-track" tabindex="0" role="group" aria-label="Slides">{slides}</div>
+<p class="vh" role="status" aria-live="polite"></p>
+<div class="reel-foot"><nav class="reel-dots" aria-label="Choose a slide"></nav><span class="reel-bar" aria-hidden="true"><i></i></span></div>
+</div></section>{WORK_JS}"""
+
+
+WORK_JS = r"""<script type="module">
+const box=document.querySelector('.showreel');if(box){
+const track=box.querySelector('.reel-track'),slides=[...track.children],dots=box.querySelector('.reel-dots'),status=box.querySelector('[role=status]'),
+ bar=box.querySelector('.reel-bar'),playBtn=box.querySelector('[data-reel=play]'),MS=6000;
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let target=null,settled=0,playing=!still.matches,timer=0,held=false;
+slides.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Go to slide '+(i+1)+': '+s.querySelector('h3').textContent);
+ b.addEventListener('click',()=>{stop(true);go(i)});dots.append(b)});
+const near=()=>{const c=track.scrollLeft+track.clientWidth/2;let best=0,d=1e9;slides.forEach((s,i)=>{const m=s.offsetLeft+s.offsetWidth/2,x=Math.abs(m-c);if(x<d){d=x;best=i}});return best};
+const mark=i=>[...dots.children].forEach((b,k)=>b.setAttribute('aria-current',k===i?'true':'false'));
+function go(i){i=(i+slides.length)%slides.length;target=i;mark(i);
+ const s=slides[i];track.scrollTo({left:s.offsetLeft-(track.clientWidth-s.offsetWidth)/2,behavior:still.matches?'auto':'smooth'});}
+function settle(){const i=near();target=null;mark(i);if(i!==settled){settled=i;status.textContent='Slide '+(i+1)+' of '+slides.length+': '+slides[i].querySelector('h3').textContent}tick()}
+let raf=0;track.addEventListener('scroll',()=>{if(target!==null||raf)return;raf=requestAnimationFrame(()=>{raf=0;mark(near())})},{passive:true});
+if('onscrollend' in window)track.addEventListener('scrollend',settle);else{let t;track.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(settle,120)},{passive:true})}
+box.querySelector('[data-reel=prev]').addEventListener('click',()=>{stop(true);go((target??near())-1)});
+box.querySelector('[data-reel=next]').addEventListener('click',()=>{stop(true);go((target??near())+1)});
+function tick(){clearTimeout(timer);bar.classList.remove('run');if(!playing||held)return;void bar.offsetWidth;bar.style.setProperty('--reel-ms',MS+'ms');bar.classList.add('run');
+ timer=setTimeout(()=>go(near()+1),MS)}
+function stop(user){playing=false;playBtn.textContent='Play';tick()}
+playBtn.addEventListener('click',()=>{if(playing)stop(true);else{playing=true;playBtn.textContent='Pause';go(near()+1)}});
+const why={hover:false,focus:false,away:false},hold=(k,v)=>{why[k]=v;held=why.hover||why.focus||why.away;tick()};
+box.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')hold('hover',true)});box.addEventListener('pointerleave',()=>hold('hover',false));
+box.addEventListener('focusin',()=>hold('focus',true));box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget))hold('focus',false)});
+track.addEventListener('touchstart',()=>stop(true),{passive:true});
+new IntersectionObserver(([en])=>hold('away',!en.isIntersecting)).observe(box);
+if(!playing)playBtn.textContent='Play';mark(0);}
+</script>"""
 
 
 def design_cfg(cfg):
@@ -7042,14 +7121,7 @@ def render_design(cfg, stories):
                   f'<ul>{"".join(f"<li>{e(g)}</li>" for g in s["gets"])}</ul>'
                   f'<a class="btn{" solid" if s.get("pick") else ""} sm" href="#ask">Ask about {e(s["name"].lower())}</a></article>')
     steps = "".join(f"<li><b>{e(t)}</b> {e(x)}</li>" for t, x in DESIGN_STEPS)
-    work = ""
-    for img, name, about, url in DESIGN_WORK:
-        if not (HERE / "assets" / "services" / img).exists():
-            continue
-        pic = f'<img src="/assets/services/{img}" alt="The {e(name)} website" loading="lazy" width="960" height="527">'
-        link = f'<a class="link" href="{e(url)}" target="_blank" rel="noopener">Visit {e(name)}</a>' if url else ""
-        work += f'<article class="work">{pic}<h3>{e(name)}</h3><p>{e(about)}</p>{link}</article>'
-
+    work = work_carousel()
     reach = []
     if d["email"]:
         reach.append(f'email <a class="link" href="mailto:{e(d["email"])}?subject=Design%20services">{e(d["email"])}</a>')
@@ -7063,7 +7135,7 @@ hard to find, or photos that won't load on a phone. Customers check your site be
 Sunny Mansfield itself is our work, from the logo to the site you're reading now.</p></section>
 <section class="wrap latest" id="services"><h2 class="label">What we do</h2><div class="tiers">{tiers}</div>{note}
 <div class="more-row"><a class="btn solid" href="#ask">Get a free look at your site</a></div></section>
-<section class="wrap latest" id="work"><h2 class="label">Recent work</h2><div class="workgrid">{work}</div></section>
+{work}
 <section class="wrap latest" id="how"><h2 class="label">How it works</h2><ul class="reqs">{steps}</ul></section>
 <section class="wrap formbox" id="ask"><h2 class="label">Ask about design work</h2>{sunny_form(cfg, "design-form", "Advertise", [
         field("business", "Business name", req=True),
