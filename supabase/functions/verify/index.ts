@@ -1,7 +1,8 @@
 // Email check for birthday shout-outs: the sender proves the email is theirs before the shout-out reaches the queue.
 // The site saves the shout-out (unverified), then calls { action: "send", id, email } and we email a 6-digit code
 // through Resend. The sender types it in and the site calls { action: "check", id, code }; a match marks the shout-out
-// verified, and only then does it show in the admin queue. Setup is in BACKEND.md, step 8. It uses the same
+// verified, and only then does it show in the admin queue. Someone signed in with Google/Facebook as that same email
+// calls { action: "signed_in", id } instead and skips the code. Setup is in BACKEND.md, step 8. It uses the same
 // RESEND_API_KEY secret as the "reply" function.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -57,6 +58,19 @@ Deno.serve(async (req) => {
     return reply(404, { error: "We couldn't find that shout-out. Please send it again." });
   }
   if (p.verified_at) return reply(200, { ok: true, verified: true });
+
+  // Signed in with Google or Facebook (or any confirmed Supabase login) as the same email: no code needed.
+  if (body.action === "signed_in") {
+    const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await db.auth.getUser(token);
+    const email = u?.user?.email_confirmed_at ? String(u.user.email ?? "").toLowerCase() : "";
+    if (!email || email !== String(p.email).toLowerCase()) {
+      return reply(403, { error: "Sign in with the email on this shout-out, or use the emailed code." });
+    }
+    await db.from("submissions").update({ verified_at: new Date().toISOString() }).eq("id", id);
+    await db.from("email_codes").delete().eq("submission_id", id);
+    return reply(200, { ok: true, verified: true });
+  }
 
   if (body.action === "send") {
     const email = String(body.email ?? "").trim().toLowerCase();

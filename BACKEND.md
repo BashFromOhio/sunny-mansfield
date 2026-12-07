@@ -153,3 +153,26 @@ WhatsApp. Muse talks to the `muse` function, a small MCP connector, and people s
 Muse can then post a story (title, text, town, link, up to 24 photos in one go), list the contributor's own stories and take one
 down. Photos are copied into the `photos` bucket. Each person can post 10 stories a day. Editors get an email for every
 post with a link to the admin page.
+
+## 12. "Continue with Google" and "Continue with Facebook" (added December 2026)
+
+Anyone can sign in with Google or Facebook on the contributor box (submit.html), birthday and shout-out forms, the
+admin page and connect.html. Nothing else changes: posts still go live on their own only when the signed-in email is
+confirmed and on the **Verified people** list, and only emails on the admin list can review. Google and Facebook only
+hand over confirmed emails, so a contributor just signs in with the account that uses the email on the verified list.
+On a birthday shout-out, signing in as the same email replaces the 6-digit code (the `verify` function's `signed_in` step).
+
+1. **Google.** In Google Cloud Console, open **APIs & Services > OAuth consent screen**, make it External with the app
+   name Sunny Mansfield, then **Credentials > Create credentials > OAuth client ID > Web application**. Authorized
+   JavaScript origin: `https://sunnymansfield.com`. Authorized redirect URI:
+   `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client ID and secret into Supabase
+   **Authentication > Sign In / Providers > Google** and turn it on.
+2. **Facebook.** In the Meta developer app, add the **Facebook Login** use case (permissions `email` and
+   `public_profile`). Valid OAuth redirect URI: the same Supabase callback. Paste the App ID and App Secret into
+   **Sign In / Providers > Facebook** and turn it on. The app must be **Live** for people other than its admins.
+3. Because these are new accounts, turn **on** "Allow new users to sign up" (this replaces step 6's "off"). Keep
+   **Confirm email** on. Editor and verified powers still need a confirmed email on the admins or verified list.
+4. Under **Authentication > URL Configuration > Redirect URLs**, make sure `https://sunnymansfield.com/**` and
+   `https://www.sunnymansfield.com/**` are listed, so people come back to the page they started on.
+5. In `config.json`, set `"social_login": ["google", "facebook"]` (or just the one that is on). The buttons show with
+   the next build; until then nobody sees them.
