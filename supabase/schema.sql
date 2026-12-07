@@ -328,3 +328,25 @@ do $$ begin
     $job$);
   end if;
 end $$;
+
+-- Saved stories and home town for readers who sign in (saved.html). One row per reader; each reader can only read and
+-- change their own row. Readers who don't sign in keep the same things in their browser only.
+create table if not exists public.reader_prefs (
+  user_id uuid primary key references auth.users (id) on delete cascade default auth.uid(),
+  town text check (town is null or char_length(town) <= 40),
+  saved jsonb not null default '[]'::jsonb check (jsonb_typeof(saved) = 'array' and jsonb_array_length(saved) <= 200
+                                                   and pg_column_size(saved) < 200000),
+  updated_at timestamptz not null default now()
+);
+alter table public.reader_prefs enable row level security;
+drop policy if exists "reader reads own prefs" on public.reader_prefs;
+create policy "reader reads own prefs" on public.reader_prefs for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "reader adds own prefs" on public.reader_prefs;
+create policy "reader adds own prefs" on public.reader_prefs for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists "reader changes own prefs" on public.reader_prefs;
+create policy "reader changes own prefs" on public.reader_prefs for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "reader deletes own prefs" on public.reader_prefs;
+create policy "reader deletes own prefs" on public.reader_prefs for delete to authenticated using (user_id = (select auth.uid()));
+revoke all on public.reader_prefs from anon;
+grant select, insert, update, delete on public.reader_prefs to authenticated;
