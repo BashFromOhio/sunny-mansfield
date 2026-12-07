@@ -1758,6 +1758,17 @@ html{background:#fff}html::before{display:none}
 .hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4px;padding-block:20px 8px}
 .hero.solo{grid-template-columns:1fr}
 .hero-side{display:grid;grid-template-rows:1fr 1fr;gap:4px}
+.lead-car{position:relative;min-width:0;background:#222}
+.lc-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;height:100%}
+.lc-track::-webkit-scrollbar{display:none}
+.lc-track>.ov{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.lc-nav{position:absolute;top:14px;right:14px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.45);padding:4px 6px;z-index:2}
+.lc-arrow{width:30px;height:30px;border:0;background:transparent;color:#fff;font-size:26px;line-height:1;cursor:pointer;padding:0 0 3px}
+.lc-arrow:hover,.lc-arrow:focus-visible{background:var(--secondary)}
+.lc-dots{display:flex;gap:6px}
+.lc-dots button{width:9px;height:9px;padding:0;border:1.5px solid #fff;background:transparent;border-radius:50%;cursor:pointer}
+.lc-dots button[aria-current]{background:#fff}
+@media (max-width:760px){.lc-nav{top:10px;right:10px}.lc-arrow{display:none}.lc-dots button{width:8px;height:8px}}
 .ov{position:relative;overflow:hidden;background:#222;min-height:0}
 .ov.big{aspect-ratio:16/10}
 .ov .photo{position:absolute;inset:0;aspect-ratio:auto;height:100%}
@@ -4329,10 +4340,46 @@ def first_photo(html_):
     return html_.replace('loading="lazy"', 'fetchpriority="high"', 1)
 
 
-def hero(top, two, watch=""):
+def lead_carousel(stories):
+    """The big lead spot as a carousel: the headline story first, then a few more photo stories. Swipe on a phone,
+    arrows and dots everywhere, and it moves on by itself every 7 seconds (not while a reader hovers, touches or tabs in)."""
+    if len(stories) < 2:
+        return overlay(stories[0], True)
+    n = len(stories)
+    CUR = ' aria-current="true"'
+    slides = "".join(overlay(s, True).replace('<article class="ov big">',
+                     f'<article class="ov big" role="group" aria-roledescription="slide" aria-label="{i + 1} of {n}">', 1)
+                     for i, s in enumerate(stories))
+    dots = "".join(f'<button type="button" data-lc="{i}" aria-label="Story {i + 1} of {n}"{CUR if i == 0 else ""}></button>' for i in range(n))
+    return (f'<div class="lead-car" role="region" aria-roledescription="carousel" aria-label="Top stories">'
+            f'<div class="lc-track">{slides}</div>'
+            f'<div class="lc-nav"><button type="button" class="lc-arrow" data-lcs="-1" aria-label="Previous story">&lsaquo;</button>'
+            f'<div class="lc-dots">{dots}</div>'
+            f'<button type="button" class="lc-arrow" data-lcs="1" aria-label="Next story">&rsaquo;</button></div></div>')
+
+
+LEAD_JS = """<script>/* Top stories carousel: swipe, arrows, dots, and a new story every 7 seconds */
+(()=>{const c=document.querySelector('.lead-car');if(!c)return;const t=c.querySelector('.lc-track');const slides=[...t.children];
+const dots=[...c.querySelectorAll('[data-lc]')];let i=0,timer,held=false;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function go(k,smooth=true){i=(k+slides.length)%slides.length;t.scrollTo({left:slides[i].offsetLeft,behavior:smooth&&!calm?'smooth':'auto'})}
+function mark(){const k=Math.round(t.scrollLeft/(t.clientWidth||1));if(k===i&&dots[k]&&dots[k].hasAttribute('aria-current'))return;
+ i=Math.min(Math.max(k,0),slides.length-1);dots.forEach((d,n)=>n===i?d.setAttribute('aria-current','true'):d.removeAttribute('aria-current'))}
+let raf;t.addEventListener('scroll',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(mark)},{passive:true});
+function start(){clearInterval(timer);if(!calm&&!held)timer=setInterval(()=>{if(!document.hidden)go(i+1)},7000)}
+function hold(){held=true;clearInterval(timer)}function free(){held=false;start()}
+dots.forEach(d=>d.addEventListener('click',()=>{go(+d.dataset.lc);start()}));
+c.querySelectorAll('[data-lcs]').forEach(b=>b.addEventListener('click',()=>{go(i+ +b.dataset.lcs);start()}));
+c.addEventListener('mouseenter',hold);c.addEventListener('mouseleave',free);
+c.addEventListener('focusin',hold);c.addEventListener('focusout',free);
+t.addEventListener('touchstart',hold,{passive:true});t.addEventListener('touchend',()=>setTimeout(free,4000),{passive:true});
+addEventListener('resize',()=>go(i,false));start()})()</script>"""
+
+
+def hero(top, two, watch="", more=()):
     side = f'<div class="hero-side">{watch}{"".join(overlay(s) for s in two)}</div>' if two or watch else ""
     # The lead photo is the biggest thing on the first screen, so it loads first instead of waiting its turn (faster LCP).
-    return f'<section class="wrap hero{"" if side else " solo"}">{first_photo(overlay(top, True))}{side}</section>'
+    return f'<section class="wrap hero{"" if side else " solo"}">{first_photo(lead_carousel([top, *more]))}{side}</section>'
 
 
 def thumb(s):
@@ -4348,7 +4395,7 @@ def mid_card(s):
     return f'<article class="midcard">{photo(s)}{kicker(s)}{hed(s)}{meta(s)}</article>'
 
 
-def magazine(cfg, top, also, videos=(), tabs=""):
+def magazine(cfg, top, also, videos=(), tabs="", more=()):
     """Front page, NewsFlash style: a three-spot hero (lead story, Watch Mansfield videos, one more story), then
     'Trending today' and 'Around Richland County' beside a 'Recent news' sidebar."""
     watch = watch_card(cfg, videos) if videos else ""
@@ -4360,8 +4407,8 @@ def magazine(cfg, top, also, videos=(), tabs=""):
              f'<div class="trend-list">{"".join(thumb(s) for s in lst)}</div></div>') if big else ""
     around = (f'{section_head("Around Richland County", explore)}<div class="around">{"".join(mid_card(s) for s in row)}</div>') if row else ""
     recent = f'{section_head("Recent news")}<div class="side-list">{"".join(thumb(s) for s in side)}</div>' if side else ""
-    return (f'{hero(top, two, watch)}<section class="wrap nf"><div class="nf-col">{trend}{around}</div>'
-            f'<aside class="nf-side">{recent}</aside></section>{WATCH_JS if watch else ""}{TICKER_JS}')
+    return (f'{hero(top, two, watch, more)}<section class="wrap nf"><div class="nf-col">{trend}{around}</div>'
+            f'<aside class="nf-side">{recent}</aside></section>{WATCH_JS if watch else ""}{LEAD_JS if more else ""}{TICKER_JS}')
 
 
 def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=(),
@@ -4375,9 +4422,11 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
     rest = [s for s in stories if s is not pick]
     lives = [s for s in lives if s is not pick]  # a pinned Celebration of Life leads the page, so it isn't repeated in its shelf
     beside = [s for s in rest if s.get("image")][:2]
-    news = ([pick] if pick else []) + beside + [s for s in rest if s not in beside]
+    # The lead spot rotates: the pick first, then up to four more photo stories (photos only, never a placeholder).
+    more = [s for s in rest if s.get("image") and s not in beside][:4] if pick else []
+    news = ([pick] if pick else []) + beside + [s for s in rest if s not in beside and s not in more]
     top, also = (news[0], news[1:15]) if news else (None, [])
-    front_ids = {s["id"] for s in ([top] if top else []) + also}
+    front_ids = {s["id"] for s in ([top] if top else []) + also + more}
     counts = {k: sum(1 for s in stories if s["section"] == k) for k, _ in SECTIONS}
     tabs = f'<button class="tab" type="button" data-sec="all">All <span class="n">{len(stories)}</span></button>' + "".join(
         f'<button class="tab" type="button" data-sec="{k}">{e(n)} <span class="n">{counts[k]}</span></button>'
@@ -4385,7 +4434,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
     note = ""
     front = ""
     if top:
-        front = magazine(cfg, top, also, watch_entries(cfg.get("watch") or []), tabs)
+        front = magazine(cfg, top, also, watch_entries(cfg.get("watch") or []), tabs, more)
     grid = "".join(card(cfg, s, front=s["id"] in front_ids) for s in stories)
     ads = ads_for(cfg, "A2")
     # News shelves get a paid ad or an "Advertise here" spot, never one of our own promos (they belong in their own sections).
