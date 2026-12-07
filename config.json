@@ -61,6 +61,22 @@
     {
       "name": "Google News: Mansfield sports",
       "url": "https://news.google.com/rss/search?q=Mansfield+Ohio+(football+OR+basketball+OR+volleyball+OR+soccer+OR+wrestling+OR+softball+OR+baseball)+when:7d&hl=en-US&gl=US&ceid=US:en"
+    },
+    {
+      "name": "Partners: Richland County schools",
+      "partner": true,
+      "url": "https://news.google.com/rss/search?q=%28%22Mansfield+City+Schools%22+OR+%22Madison+Local+Schools%22+OR+%22Ontario+Local+Schools%22+OR+%22Lexington+Local+Schools%22+OR+%22Clear+Fork%22+OR+%22Shelby+City+Schools%22+OR+%22Crestview%22+OR+%22Lucas+Local%22+OR+%22Plymouth-Shiloh%22+OR+%22Pioneer+Career%22+OR+%22St.+Peter%27s%22%29+Mansfield+Ohio+when%3A14d&hl=en-US&gl=US&ceid=US:en"
+    },
+    {
+      "name": "Partners: OSU Mansfield, North Central State, the library",
+      "partner": true,
+      "local": true,
+      "url": "https://news.google.com/rss/search?q=%28%22OSU+Mansfield%22+OR+%22Ohio+State+Mansfield%22+OR+%22North+Central+State+College%22+OR+%22Mansfield-Richland+County+Public+Library%22+OR+%22Richland+County+Public+Library%22%29+when%3A14d&hl=en-US&gl=US&ceid=US:en"
+    },
+    {
+      "name": "Partners: Destination Mansfield and the arts",
+      "partner": true,
+      "url": "https://news.google.com/rss/search?q=%28%22Destination+Mansfield%22+OR+%22Renaissance+Theatre%22+OR+%22Richland+Carrousel+Park%22+OR+%22Kingwood+Center%22+OR+%22Ohio+State+Reformatory%22+OR+%22Mansfield+Art+Center%22%29+Mansfield+Ohio+when%3A14d&hl=en-US&gl=US&ceid=US:en"
     }
   ],
   "series_feeds": [
@@ -112,5 +128,6 @@
     "311 N Lexington Springmill Rd",
     "Ste 115 #3004",
     "Ontario, OH 44906"
-  ]
+  ],
+  "_partner_feeds_how_to": "Growth plan automation 7: partner feeds (schools, colleges, the library, Destination Mansfield). They run through the same good-news filter as every feed, and no story shows without a photo. To add a partner's own RSS feed, add a line to \"feeds\" like {\"name\": \"Partners: Madison schools\", \"url\": \"https://...\", \"partner\": true, \"local\": true}. \"local\": true means every item counts as local; leave it off for wide searches."
 }
