@@ -1,0 +1,22 @@
+name: Facebook weekly thank-you
+# Sunday 2 p.m. Eastern thank-you post to everyone who engaged with the Page this week (replaces the Zapier workflow).
+# GitHub's schedule is in UTC and can run late, so it tries at 18:05, 19:05 and 20:05 UTC; the script posts only from 2 p.m.
+# Eastern on Sunday and only once. "Run workflow" on the Actions tab runs it right away (still only once a week).
+on:
+  schedule:
+    - cron: "5 18,19,20 * * 0"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  thanks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python3 tools/fb_weekly_thanks.py ${{ github.event_name == 'workflow_dispatch' && '--now' || '' }}
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_POSTING: ${{ vars.FB_POSTING }}

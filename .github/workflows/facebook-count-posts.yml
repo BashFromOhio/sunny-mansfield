@@ -1,0 +1,28 @@
+name: Count Facebook posts
+# Nightly (about 11:50 p.m. Eastern): counts the Page's posts per day into social.json for the admin Reach tab.
+# Replaces the Zapier workflow of the same name. "Run workflow" on the Actions tab runs it right away.
+on:
+  schedule:
+    - cron: "50 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: count-facebook-posts, cancel-in-progress: false }
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python3 tools/fb_count_posts.py
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      - name: Save social.json
+        run: |
+          git diff --quiet social.json && { echo "No change."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Facebook post count, $(TZ=America/New_York date +%F)" social.json
+          git pull --rebase -q && git push
