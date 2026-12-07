@@ -1481,6 +1481,10 @@ footer .sponsors a{color:inherit}
 .givefacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 32px;margin:0;padding:24px clamp(16px,3vw,32px);background:var(--surface);border:2px solid var(--border-strong);list-style:none}
 .givefacts li{font-size:14px;line-height:1.55;color:var(--text-2)}
 .givefacts b{display:block;font:700 12px/1.3 var(--caps);letter-spacing:.1em;text-transform:uppercase;color:var(--text);margin-bottom:4px}
+.workgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:24px}
+.work{background:var(--tertiary);border:2px solid var(--border-strong);display:grid;gap:6px;align-content:start;padding-bottom:16px}
+.work img{width:100%;height:auto;display:block;border-bottom:2px solid var(--border-strong);aspect-ratio:960/527;object-fit:cover;object-position:top}
+.work h3{font:700 20px/1.25 var(--serif);margin:8px 16px 0}.work p{margin:0 16px;font-size:14px;line-height:1.55;color:var(--text-2)}.work .link{margin:4px 16px 0;justify-self:start}
 .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;align-items:stretch}
 .tier{position:relative;background:var(--tertiary);border:2px solid var(--border-strong);padding:24px 20px;display:grid;gap:8px;align-content:start}
 .tier.pick{border:3px solid var(--secondary);background:#fffdf8}
@@ -7004,6 +7008,13 @@ DESIGN_SERVICES = [
      "gets": ["Profile picture and cover photo sized for each platform", "Post and story templates you can reuse",
               "Graphics for specials, events and holidays", "Flyers that look good printed or posted"]},
 ]
+# Sites we've built, shown as "Recent work" on design.html. Images are real screenshots in assets/services/.
+DESIGN_WORK = [
+    ("work-sunny.jpg", "Sunny Mansfield", "The site you're on: a daily good-news paper for Richland County, with its own logo, Facebook graphics and newsletter.", ""),
+    ("work-droptable.jpg", "Drop Table", "A free coding course told through a rare-sneaker shop in Atlanta, with its own characters and story.", "https://bashfromohio.github.io/droptable/"),
+    ("work-tally.jpg", "Tally", "A grading helper for teachers that works inside Google Classroom.", ""),
+    ("work-spark.jpg", "SPARK Digital", "A year-round platform that keeps high school students connected to mentors, careers and opportunities.", ""),
+]
 DESIGN_STEPS = [
     ("Tell us what you need.", "Fill in the form below. It takes two minutes."),
     ("We take a look.", "We review your current site and social pages and get back to you within two business days with ideas and a price."),
@@ -7031,6 +7042,14 @@ def render_design(cfg, stories):
                   f'<ul>{"".join(f"<li>{e(g)}</li>" for g in s["gets"])}</ul>'
                   f'<a class="btn{" solid" if s.get("pick") else ""} sm" href="#ask">Ask about {e(s["name"].lower())}</a></article>')
     steps = "".join(f"<li><b>{e(t)}</b> {e(x)}</li>" for t, x in DESIGN_STEPS)
+    work = ""
+    for img, name, about, url in DESIGN_WORK:
+        if not (HERE / "assets" / "services" / img).exists():
+            continue
+        pic = f'<img src="/assets/services/{img}" alt="The {e(name)} website" loading="lazy" width="960" height="527">'
+        link = f'<a class="link" href="{e(url)}" target="_blank" rel="noopener">Visit {e(name)}</a>' if url else ""
+        work += f'<article class="work">{pic}<h3>{e(name)}</h3><p>{e(about)}</p>{link}</article>'
+
     reach = []
     if d["email"]:
         reach.append(f'email <a class="link" href="mailto:{e(d["email"])}?subject=Design%20services">{e(d["email"])}</a>')
@@ -7044,6 +7063,7 @@ hard to find, or photos that won't load on a phone. Customers check your site be
 Sunny Mansfield itself is our work, from the logo to the site you're reading now.</p></section>
 <section class="wrap latest" id="services"><h2 class="label">What we do</h2><div class="tiers">{tiers}</div>{note}
 <div class="more-row"><a class="btn solid" href="#ask">Get a free look at your site</a></div></section>
+<section class="wrap latest" id="work"><h2 class="label">Recent work</h2><div class="workgrid">{work}</div></section>
 <section class="wrap latest" id="how"><h2 class="label">How it works</h2><ul class="reqs">{steps}</ul></section>
 <section class="wrap formbox" id="ask"><h2 class="label">Ask about design work</h2>{sunny_form(cfg, "design-form", "Advertise", [
         field("business", "Business name", req=True),
