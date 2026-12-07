@@ -2324,7 +2324,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{push.head_tags(cfg)}{google_head(cfg, ads_allowed(url, index))}
 <link rel="alternate" type="application/rss+xml" title="{e(cfg['site_name'])}" href="{e(cfg['site_url'].rstrip('/'))}/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{FONTS}">
+<link rel="stylesheet" href="{FONTS}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="{FONTS}"></noscript>
 <style>{CSS}</style>
 <script>{PHOTO_FALLBACK}</script>"""
 
@@ -2336,7 +2336,7 @@ def img_src(src):
 def photo(s):
     src = s.get("image") or ""
     src = src if src.startswith("https://") else "/" + src  # sample photos live under /assets
-    inner = (f'<img src="{e(src)}" alt="{e(s["title"])}" loading="lazy" referrerpolicy="no-referrer">' if s.get("image")
+    inner = (f'<img src="{e(src)}" alt="{e(s["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if s.get("image")
              else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART[s["section"]]}</svg></span>')
     play = '<span class="play"></span>' if s.get("video") else ""
     return f'<a class="photo" href="{e(s["link"])}"{target(s)} tabindex="-1" aria-hidden="true">{inner}{play}</a>'
@@ -2930,7 +2930,7 @@ def event_url(f):
 def flyer_card(f):
     """A flyer on a shelf: the picture, date and town, title and a three-line teaser. It all opens the event's page."""
     when = f["day"].strftime("%a, %b %-d") if f.get("day") else "Coming up"
-    img = (f'<img src="{e(img_src(f["image"]))}" alt="Flyer: {e(f["title"])}" loading="lazy" referrerpolicy="no-referrer">'
+    img = (f'<img src="{e(img_src(f["image"]))}" alt="Flyer: {e(f["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
            if f.get("image") else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["good"]}</svg></span>')
     dek = f'<p class="dek">{e(" ".join(f["summary"].split()))}</p>' if f.get("summary") else ""
     page = event_url(f)
@@ -2941,7 +2941,7 @@ def flyer_card(f):
 
 
 def listing_card(x, cfg):
-    img = (f'<img src="{e(img_src(x["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if x.get("image")
+    img = (f'<img src="{e(img_src(x["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if x.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["sales"]}</svg></span>')
     given = bool(x.get("given"))
     price = '<span class="price">Given away</span>' if given else '<span class="price">Free</span>'
@@ -3047,7 +3047,7 @@ def render_free_page(cfg, x, stories):
     if x.get("gallery"):
         pics = [p if p.startswith("https://") else "/" + p for p in x["gallery"]]
         tiles = "".join(f'<a class="gal-tile" href="{e(p)}" data-gal="{i}" aria-label="Photo {i + 1} of {len(pics)}">'
-                        f'<img src="{e(p)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
+                        f'<img src="{e(p)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
         gallery = (f'<section class="wrap gallery" aria-labelledby="gal-h"><h2 class="label" id="gal-h">Photos ({len(pics)})</h2>'
                    f'<div class="gal-grid">{tiles}</div></section>{GALLERY_VIEWER}')
     given = bool(x.get("given"))
@@ -3308,7 +3308,7 @@ def fund_url(f):
 def fund_card(cfg, f):
     """A fundraiser on a shelf: picture and goal, title, a three-line teaser, Donate and Share. The rest is on its page."""
     page = fund_url(f)
-    img = (f'<img src="{e(img_src(f["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if f.get("image")
+    img = (f'<img src="{e(img_src(f["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if f.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["seniors"]}</svg></span>')
     goal = (f'<span class="goal"><span class="goal-k">Goal</span><span class="goal-v{" long" if len(money(f["goal"])) > 6 else ""}">{e(money(f["goal"]))}</span>'
             f'<span class="goal-k">needed</span></span>') if f.get("goal") else ""
@@ -3897,9 +3897,15 @@ def overlay(s, big=False):
             f'<span class="ov-meta">{e(s["source"])} · {ago(s["date"])}</span></div></article>')
 
 
+def first_photo(html_):
+    """Load the first photo in this bit of page right away and ahead of the others: it's what the reader sees first."""
+    return html_.replace('loading="lazy"', 'fetchpriority="high"', 1)
+
+
 def hero(top, two, watch=""):
     side = f'<div class="hero-side">{watch}{"".join(overlay(s) for s in two)}</div>' if two or watch else ""
-    return f'<section class="wrap hero{"" if side else " solo"}">{overlay(top, True)}{side}</section>'
+    # The lead photo is the biggest thing on the first screen, so it loads first instead of waiting its turn (faster LCP).
+    return f'<section class="wrap hero{"" if side else " solo"}">{first_photo(overlay(top, True))}{side}</section>'
 
 
 def thumb(s):
@@ -4287,7 +4293,7 @@ BIRTHDAY_STEPS = [
 def birthday_cards(birthdays):
     return "".join(
         f'<article class="bday-card" id="bday-{e(b["id"])}">'
-        + (f'<img class="bday-photo" src="{e(img_src(b["image"]))}" alt="{e(b["name"])}" loading="lazy" referrerpolicy="no-referrer">'
+        + (f'<img class="bday-photo" src="{e(img_src(b["image"]))}" alt="{e(b["name"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
            if b.get("image") else f'<span class="bday-cake" aria-hidden="true">{CAKE}</span>')
         + f'<span class="caps kicker">{"Happy birthday" if b.get("today", True) else "Happy belated birthday"}</span><h3 class="bday-name">{e(b["name"])}</h3>'
         + (f'<p class="bday-msg">\u201c{e(b["message"])}\u201d</p>' if b["message"] else "")
@@ -4353,7 +4359,7 @@ def shoutout_cards(items):
     out = []
     for x in items:
         _, _, _, kick, icon, _ = SHOUTOUT_CAT[x["cat"]]
-        pic = (f'<img class="bday-photo" src="{e(img_src(x["image"]))}" alt="{e(x["name"])}" loading="lazy" referrerpolicy="no-referrer">'
+        pic = (f'<img class="bday-photo" src="{e(img_src(x["image"]))}" alt="{e(x["name"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
                if x.get("image") else f'<span class="bday-cake so-icon" aria-hidden="true">{icon}</span>')
         out.append(f'<article class="bday-card so-card so-{x["cat"]}" id="so-{e(x["id"])}" data-cat="{x["cat"]}">{pic}'
                    f'<span class="caps kicker">{e(kick)}</span><h3 class="bday-name">{e(x["name"])}</h3>'
@@ -5258,7 +5264,7 @@ def render_giveaway(cfg, stories):
 
 
 def biz_card(cfg, b):
-    img = (f'<img src="{e(b["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer">' if b.get("image")
+    img = (f'<img src="{e(b["image"])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if b.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["biz"]}</svg></span>')
     return (f'<article class="card"><a class="photo" href="{e(biz_url(cfg, b))}" tabindex="-1" aria-hidden="true">{img}</a>'
             f'<span class="caps kicker">{e(b.get("neighborhood") or "Richland County")}</span>'
@@ -5389,7 +5395,7 @@ def shop_product_card(shop, p):
     url, paid = shop_link(shop, p["handle"])
     rel = "sponsored noopener" if paid else "noopener"
     meta = " · ".join(x for x in [dict(SHOP_KINDS).get(p["kind"], "").rstrip("s") if p["kind"] != "other" else "", p.get("size")] if x)
-    img = (f'<img src="{e(shop_img(p["image"]))}" alt="{e(p["title"])}" loading="lazy" referrerpolicy="no-referrer">' if p.get("image")
+    img = (f'<img src="{e(shop_img(p["image"]))}" alt="{e(p["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if p.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["biz"]}</svg></span>')
     tag = '<span class="sl-tag caps">Sold out</span>' if not p.get("available", True) else ""
     buy = (f'<a class="btn sm solid" href="{e(url)}" target="_blank" rel="{rel}">Buy</a>' if p.get("available", True)
@@ -5478,7 +5484,7 @@ def scent_block(cfg, sc, front=False):
                    for i, p in enumerate(sc["items"]))
     who = f'From <b>{e(shop["name"])}</b>' + (f', {e(shop["maker_line"])}.' if shop.get("maker_line") else ".")
     img = (f'<a class="sod-ph" href="{e(sc["url"])}" target="_blank" rel="{rel}" tabindex="-1" aria-hidden="true">'
-           f'<img src="{e(shop_img(sc["image"], 700))}" alt="{e(sc["name"])} by {e(shop["name"])}" loading="lazy" referrerpolicy="no-referrer"></a>') if sc.get("image") else ""
+           f'<img src="{e(shop_img(sc["image"], 700))}" alt="{e(sc["name"])} by {e(shop["name"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>') if sc.get("image") else ""
     more = (f'<a class="link" href="{e(site)}/shop.html#{e(shop["slug"])}">See all {e(shop["name"])}\'s scents</a>' if front
             else (f'<span class="sod-next">Tomorrow: {e(sc["tomorrow"])}</span>' if sc.get("tomorrow") else ""))
     script = "Shop local!" if front else "Today's pick"
@@ -5762,7 +5768,7 @@ def render_fund_page(cfg, f, funds, stories):
     cause = f'<span class="cause">{e(f["cause"])}</span>' if f.get("cause") else ""
     others = [o for o in funds if o is not f][:6]
     rows = "".join(f'<a class="watch-row event-row" href="{e(fund_url(o))}"><span class="w-media">'
-                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if o.get("image") else "")
+                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if o.get("image") else "")
                    + f'</span><span><span class="caps kicker">{e("Goal " + money(o["goal"]) if o.get("goal") else (o.get("town") or "Richland County"))}</span>'
                    f'<span class="hed">{e(o["title"])}</span></span></a>' for o in others)
     aside = (f'<aside class="watch-aside">{section_head("More local causes")}<div class="watch-list">{rows}</div>'
@@ -5909,7 +5915,7 @@ def render_event_page(cfg, f, flyers, stories):
     more_info = (f'<a class="btn" href="{e(f["link"])}" target="_blank" rel="noopener nofollow ugc">More info</a>' if f.get("link") else "")
     others = [o for o in flyers if o is not f][:6]
     rows = "".join(f'<a class="watch-row event-row" href="{e(event_url(o))}"><span class="w-media">'
-                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if o.get("image") else "")
+                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if o.get("image") else "")
                    + f'</span><span><span class="caps kicker">{e(o["day"].strftime("%a, %b %-d") if o.get("day") else "Coming up")}</span>'
                    f'<span class="hed">{e(o["title"])}</span></span></a>' for o in others)
     aside = (f'<aside class="watch-aside">{section_head("More local events")}<div class="watch-list">{rows}</div>'
@@ -6224,7 +6230,7 @@ def home_url(cfg, h):
 
 
 def home_card(cfg, h):
-    img = (f'<img src="{e(img_src(h["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if h.get("image")
+    img = (f'<img src="{e(img_src(h["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if h.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{HOME_ART}</svg></span>')
     search = e(f'{h["title"]} {h["summary"]} {h.get("town") or ""}'.lower())
     return (f'<article class="card home" id="h-{h["id"]}" data-kind="{slug(h.get("kind") or "other")}" data-price="{h.get("amount") or 0}" '
@@ -6744,7 +6750,7 @@ def render_admin(cfg, stories, headline=None):
     def pick_row(s):
         src = s.get("image") or ""
         src = src if src.startswith("https://") else ("/" + src if src else "")
-        img = f'<img src="{e(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">' if src else ""
+        img = f'<img src="{e(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if src else ""
         now = s is headline
         btn = ('<span class="caps kicker">Headline now</span>' if now else
                f'<button class="btn sm solid" type="button" data-head="{e(json.dumps({"title": s["title"], "link": s["link"]}))}">Make headline</button>')
@@ -7011,6 +7017,7 @@ def render_story_page(cfg, s, stories):
         media = (f'<span class="photo"><img src="{e(src)}" alt="{e(s["title"])}" referrerpolicy="no-referrer"></span>')  # plain photo, no link to its Supabase storage address
     elif s.get("image"):
         media = photo(s)
+    media = first_photo(media)
     section = s.get("label") or SECTION_NAMES.get(s["section"], "Celebrations of Life" if life else "Good News")
     by = f'By {e(s["source"])}' if s.get("community") else e(s["source"])
     bits = [by] + ([e(s["role"])] if s.get("community") and s.get("role") else []) + [s["date"].strftime("%B %-d, %Y")]
@@ -7041,7 +7048,7 @@ def render_story_page(cfg, s, stories):
     if s.get("gallery"):
         pics = [p if p.startswith("https://") else "/" + p for p in s["gallery"]]
         tiles = "".join(f'<a class="gal-tile" href="{e(p)}" data-gal="{i}" aria-label="Photo {i + 1} of {len(pics)}">'
-                        f'<img src="{e(p)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
+                        f'<img src="{e(p)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
         gallery = (f'<section class="wu-card open gallery" aria-labelledby="gal-h"><h2 class="wu-head" id="gal-h">Photos ({len(pics)})</h2>'
                    f'<div class="gal-grid">{tiles}</div></section>{GALLERY_VIEWER}')
         extra = f'<a class="btn" href="#gal-h">See all {len(pics)} photos</a>' + extra
