@@ -2245,7 +2245,7 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
 # without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
 NO_AD_PAGES = {"submit.html", "birthdays.html", "shoutouts.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
                "send-a-story.html", "write.html", "giveaway.html", "given.html", "connect.html", "advertise.html", "admin.html", "404.html",
-               "partners.html", "start.html", "search.html"}
+               "partners.html", "start.html", "search.html", "saved.html"}
 
 
 def ads_allowed(url, index=True):
@@ -2357,7 +2357,8 @@ def meta(s):
 def share(cfg, s, read=False):
     url = page_url(cfg, s)
     out = (f'<a class="btn fb" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share</a>'
-           f'<button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button>')
+           f'<button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button>'
+           f'<button class="textbtn savebtn" type="button" data-save="{e(s["id"])}" data-u="{e(url)}" aria-pressed="false">Save</button>')
     if read and s.get("community") and s.get("more"):
         out += f'<a class="textbtn" href="{e(s["more"])}" target="_blank" rel="noopener nofollow ugc">Read more</a>'
     elif read and not s.get("community"):
@@ -2467,6 +2468,7 @@ def masthead(cfg, site, stories, quote=None, current=""):
 </div>
 <nav class="navbar" aria-label="Main"><div class="wrap strip caps">
 <div class="navgroup">{links}</div>
+<a class="navsaved{' on' if current == 'saved.html' else ''}" href="{e(site)}/saved.html" aria-label="Saved stories" title="Saved stories">{BOOKMARK_ICON}<span class="savedn" data-saved-count hidden></span></a>
 <a class="navsearch{' on' if current == 'search.html' else ''}" href="{e(site)}/search.html" aria-label="Search the site" title="Search">{SEARCH_ICON}</a>
 <a class="navcta" href="{e(site)}/submit.html"{' aria-current="page"' if current == "submit.html" else ""}>Submit news</a></div></nav>{menus}
 </header>{NAV_JS}
@@ -2964,6 +2966,104 @@ def render_search(cfg, stories):
                  f"{site}/search.html", inner, stories, extra=SEARCH_JS, index=False)
 
 
+# Saved stories and home town. Anyone can tap Save (kept in their browser); readers who sign in on saved.html get them on
+# every device (Supabase table reader_prefs, schema.sql). The front page puts "Good news from <your town>" first.
+BOOKMARK_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path d="M6 3h12v18l-6-4.5L6 21z" fill="none" '
+                 'stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/></svg>')
+SAVE_CSS = """
+.navbar .navsaved{align-self:center;position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;
+  margin-left:auto;flex:none;color:var(--text)}
+.navbar .navsaved+.navsearch{margin-left:0}
+.navbar .navsaved:hover,.navbar .navsaved.on{color:var(--secondary)}
+.navsaved .savedn{position:absolute;top:5px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--secondary);
+  color:#fff;font:700 10px/16px var(--sans);text-align:center}
+.savebtn[aria-pressed="true"]{color:var(--secondary)}
+.mytown .rail-head .link{margin-left:auto}
+"""
+SAVE_JS = r"""<script>(()=>{const K='sm-saved';
+const get=()=>{try{const a=JSON.parse(localStorage.getItem(K)||'[]');return Array.isArray(a)?a:[]}catch(_){return[]}};
+const put=a=>{try{localStorage.setItem(K,JSON.stringify(a.slice(0,200)));localStorage.setItem('sm-saved-at',String(Date.now()))}catch(_){}};
+function mark(){const ids=new Set(get().map(x=>x.id));
+ document.querySelectorAll('[data-save]').forEach(b=>{const on=ids.has(b.dataset.save);b.setAttribute('aria-pressed',on);b.textContent=on?'Saved':'Save'});
+ document.querySelectorAll('[data-saved-count]').forEach(c=>{c.textContent=ids.size||'';c.hidden=!ids.size})}
+function info(b){const a=b.closest('article');const h=a&&a.querySelector('.hed');const img=a&&a.querySelector('img');const k=a&&a.querySelector('.kicker');
+ return {id:b.dataset.save,t:((h&&h.textContent)||document.title).trim().slice(0,200),u:b.dataset.u||location.href,
+  i:img?img.getAttribute('src'):'',k:k?k.textContent.trim().slice(0,60):'',at:Date.now()}}
+window.smSaved={get,put,mark};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-save]');if(!b)return;ev.preventDefault();
+ const a=get(),i=a.findIndex(x=>x.id===b.dataset.save);
+ if(i>=0){a.splice(i,1);put(a);mark();window.smSay&&smSay('Removed from your saved stories.')}
+ else{a.unshift(info(b));put(a);mark();window.smSay&&smSay('Saved. Tap the bookmark at the top of any page to read it later.')}});
+mark();
+const town=(localStorage.getItem('sm-town')||'').trim(),shelves=document.getElementById('shelves');
+if(town&&shelves){const slug=town.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ fetch((window.SM_BASE||'')+'/town/'+slug+'.html').then(r=>r.ok?r.text():'').then(h=>{if(!h)return;
+  const d=new DOMParser().parseFromString(h,'text/html');const g=d.querySelector('.latest .grid'),cards=g?[...g.querySelectorAll('article.card')].filter(c=>c.querySelector('img')).slice(0,10):[];if(!cards.length)return;
+  const box=document.createElement('section');box.className='wrap railbox sec mytown';
+  box.innerHTML='<div class="rail-head"><h2 class="label"></h2><a class="link" href="'+(window.SM_BASE||'')+'/saved.html#town">Change town</a>'
+   +'<div class="rail-nav"><button class="arrow" type="button" data-d="-1" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
+   +'<button class="arrow" type="button" data-d="1" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div><div class="rail" tabindex="0"></div>';
+  box.querySelector('h2').textContent='Good news from '+town;const rail=box.querySelector('.rail');
+  cards.forEach(c=>{c.classList.add('slide');rail.appendChild(document.importNode(c,true))});
+  box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>rail.scrollBy({left:rail.clientWidth*.9*b.dataset.d,behavior:'smooth'}));
+  shelves.prepend(box);mark()}).catch(()=>{})}
+})();</script>"""
+CSS += SAVE_CSS
+SAVE_JS = SAVE_JS.replace("mark();\nconst town=", "mark();\ndocument.addEventListener('click',ev=>{const b=ev.target.closest('[data-mytown]');if(!b)return;"
+                          "try{localStorage.setItem('sm-town',b.dataset.mytown)}catch(_){}window.smSay&&smSay(b.dataset.mytown+' good news will come first on the front page.')});\nconst town=", 1)
+
+
+def render_saved(cfg, stories):
+    """saved.html: the reader's saved stories and home town, with an optional sign-in that keeps them on every device."""
+    site = cfg["site_url"].rstrip("/")
+    conf = json.dumps({"url": cfg["supabase_url"].rstrip("/"), "key": cfg["supabase_anon_key"]})
+    towns = "".join(f'<option value="{e(t)}">{e(t)}</option>' for t, _ in TOWNS)
+    buttons = social_buttons(cfg)
+    signin = (f'<div class="box" id="sv-in" hidden><h2 class="hed">Keep them on every device</h2>'
+              f'<p class="hint">Sign in and your saved stories and town follow you to your phone, tablet and computer. We only keep your list and your town.</p>'
+              f'<div class="socialrow" data-oauth-box>{buttons}<p class="hint" data-oauth-msg role="status"></p></div></div>'
+              f'<div class="box" id="sv-out" hidden><p class="hint">Signed in as <b id="sv-who"></b>. Your saved stories and town are kept on every device. '
+              f'<button class="textbtn" type="button" id="sv-signout">Sign out</button></p></div>') if buttons and backend_on(cfg) else ""
+    inner = f"""{page_title("Read it later", "Your saved stories", "Tap Save on any story to keep it here. Pick your town and its good news comes first on the front page.")}
+<section class="wrap admin saved-page">
+<div class="box" id="town"><h2 class="hed">Your town</h2><p class="hint">We'll put its good news at the top of the front page.</p>
+<p><select id="sv-town" aria-label="Your town"><option value="">No town picked</option>{towns}</select></p></div>
+{signin}
+<p class="search-count" id="sv-count" role="status"></p><ul class="search-results" id="sv-list"></ul>
+</section><style>{SEARCH_CSS}</style>"""
+    script = (f'<script src="{SB_JS}"></script>' if signin else "") + f"""<script>(async()=>{{const S=window.smSaved;if(!S)return;
+const $=i=>document.getElementById(i),list=$('sv-list'),count=$('sv-count'),pick=$('sv-town');
+const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}}[c]));
+const safe=u=>/^(https?:)?\\/\\//.test(u||'')||/^\\//.test(u||'')?u:'';
+function draw(){{const a=S.get();count.textContent=a.length?a.length+' saved '+(a.length===1?'story':'stories'):'Nothing saved yet. Tap Save on any story and it shows up here.';
+ list.innerHTML=a.map(x=>'<li'+(x.i?'':' class="noimg"')+'>'+(x.i?'<a href="'+esc(safe(x.u))+'" tabindex="-1" aria-hidden="true"><img src="'+esc(safe(x.i))+'" alt="" loading="lazy" referrerpolicy="no-referrer"></a>':'')
+  +'<div>'+(x.k?'<span class="caps kicker">'+esc(x.k)+'</span>':'')+'<h2 class="hed"><a href="'+esc(safe(x.u))+'">'+esc(x.t)+'</a></h2>'
+  +'<button class="textbtn" type="button" data-drop="'+esc(x.id)+'">Remove</button></div></li>').join('');S.mark()}}
+pick.value=localStorage.getItem('sm-town')||'';
+let sync=async()=>{{}};
+pick.onchange=()=>{{try{{pick.value?localStorage.setItem('sm-town',pick.value):localStorage.removeItem('sm-town')}}catch(_){{}}
+ window.smSay&&smSay(pick.value?pick.value+' good news will come first on the front page.':'Town cleared.');sync()}};
+list.addEventListener('click',ev=>{{const b=ev.target.closest('[data-drop]');if(!b)return;S.put(S.get().filter(x=>x.id!==b.dataset.drop));draw();sync()}});
+draw();
+if(!window.supabase||!$('sv-in'))return;
+const C={conf};const sb=supabase.createClient(C.url,C.key);
+{OAUTH_JS}
+let user=null;
+sync=async()=>{{if(!user)return;const row={{user_id:user.id,town:localStorage.getItem('sm-town')||null,saved:S.get(),updated_at:new Date().toISOString()}};
+ const {{error}}=await sb.from('reader_prefs').upsert(row);if(error)console.warn('sync',error.message)}};
+async function show(){{const s=(await sb.auth.getSession()).data.session;user=s&&s.user;$('sv-in').hidden=!!user;$('sv-out').hidden=!user;
+ if(!user)return;$('sv-who').textContent=user.email||'your account';
+ const {{data}}=await sb.from('reader_prefs').select('town,saved').eq('user_id',user.id).maybeSingle();
+ if(data){{const mine=S.get(),seen=new Set(mine.map(x=>x.id));const both=mine.concat((data.saved||[]).filter(x=>x&&x.id&&!seen.has(x.id)));
+  both.sort((a,b)=>(b.at||0)-(a.at||0));S.put(both);
+  if(!localStorage.getItem('sm-town')&&data.town){{localStorage.setItem('sm-town',data.town);pick.value=data.town}}draw()}}
+ sync()}}
+$('sv-signout').onclick=async()=>{{await sb.auth.signOut();show()}};
+sb.auth.onAuthStateChange(()=>setTimeout(show,0));show()}})()</script>"""
+    return shell(cfg, f"Saved stories · {cfg['site_name']}", "Your saved Sunny Mansfield stories and your home town.",
+                 f"{site}/saved.html", inner, stories, extra=script, index=False)
+
+
 def submit_band(cfg, site):
     return f"""<section class="wrap" id="submit"><div class="candy"><div class="candy-in submit">
 <div><span class="script">Hey neighbor!</span><h2 class="retro sm">Got good news?</h2>
@@ -3107,7 +3207,7 @@ if(nlpop&&nlpop.showModal){const box=nlpop.querySelector('.nl-form');const DAY=8
   document.addEventListener('mouseout',ev=>{if(!ev.relatedTarget&&ev.clientY<=0&&!done&&!document.querySelector('dialog[open]')&&!(about&&!about.hidden)){done=true;open()}});
   addEventListener('scroll',()=>{if(t0&&Date.now()-t0>2000&&scrollY>(document.documentElement.scrollHeight-innerHeight)*.5)go()},{passive:true})}}
 const toast=document.getElementById('toast');let timer;
-function say(msg){if(!toast)return;toast.textContent=msg;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,3600)}
+function say(msg){if(!toast)return;toast.textContent=msg;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,3600)}window.smSay=say;
 function shared(){const now=new Date();const week=now.getFullYear()+'-'+Math.floor((now-new Date(now.getFullYear(),0,1))/6048e5);
  let d={};try{d=JSON.parse(store('shares')||'{}')}catch(_){}if(d.week!==week)d={week,n:0};d.n++;store('shares',JSON.stringify(d));
  return d.n<3?`Thanks for spreading good news! ${d.n} of 3 shares this week.`:d.n===3?'Three shares this week. You are an official Sunny Spreader!':`Shared ${d.n} stories this week. Mansfield thanks you!`}
@@ -3118,6 +3218,7 @@ document.addEventListener('click',ev=>{
  if(navigator.clipboard){navigator.clipboard.writeText(b.dataset.copy).then(()=>{done('Copied');say(b.dataset.said||'Link copied. Paste it into a post, a text or a group chat.')},()=>done('Copy failed'))}});
 })();
 </script>""")
+SCRIPT += SAVE_JS  # Save buttons, the saved count on the bookmark and the home-town shelf (saved.html)
 
 
 ARROWS = ('<div class="rail-nav"><button class="arrow" type="button" data-dir="-1" aria-label="Back">'
@@ -6109,7 +6210,8 @@ def render_town(cfg, name, about, stories, businesses, funds):
             f"helping neighbors, updated all day by {cfg['site_name']}.")
     inner = f"""{page_title("Good news in", f"{e(name)}, Ohio", f"The latest positive stories from {e(name)}, {e(about)}. Shared by neighbors and gathered from local news, updated all day.")}
 <section class="wrap latest"><h2 class="label">Good news from {e(name)}</h2><div class="grid">{grid}</div>
-<p class="note" style="text-align:center">Something good happening in {e(name)}? <a class="link" href="{e(site)}/submit.html">Share it with your neighbors</a>.</p></section>
+<p class="note" style="text-align:center">Something good happening in {e(name)}? <a class="link" href="{e(site)}/submit.html">Share it with your neighbors</a>.</p>
+<p class="note" style="text-align:center"><button class="btn" type="button" data-mytown="{e(name)}">Make {e(name)} my town</button></p></section>
 {shop}{give}
 <section class="wrap latest"><p class="note" style="text-align:center">More Richland County towns: {others}</p></section>"""
     data = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": f"Good news in {name}, Ohio",
@@ -7312,7 +7414,8 @@ def render_story_page(cfg, s, stories):
 <header class="watch-head"><span class="caps kicker">{e(section)}</span><h1 class="hed">{e(s["title"])}</h1>
 <p class="caps watch-meta">{" &middot; ".join(bits)}{' &middot; <span class="tag">Community</span>' if s.get("community") else ""}</p>
 <div class="share"><a class="btn fb" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share on Facebook</a>{extra}
-<button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button></div></header>
+<button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button>
+<button class="textbtn savebtn" type="button" data-save="{e(s["id"])}" data-u="{e(url)}" aria-pressed="false">Save</button></div></header>
 {facts_html}
 <section class="wu-card open" aria-labelledby="st-h"><h2 class="wu-head" id="st-h">{card_head}</h2><div class="wu-body">{story}</div></section>
 {newsletter_inline(cfg)}{gallery}{towns}<p class="note story-note report">Spot a mistake, or are you in this post and want it changed or taken down? <a class="link" href="{e(report_link(cfg, s))}">Tell an editor</a> and we'll fix it fast.</p>
@@ -7960,6 +8063,7 @@ def main():
                                       ("businesses.html", businesses)) if not items]
     for page in thin:
         mark_thin(out / page)
+    (out / "saved.html").write_text(rebase(render_saved(cfg, stories)))  # saved stories and home town (the bookmark in the menu bar)
     (out / "search.html").write_text(rebase(render_search(cfg, stories)))  # the magnifying glass in the menu bar
     (out / "search.json").write_text(json.dumps(search_index(cfg, stories, flyers, businesses, got["jobs"]), ensure_ascii=False,
                                                 separators=(",", ":")))
