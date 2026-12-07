@@ -52,6 +52,16 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
+      # Backup for the Sunday thank-you: GitHub sometimes skips scheduled runs, and this build runs many times a day.
+      # The script only acts on Sunday from 2 p.m. Eastern and never posts twice, so running it here is safe.
+      - name: Sunday thank-you (backup)
+        if: github.event_name != 'push' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
+        continue-on-error: true
+        run: python3 tools/fb_weekly_thanks.py
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_POSTING: ${{ vars.FB_POSTING }}
       # Health alert: fails (and GitHub emails you) when news goes stale or feeds break. Checked once an hour.
       - name: Site health
         if: github.event_name == 'schedule' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')

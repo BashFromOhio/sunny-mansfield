@@ -11,7 +11,9 @@ it first looks at the Page's recent posts and stops if this week's thank-you is 
 Uses the same settings as fb_post.py: secrets FB_PAGE_ID and FB_PAGE_TOKEN, and variable FB_POSTING = "on" to really
 post (anything else is a dry run that prints the post it would make).
 
-Usage: python3 tools/fb_weekly_thanks.py [--now]
+Usage: python3 tools/fb_weekly_thanks.py [--now | --check]
+  --now    skip the Sunday-afternoon time check (still posts at most once a week)
+  --check  test run: read the Page and show what it would do, never post (runs on every push that changes this job)
 """
 import os
 import sys
@@ -78,10 +80,11 @@ def _totals(page, token, now, fields):
     return week
 
 
-def main(force=False):
+def main(force=False, check=False):
     now = datetime.now(timezone.utc)
     local = now.astimezone(EASTERN)
-    live = os.environ.get("FB_POSTING", "").strip().lower() == "on"
+    live = os.environ.get("FB_POSTING", "").strip().lower() == "on" and not check
+    force = force or check
     page, token = os.environ.get("FB_PAGE_ID", "").strip(), os.environ.get("FB_PAGE_TOKEN", "").strip()
     print(f"Mode: {'LIVE' if live else 'dry run (set FB_POSTING=on to post)'}. Eastern time: {local:%a %b %-d, %-I:%M %p}")
     if not force and not (local.weekday() == 6 and local.hour >= 14):
@@ -106,4 +109,4 @@ def main(force=False):
 
 
 if __name__ == "__main__":
-    sys.exit(main(force="--now" in sys.argv))
+    sys.exit(main(force="--now" in sys.argv, check="--check" in sys.argv))
