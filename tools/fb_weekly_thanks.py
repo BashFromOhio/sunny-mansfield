@@ -50,7 +50,18 @@ def message(week):
 
 
 def week_totals(page, token, now):
-    fields = "id,comments.filter(stream).summary(true).limit(0),reactions.summary(true).limit(0),shares"
+    """The week's comment, reaction and share totals. Comment counts need the pages_read_user_content permission,
+    so without it this counts reactions and shares only; with neither, the post simply goes out without numbers."""
+    for fields in ("id,comments.filter(stream).summary(true).limit(0),reactions.summary(true).limit(0),shares",
+                   "id,reactions.summary(true).limit(0),shares", "id,shares"):
+        try:
+            return _totals(page, token, now, fields)
+        except RuntimeError as x:
+            print(f"  (counting without {fields.split(',')[1].split('.')[0]}: {x})")
+    return {"posts": 0, "comments": 0, "reactions": 0, "shares": 0}
+
+
+def _totals(page, token, now, fields):
     got = graph("GET", f"{page}/posts", token, fields=fields, limit=100, since=int((now - timedelta(days=7)).timestamp()))
     week = {"posts": 0, "comments": 0, "reactions": 0, "shares": 0}
     for _ in range(10):
@@ -79,7 +90,8 @@ def main(force=False):
     if not (page and token):
         print("FB_PAGE_ID / FB_PAGE_TOKEN aren't set yet, so nothing can be counted or posted.")
         return 0
-    if key(OPENING) in {k[:len(key(OPENING))] for k in recent_keys(page, token, now)}:
+    opening = key(OPENING)
+    if any(k.startswith(opening[:60]) for k in recent_keys(page, token, now)):
         print("This week's thank-you is already on the Page.")
         return 0
     week = week_totals(page, token, now)
