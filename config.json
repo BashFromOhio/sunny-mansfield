@@ -148,8 +148,7 @@
   "supabase_anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtpbm1yeG5ucWR6YWdwcG1ka2pyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1OTMyNjYsImV4cCI6MjEwODE2OTI2Nn0.UQ1kgnA6Ezgvw13-4PjFuT4P_VCX0PdzaglHgjO3oz4",
   "_social_login_how_to": "Google/Facebook sign-in buttons. Add \"google\" and/or \"facebook\" once that provider is turned on in Supabase (BACKEND.md, step 12).",
   "social_login": [
-    "google",
-    "facebook"
+    "google"
   ],
   "newsletter": {
     "beehiiv_form": "2a7e175b-acb9-410d-b238-957c579d0361",
