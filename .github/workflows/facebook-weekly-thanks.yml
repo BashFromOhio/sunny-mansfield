@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: "5 18,19,20 * * 0"
   workflow_dispatch:
+  # Test run (reads the Page, never posts) whenever this job's code changes on main.
+  push:
+    branches: [main]
+    paths: [tools/fb_weekly_thanks.py, fb_post.py, .github/workflows/facebook-weekly-thanks.yml]
 permissions:
   contents: read
 jobs:
@@ -15,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python3 tools/fb_weekly_thanks.py ${{ github.event_name == 'workflow_dispatch' && '--now' || '' }}
+      - run: python3 tools/fb_weekly_thanks.py ${{ github.event_name == 'workflow_dispatch' && '--now' || github.event_name == 'push' && '--check' || '' }}
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}

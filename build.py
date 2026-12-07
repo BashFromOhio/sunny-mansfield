@@ -71,7 +71,8 @@ SECTION_RULES = [
     ("sales", r"garage sale|yard sale|rummage|flea market|estate sale|porch sale|swap meet"),
     ("sports", r"\b(football|basketball|volleyball|soccer|baseball|softball|wrestl\w*|swim\w*|cross country|"
                r"track and field|golf|tennis|bowling|hockey|lacrosse|cheerlead\w*|athlet\w*|varsity|playoffs?|"
-               r"ohsaa|state champion\w*|district champion\w*|regional champion\w*|tygers|quarterback|touchdown)\b"),
+               r"ohsaa|state champion\w*|district champion\w*|regional champion\w*|tygers|quarterback|touchdown|"
+               r"state titles?|title game|championship game|pep rally|undefeated|semifinals?)\b"),
     # Whole words only: a bare "aging" also matched "managing", "packaging" and "engaging".
     ("seniors", r"\b(senior citizens?|senior centers?|senior living|seniors\b(?! night| day| class| game| prom)|"
                 r"retire(e|es|d|ment)?\b|centenarian|100th birthday|(9\d|1\d\d)(th)? birthday|older adults|"
@@ -2184,7 +2185,10 @@ FB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8h3V4h-3c-2.
 
 def logo(name="logo-horizontal.svg"):
     """Inline one of the outlined logo files from brand/ (made by tools/make_logo.py)."""
-    return (BRAND / name).read_text().replace('xmlns="http://www.w3.org/2000/svg" ', "")
+    # The logo files carry a content-credentials block (about 10 KB of base64) that browsers never draw; inlined five times
+    # it made every page heavier and showed up as junk text in text-only readers, so it is dropped here.
+    svg = re.sub(r"<metadata>.*?</metadata>", "", (BRAND / name).read_text(), flags=re.S)
+    return svg.replace('xmlns="http://www.w3.org/2000/svg" ', "").replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
 
 
 def jsonld(data):
@@ -2322,7 +2326,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{push.head_tags(cfg)}{google_head(cfg, ads_allowed(url, index))}
 <link rel="alternate" type="application/rss+xml" title="{e(cfg['site_name'])}" href="{e(cfg['site_url'].rstrip('/'))}/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{FONTS}">
+<link rel="stylesheet" href="{FONTS}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="{FONTS}"></noscript>
 <style>{CSS}</style>
 <script>{PHOTO_FALLBACK}</script>"""
 
@@ -2334,7 +2338,7 @@ def img_src(src):
 def photo(s):
     src = s.get("image") or ""
     src = src if src.startswith("https://") else "/" + src  # sample photos live under /assets
-    inner = (f'<img src="{e(src)}" alt="{e(s["title"])}" loading="lazy" referrerpolicy="no-referrer">' if s.get("image")
+    inner = (f'<img src="{e(src)}" alt="{e(s["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if s.get("image")
              else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART[s["section"]]}</svg></span>')
     play = '<span class="play"></span>' if s.get("video") else ""
     return f'<a class="photo" href="{e(s["link"])}"{target(s)} tabindex="-1" aria-hidden="true">{inner}{play}</a>'
@@ -2397,12 +2401,12 @@ def card(cfg, s, front=False):
 # sit in the top bar, where readers expect "about the paper" links; Submit news is the button.
 # Five top items so the whole menu fits; the rest sit in small drop-down lists.
 NAV = [("front", "Front page"),
-       ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield")]),
+       ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield"), ("roundup/", "Sunny Roundup")]),
        ("shoutouts.html", "Shout-Outs"),
        ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
                         ("free.html", "Free Stuff")]),
        ("Community", [("celebrations.html", "Celebrations of Life"), ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
-NAV_ALIAS = {"index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
+NAV_ALIAS = {"roundup": "roundup/", "index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
 def shoutout_banner(cfg, site):
@@ -2721,6 +2725,157 @@ def make_newsletter_issue(cfg, out, stories, flyers=(), funds=(), listings=(), j
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The Sunny Roundup: one original weekly article that walks through the week's good news, with photos.
+# Each build writes roundup/this-week.json. Every Sunday evening .github/workflows/roundup.yml saves that file into
+# roundups/<date>.json in the repository, so past roundups stay up after their stories leave the front page.
+# An editor can add an "editor_note" (a paragraph or two in their own words) to a saved file; it leads the article.
+ROUNDUPS = HERE / "roundups"
+ROUNDUP_SECTIONS = [("good", "Good news"), ("sports", "Sports"), ("students", "Student Voices"), ("hoods", "Around the neighborhoods"),
+                    ("biz", "Local business"), ("seniors", "Seniors")]
+ROUNDUP_PER_SECTION = 5
+
+
+def roundup_this_week(cfg, stories):
+    """This week's roundup: stories from the last 7 days that have a photo (no story shows without one), grouped by section.
+    Neighbors' own posts link to their page here; outside news links straight to the original reporting, so a saved
+    roundup keeps working after the story's preview page on this site is gone."""
+    canon = (cfg.get("canonical_url") or cfg["site_url"]).rstrip("/")
+    now = datetime.now(timezone.utc)
+    week = [s for s in stories if s["section"] not in ("life", "sales") and s["date"] >= now - timedelta(days=7)]
+    short = lambda t, n=220: t if len(t) <= n else t[:n - 10].rsplit(" ", 1)[0] + "…"
+    items = []
+    for key, _ in ROUNDUP_SECTIONS:
+        got = [s for s in week if s["section"] == key and s.get("image")]
+        got.sort(key=lambda s: (not s.get("community"), -s["date"].timestamp()))  # neighbors' posts first, then newest
+        for s in got[:ROUNDUP_PER_SECTION]:
+            img = s["image"] if s["image"].startswith("https://") else f"{canon}/{s['image'].lstrip('/')}"
+            items.append({"section": key, "title": s["title"], "source": s.get("source") or "",
+                          "url": f"{canon}/s/{s['id']}.html" if s.get("community") else s["link"],
+                          "summary": short(" ".join((s.get("summary") or "").split())), "image": img,
+                          "community": bool(s.get("community")), "date": s["date"].date().isoformat()})
+    counts = {k: sum(1 for s in week if s["section"] == k) for k, _ in ROUNDUP_SECTIONS}
+    return {"date": eastern().date().isoformat(), "total": len(week), "neighbors": sum(1 for s in week if s.get("community")),
+            "counts": {k: v for k, v in counts.items() if v}, "items": items}
+
+
+def load_roundups():
+    """Saved roundups, newest first. A file that won't parse, or has no items, is skipped."""
+    out = []
+    for path in sorted(ROUNDUPS.glob("*.json"), reverse=True) if ROUNDUPS.is_dir() else []:
+        try:
+            r = json.loads(path.read_text())
+        except ValueError:
+            note(f"Roundup {path.name}: skipped (not valid JSON)")
+            continue
+        if r.get("items"):
+            r["date"] = r.get("date") or path.stem
+            out.append(r)
+    return out
+
+
+def roundup_url(cfg, r):
+    return f"{cfg['site_url'].rstrip('/')}/roundup/{r['date']}.html"
+
+
+def roundup_title(r):
+    day = datetime.fromisoformat(r["date"])
+    return f"The Sunny Roundup: Mansfield's Good News for the Week of {day.strftime('%B %-d, %Y')}"
+
+
+def roundup_intro(r):
+    """A few plain sentences about the week, written from the numbers, so every roundup opens differently."""
+    names = dict(ROUNDUP_SECTIONS)
+    total, neighbors = r.get("total") or len(r["items"]), r.get("neighbors") or 0
+    first = f"{total} good {'story' if total == 1 else 'stories'} came out of Mansfield and Richland County this week"
+    first += f", and {neighbors} of them {'was' if neighbors == 1 else 'were'} sent in by neighbors." if neighbors else "."
+    ranked = sorted((r.get("counts") or {}).items(), key=lambda kv: -kv[1])
+    parts = [f"{names[k].lower()} ({v})" for k, v in ranked if k in names]
+    mix = ""
+    if len(parts) > 1:
+        mix = f"The biggest share was {parts[0]}, followed by " + (", ".join(parts[1:-1]) + " and " if len(parts) > 2 else "") + parts[-1] + "."
+    elif parts:
+        mix = f"All of it was {parts[0].rsplit(' (', 1)[0]}."
+    return [first, mix, "Here are the highlights with photos. Tap a headline for the full story."]
+
+
+def roundup_slide(cfg, r):
+    """The newest roundup as the first card of the Good News shelf, for the week after it comes out."""
+    top = r["items"][0]
+    return (f'<article class="card slide roundup-card" data-sec="good"><a class="photo" href="{e(roundup_url(cfg, r))}" tabindex="-1" aria-hidden="true">'
+            f'<img src="{e(top["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>'
+            f'<span class="caps kicker">Sunny Roundup</span><h3 class="hed"><a href="{e(roundup_url(cfg, r))}">{e(roundup_title(r))}</a></h3>'
+            f'<p class="dek">{e(roundup_intro(r)[0])}</p><div class="meta"><span>By {e(cfg["site_name"])}</span></div></article>')
+
+
+def render_roundup_page(cfg, r, roundups, stories):
+    site = cfg["site_url"].rstrip("/")
+    url, title = roundup_url(cfg, r), roundup_title(r)
+    names = dict(ROUNDUP_SECTIONS)
+    note_html = "".join(f"<p>{e(p.strip())}</p>" for p in (r.get("editor_note") or "").split("\n\n") if p.strip())
+    intro = "".join(f"<p>{e(p)}</p>" for p in roundup_intro(r) if p)
+    blocks = []
+    for key, name in ROUNDUP_SECTIONS:
+        its = [i for i in r["items"] if i["section"] == key]
+        if not its:
+            continue
+        cards = "".join(
+            f'<article class="card"><a class="photo" href="{e(i["url"])}"{"" if i.get("community") else " target=\"_blank\" rel=\"noopener\""} tabindex="-1" aria-hidden="true">'
+            f'<img src="{e(i["image"])}" alt="{e(i["title"])}" loading="lazy" referrerpolicy="no-referrer"></a>'
+            f'<span class="caps kicker">{e(i["source"])}{" · Community" if i.get("community") else ""}</span>'
+            f'<h3 class="hed"><a href="{e(i["url"])}"{"" if i.get("community") else " target=\"_blank\" rel=\"noopener\""}>{e(i["title"])}</a></h3>'
+            + (f'<p class="dek">{e(i["summary"])}</p>' if i.get("summary") else "") + "</article>" for i in its)
+        blocks.append(f'<section class="wrap latest"><h2 class="label">{e(name)}</h2><div class="grid">{cards}</div></section>')
+    older = [o for o in roundups if o["date"] != r["date"]][:6]
+    more = ("".join(f'<li><a class="link" href="{e(roundup_url(cfg, o))}">{e(roundup_title(o))}</a></li>' for o in older))
+    more = (f'<section class="wrap latest"><h2 class="label">Earlier roundups</h2><ul class="roundup-list">{more}</ul>'
+            f'<p><a class="link" href="{e(site)}/roundup/">All roundups</a></p></section>') if more else ""
+    inner = f"""<section class="wrap pagehead roundup-head"><span class="script">Sunny Roundup</span><h1 class="retro sm">Good News for the Week of {datetime.fromisoformat(r["date"]).strftime("%B %-d")}</h1>
+<p class="caps watch-meta">By {e(cfg["site_name"])} &middot; {datetime.fromisoformat(r["date"]).strftime("%B %-d, %Y")}</p>
+<div class="intro">{('<h2 class="caps kicker">From the editor</h2>' + note_html) if note_html else ""}{intro}</div>
+<div class="share"><a class="btn fb" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share on Facebook</a>
+<button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button></div></section>
+{"".join(blocks)}
+{newsletter_inline(cfg)}
+{more}
+{submit_band(cfg, site)}"""
+    desc = " ".join(roundup_intro(r)[:2])
+    data = [{"@context": "https://schema.org", "@type": "NewsArticle", "headline": title[:110], "description": desc, "url": url,
+             "mainEntityOfPage": url, "datePublished": r["date"], "dateModified": r["date"], "inLanguage": "en-US",
+             "articleSection": "Sunny Roundup", "author": {"@id": f"{site}/#org"}, "publisher": publisher(cfg),
+             "image": [r["items"][0]["image"]], "contentLocation": {"@type": "Place", "name": "Richland County, Ohio"}},
+            breadcrumbs([("Sunny Mansfield", f"{site}/"), ("Sunny Roundup", f"{site}/roundup/"), (title, url)])]
+    return shell(cfg, f"{title} · {cfg['site_name']}", desc, url, inner, stories, image=r["items"][0]["image"], data=data)
+
+
+def render_roundup_index(cfg, roundups, stories):
+    site = cfg["site_url"].rstrip("/")
+    about = "Every Sunday, the week's good news from Mansfield and Richland County in one place, with photos."
+    if roundups:
+        cards = "".join(roundup_slide(cfg, r).replace(' slide roundup-card', ' roundup-card', 1) for r in roundups)
+        body = f'<section class="wrap latest"><h2 class="label">Every roundup</h2><div class="grid">{cards}</div></section>'
+    else:
+        body = '<section class="wrap latest"><p class="intro">The first roundup comes out this Sunday evening.</p></section>'
+    inner = f"""{page_title("Every Sunday", "The Sunny Roundup", e(about))}
+{body}
+{newsletter_inline(cfg)}"""
+    data = hub_data(cfg, "The Sunny Roundup", "roundup/", about)
+    return shell(cfg, f"The Sunny Roundup · {cfg['site_name']}", about, f"{site}/roundup/", inner, stories, data=data,
+                 index=bool(roundups))
+
+
+def write_roundups(cfg, stories, out, rebase=lambda t: t):
+    """roundup/this-week.json (saved on Sundays by the roundup workflow), a page per saved roundup and the archive page."""
+    folder = out / "roundup"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "this-week.json").write_text(json.dumps(roundup_this_week(cfg, stories), ensure_ascii=False, indent=1))
+    roundups = load_roundups()
+    for r in roundups:
+        (folder / f"{r['date']}.html").write_text(rebase(render_roundup_page(cfg, r, roundups, stories)))
+    (folder / "index.html").write_text(rebase(render_roundup_index(cfg, roundups, stories)))
+    return roundups
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Search: a magnifying glass in the menu bar opens search.html, which searches search.json in the reader's browser
 # (no search service, nothing sent anywhere). Rebuilt every run, so it always matches what's on the site.
 SEARCH_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5" fill="none" '
@@ -3009,7 +3164,7 @@ def event_url(f):
 def flyer_card(f):
     """A flyer on a shelf: the picture, date and town, title and a three-line teaser. It all opens the event's page."""
     when = f["day"].strftime("%a, %b %-d") if f.get("day") else "Coming up"
-    img = (f'<img src="{e(img_src(f["image"]))}" alt="Flyer: {e(f["title"])}" loading="lazy" referrerpolicy="no-referrer">'
+    img = (f'<img src="{e(img_src(f["image"]))}" alt="Flyer: {e(f["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
            if f.get("image") else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["good"]}</svg></span>')
     dek = f'<p class="dek">{e(" ".join(f["summary"].split()))}</p>' if f.get("summary") else ""
     page = event_url(f)
@@ -3020,7 +3175,7 @@ def flyer_card(f):
 
 
 def listing_card(x, cfg):
-    img = (f'<img src="{e(img_src(x["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if x.get("image")
+    img = (f'<img src="{e(img_src(x["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if x.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["sales"]}</svg></span>')
     given = bool(x.get("given"))
     price = '<span class="price">Given away</span>' if given else '<span class="price">Free</span>'
@@ -3126,7 +3281,7 @@ def render_free_page(cfg, x, stories):
     if x.get("gallery"):
         pics = [p if p.startswith("https://") else "/" + p for p in x["gallery"]]
         tiles = "".join(f'<a class="gal-tile" href="{e(p)}" data-gal="{i}" aria-label="Photo {i + 1} of {len(pics)}">'
-                        f'<img src="{e(p)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
+                        f'<img src="{e(p)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
         gallery = (f'<section class="wrap gallery" aria-labelledby="gal-h"><h2 class="label" id="gal-h">Photos ({len(pics)})</h2>'
                    f'<div class="gal-grid">{tiles}</div></section>{GALLERY_VIEWER}')
     given = bool(x.get("given"))
@@ -3387,7 +3542,7 @@ def fund_url(f):
 def fund_card(cfg, f):
     """A fundraiser on a shelf: picture and goal, title, a three-line teaser, Donate and Share. The rest is on its page."""
     page = fund_url(f)
-    img = (f'<img src="{e(img_src(f["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if f.get("image")
+    img = (f'<img src="{e(img_src(f["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if f.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["seniors"]}</svg></span>')
     goal = (f'<span class="goal"><span class="goal-k">Goal</span><span class="goal-v{" long" if len(money(f["goal"])) > 6 else ""}">{e(money(f["goal"]))}</span>'
             f'<span class="goal-k">needed</span></span>') if f.get("goal") else ""
@@ -3976,9 +4131,15 @@ def overlay(s, big=False):
             f'<span class="ov-meta">{e(s["source"])} · {ago(s["date"])}</span></div></article>')
 
 
+def first_photo(html_):
+    """Load the first photo in this bit of page right away and ahead of the others: it's what the reader sees first."""
+    return html_.replace('loading="lazy"', 'fetchpriority="high"', 1)
+
+
 def hero(top, two, watch=""):
     side = f'<div class="hero-side">{watch}{"".join(overlay(s) for s in two)}</div>' if two or watch else ""
-    return f'<section class="wrap hero{"" if side else " solo"}">{overlay(top, True)}{side}</section>'
+    # The lead photo is the biggest thing on the first screen, so it loads first instead of waiting its turn (faster LCP).
+    return f'<section class="wrap hero{"" if side else " solo"}">{first_photo(overlay(top, True))}{side}</section>'
 
 
 def thumb(s):
@@ -4010,7 +4171,8 @@ def magazine(cfg, top, also, videos=(), tabs=""):
             f'<aside class="nf-side">{recent}</aside></section>{WATCH_JS if watch else ""}{TICKER_JS}')
 
 
-def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=()):
+def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=(),
+                 roundups=()):
     site = cfg["site_url"].rstrip("/")
     lives = [s for s in stories if s["section"] == "life"]  # Celebrations of Life: their own shelf, and the headline if pinned
     everything, stories = stories, [s for s in stories if s["section"] != "life"]
@@ -4018,6 +4180,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
     # The two hero spots beside it lay the headline over the picture, so they also take the newest photo stories.
     pick = pinned(everything, headlines) or next((s for s in stories if s.get("image")), None)
     rest = [s for s in stories if s is not pick]
+    lives = [s for s in lives if s is not pick]  # a pinned Celebration of Life leads the page, so it isn't repeated in its shelf
     beside = [s for s in rest if s.get("image")][:2]
     news = ([pick] if pick else []) + beside + [s for s in rest if s not in beside]
     top, also = (news[0], news[1:15]) if news else (None, [])
@@ -4042,6 +4205,9 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
         if not items:
             continue  # empty sections stay off the front page until their first post (their own pages still ask for one)
         slides = [slide(cfg, s) for s in items]
+        fresh = roundups[0] if roundups and (eastern().date() - datetime.fromisoformat(roundups[0]["date"]).date()).days < 7 else None
+        if k == "good" and fresh:  # the newest Sunny Roundup leads the Good News shelf for the week after it comes out
+            slides.insert(0, roundup_slide(cfg, fresh))
         if i % 3 == 1:
             if (ad := ad_at(i)):
                 slides.insert(min(3, len(slides)), ad)  # one sponsor spot every few shelves
@@ -4365,7 +4531,7 @@ BIRTHDAY_STEPS = [
 def birthday_cards(birthdays):
     return "".join(
         f'<article class="bday-card" id="bday-{e(b["id"])}">'
-        + (f'<img class="bday-photo" src="{e(img_src(b["image"]))}" alt="{e(b["name"])}" loading="lazy" referrerpolicy="no-referrer">'
+        + (f'<img class="bday-photo" src="{e(img_src(b["image"]))}" alt="{e(b["name"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
            if b.get("image") else f'<span class="bday-cake" aria-hidden="true">{CAKE}</span>')
         + f'<span class="caps kicker">{"Happy birthday" if b.get("today", True) else "Happy belated birthday"}</span><h3 class="bday-name">{e(b["name"])}</h3>'
         + (f'<p class="bday-msg">\u201c{e(b["message"])}\u201d</p>' if b["message"] else "")
@@ -4431,7 +4597,7 @@ def shoutout_cards(items):
     out = []
     for x in items:
         _, _, _, kick, icon, _ = SHOUTOUT_CAT[x["cat"]]
-        pic = (f'<img class="bday-photo" src="{e(img_src(x["image"]))}" alt="{e(x["name"])}" loading="lazy" referrerpolicy="no-referrer">'
+        pic = (f'<img class="bday-photo" src="{e(img_src(x["image"]))}" alt="{e(x["name"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
                if x.get("image") else f'<span class="bday-cake so-icon" aria-hidden="true">{icon}</span>')
         out.append(f'<article class="bday-card so-card so-{x["cat"]}" id="so-{e(x["id"])}" data-cat="{x["cat"]}">{pic}'
                    f'<span class="caps kicker">{e(kick)}</span><h3 class="bday-name">{e(x["name"])}</h3>'
@@ -5336,7 +5502,7 @@ def render_giveaway(cfg, stories):
 
 
 def biz_card(cfg, b):
-    img = (f'<img src="{e(b["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer">' if b.get("image")
+    img = (f'<img src="{e(b["image"])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if b.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["biz"]}</svg></span>')
     return (f'<article class="card"><a class="photo" href="{e(biz_url(cfg, b))}" tabindex="-1" aria-hidden="true">{img}</a>'
             f'<span class="caps kicker">{e(b.get("neighborhood") or "Richland County")}</span>'
@@ -5467,7 +5633,7 @@ def shop_product_card(shop, p):
     url, paid = shop_link(shop, p["handle"])
     rel = "sponsored noopener" if paid else "noopener"
     meta = " · ".join(x for x in [dict(SHOP_KINDS).get(p["kind"], "").rstrip("s") if p["kind"] != "other" else "", p.get("size")] if x)
-    img = (f'<img src="{e(shop_img(p["image"]))}" alt="{e(p["title"])}" loading="lazy" referrerpolicy="no-referrer">' if p.get("image")
+    img = (f'<img src="{e(shop_img(p["image"]))}" alt="{e(p["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if p.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{ART["biz"]}</svg></span>')
     tag = '<span class="sl-tag caps">Sold out</span>' if not p.get("available", True) else ""
     buy = (f'<a class="btn sm solid" href="{e(url)}" target="_blank" rel="{rel}">Buy</a>' if p.get("available", True)
@@ -5556,7 +5722,7 @@ def scent_block(cfg, sc, front=False):
                    for i, p in enumerate(sc["items"]))
     who = f'From <b>{e(shop["name"])}</b>' + (f', {e(shop["maker_line"])}.' if shop.get("maker_line") else ".")
     img = (f'<a class="sod-ph" href="{e(sc["url"])}" target="_blank" rel="{rel}" tabindex="-1" aria-hidden="true">'
-           f'<img src="{e(shop_img(sc["image"], 700))}" alt="{e(sc["name"])} by {e(shop["name"])}" loading="lazy" referrerpolicy="no-referrer"></a>') if sc.get("image") else ""
+           f'<img src="{e(shop_img(sc["image"], 700))}" alt="{e(sc["name"])} by {e(shop["name"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>') if sc.get("image") else ""
     more = (f'<a class="link" href="{e(site)}/shop.html#{e(shop["slug"])}">See all {e(shop["name"])}\'s scents</a>' if front
             else (f'<span class="sod-next">Tomorrow: {e(sc["tomorrow"])}</span>' if sc.get("tomorrow") else ""))
     script = "Shop local!" if front else "Today's pick"
@@ -5840,7 +6006,7 @@ def render_fund_page(cfg, f, funds, stories):
     cause = f'<span class="cause">{e(f["cause"])}</span>' if f.get("cause") else ""
     others = [o for o in funds if o is not f][:6]
     rows = "".join(f'<a class="watch-row event-row" href="{e(fund_url(o))}"><span class="w-media">'
-                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if o.get("image") else "")
+                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if o.get("image") else "")
                    + f'</span><span><span class="caps kicker">{e("Goal " + money(o["goal"]) if o.get("goal") else (o.get("town") or "Richland County"))}</span>'
                    f'<span class="hed">{e(o["title"])}</span></span></a>' for o in others)
     aside = (f'<aside class="watch-aside">{section_head("More local causes")}<div class="watch-list">{rows}</div>'
@@ -5987,7 +6153,7 @@ def render_event_page(cfg, f, flyers, stories):
     more_info = (f'<a class="btn" href="{e(f["link"])}" target="_blank" rel="noopener nofollow ugc">More info</a>' if f.get("link") else "")
     others = [o for o in flyers if o is not f][:6]
     rows = "".join(f'<a class="watch-row event-row" href="{e(event_url(o))}"><span class="w-media">'
-                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if o.get("image") else "")
+                   + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if o.get("image") else "")
                    + f'</span><span><span class="caps kicker">{e(o["day"].strftime("%a, %b %-d") if o.get("day") else "Coming up")}</span>'
                    f'<span class="hed">{e(o["title"])}</span></span></a>' for o in others)
     aside = (f'<aside class="watch-aside">{section_head("More local events")}<div class="watch-list">{rows}</div>'
@@ -6051,7 +6217,8 @@ def check_seo(out):
         path = html.unescape(loc)[len(base):].lstrip("/") or "index.html"
         if not (out / urllib.parse.urlparse(path).path).exists():
             problems.append(f"sitemap lists {loc}, which wasn't built")
-    listed = {urllib.parse.urlparse(html.unescape(l)).path.lstrip("/") or "index.html" for l in re.findall(r"<loc>([^<]+)</loc>", (out / "sitemap.xml").read_text())}
+    listed = {re.sub(r"(^|/)$", r"\1index.html", urllib.parse.urlparse(html.unescape(l)).path.lstrip("/"))
+              for l in re.findall(r"<loc>([^<]+)</loc>", (out / "sitemap.xml").read_text())}  # a folder address means its index.html
     prefix = urllib.parse.urlparse(base).path.strip("/")
     for p in pages:
         rel = str(p.relative_to(out))
@@ -6302,7 +6469,7 @@ def home_url(cfg, h):
 
 
 def home_card(cfg, h):
-    img = (f'<img src="{e(img_src(h["image"]))}" alt="" loading="lazy" referrerpolicy="no-referrer">' if h.get("image")
+    img = (f'<img src="{e(img_src(h["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if h.get("image")
            else f'<span class="art"><svg viewBox="0 0 100 100" aria-hidden="true">{HOME_ART}</svg></span>')
     search = e(f'{h["title"]} {h["summary"]} {h.get("town") or ""}'.lower())
     return (f'<article class="card home" id="h-{h["id"]}" data-kind="{slug(h.get("kind") or "other")}" data-price="{h.get("amount") or 0}" '
@@ -6822,7 +6989,7 @@ def render_admin(cfg, stories, headline=None):
     def pick_row(s):
         src = s.get("image") or ""
         src = src if src.startswith("https://") else ("/" + src if src else "")
-        img = f'<img src="{e(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">' if src else ""
+        img = f'<img src="{e(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if src else ""
         now = s is headline
         btn = ('<span class="caps kicker">Headline now</span>' if now else
                f'<button class="btn sm solid" type="button" data-head="{e(json.dumps({"title": s["title"], "link": s["link"]}))}">Make headline</button>')
@@ -7089,6 +7256,7 @@ def render_story_page(cfg, s, stories):
         media = (f'<span class="photo"><img src="{e(src)}" alt="{e(s["title"])}" referrerpolicy="no-referrer"></span>')  # plain photo, no link to its Supabase storage address
     elif s.get("image"):
         media = photo(s)
+    media = first_photo(media)
     section = s.get("label") or SECTION_NAMES.get(s["section"], "Celebrations of Life" if life else "Good News")
     by = f'By {e(s["source"])}' if s.get("community") else e(s["source"])
     bits = [by] + ([e(s["role"])] if s.get("community") and s.get("role") else []) + [s["date"].strftime("%B %-d, %Y")]
@@ -7119,7 +7287,7 @@ def render_story_page(cfg, s, stories):
     if s.get("gallery"):
         pics = [p if p.startswith("https://") else "/" + p for p in s["gallery"]]
         tiles = "".join(f'<a class="gal-tile" href="{e(p)}" data-gal="{i}" aria-label="Photo {i + 1} of {len(pics)}">'
-                        f'<img src="{e(p)}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
+                        f'<img src="{e(p)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
         gallery = (f'<section class="wu-card open gallery" aria-labelledby="gal-h"><h2 class="wu-head" id="gal-h">Photos ({len(pics)})</h2>'
                    f'<div class="gal-grid">{tiles}</div></section>{GALLERY_VIEWER}')
         extra = f'<a class="btn" href="#gal-h">See all {len(pics)} photos</a>' + extra
@@ -7443,7 +7611,7 @@ def mark_thin(path):
     path.write_text(t)
 
 
-def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=(), funds=(), homes=(), videos=(), thin=()):
+def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=(), funds=(), homes=(), videos=(), thin=(), roundups=()):
     """robots.txt, sitemap.xml, news-sitemap.xml and llms.txt: how search engines and AI assistants find the paper.
     thin lists section pages that have nothing posted yet; they stay out of the sitemap."""
     site = cfg["site_url"].rstrip("/")
@@ -7462,6 +7630,9 @@ def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=
     urls += [(site + fund_url(f), day(now), "weekly", "0.6") for f in funds if not f.get("day") or dayof(f) >= today]
     urls += [(home_url(cfg, h), day(now), "weekly", "0.5") for h in homes]
     urls += [(watch_url(cfg, v), day(now), "monthly", "0.6") for v in videos]
+    if roundups:
+        urls.append((f"{site}/roundup/", roundups[0]["date"], "weekly", "0.7"))
+        urls += [(roundup_url(cfg, r), r["date"], "monthly", "0.7") for r in roundups]
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
             f"<url><loc>{e(u)}</loc><lastmod>{m}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n"
@@ -7648,8 +7819,9 @@ def main():
     make_video_covers(covers, out)
     quote = quote_of_the_day()
     shops = load_shops(args.sample)  # Shop Local: read once, used by shop.html, the front page's scent of the day and Facebook
+    roundups = load_roundups()
     page = render_index(cfg, stories, businesses, flyers, listings, got["fundraisers"], got["headlines"], quote, got["jobs"],
-                        got["birthdays"], dogs, shops)
+                        got["birthdays"], dogs, shops, roundups)
     try:
         make_newsletter_issue(cfg, out, stories, flyers, got["fundraisers"], listings, got["jobs"], got["birthdays"], dogs)
     except Exception as exc:  # the newsletter never stops the site from building
@@ -7696,6 +7868,7 @@ def main():
         note(f"Post images: skipped ({exc})")
     for s in stories + series_extra:
         (out / "s" / f"{s['id']}.html").write_text(rebase(render_story_page(cfg, s, stories)))
+    write_roundups(cfg, stories, out, rebase)  # the Sunny Roundup: this week's data, saved weeks' pages and the archive
     push.write_files(cfg, stories, out, lambda s: page_url(cfg, s))  # web push alerts: sw.js, manifest, push.json
     for key, page, *_ in SERIES:
         (out / page).write_text(rebase(render_series(cfg, key, series[key], stories, dogs)))
@@ -7781,7 +7954,7 @@ def main():
     (out / "search.html").write_text(rebase(render_search(cfg, stories)))  # the magnifying glass in the menu bar
     (out / "search.json").write_text(json.dumps(search_index(cfg, stories, flyers, businesses, got["jobs"]), ensure_ascii=False,
                                                 separators=(",", ":")))
-    write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos, thin)
+    write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos, thin, roundups)
     localize_photos(cfg, out)
     check_seo(out)
     write_health(out, stories, args.sample)
