@@ -102,8 +102,13 @@ def recent_keys(page, token, now):
         except RuntimeError as x:
             print(f"! couldn't read {path.split('/')[-1]}: {x}")
             continue
-        found = [p.get(field, "") for p in got.get("data", []) if p.get(field)]
-        print(f"  checked {len(found)} recent {path.split('/')[-1]} on the Page")
+        rows = got.get("data", [])
+        found = [p.get(field, "") for p in rows if p.get(field)]
+        oldest = min((p.get("created_time", "") for p in rows), default="")
+        print(f"  checked {len(found)} recent {path.split('/')[-1]} on the Page (of {len(rows)}, oldest {oldest})")
+        if os.environ.get("FB_DEBUG"):
+            for m in found:
+                print(f"    {key(m)[:70]}")
         keys |= {key(m) for m in found}
     return keys
 
