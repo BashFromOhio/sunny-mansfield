@@ -214,3 +214,15 @@ def test_main_menu_groups_every_page_link():
                  "shop.html", "jobs.html", "homes.html", "free.html", "pets.html", "fundraisers.html"]:
         assert f'/{page}"' in nav, page
     assert nav.count('class="navdrop') == 3
+
+
+def test_other_mansfields_and_junk_sources_are_left_out():
+    import build
+    story = lambda title, source, local=False: {"title": title, "summary": "", "source": source, "local": local,
+                                                "tags": [], "link": "https://example.com/a"}
+    # A junk score site posting Marshfield vs Mansfield (Massachusetts) football, the story Bash flagged.
+    assert build.classify(story("Marshfield vs Mansfield Football Live Updates, Score Championship Game", "Cochrane Eagle")) is None
+    # A bare "Mansfield" from an outlet that isn't in Ohio doesn't count; from an Ohio outlet it does.
+    assert build.classify(story("Mansfield wins championship celebration", "Some Random Site")) is None
+    assert build.classify(story("Mansfield wins championship celebration", "WMFD")) is not None
+    assert build.classify(story("Mansfield, Ohio teen wins award", "Yahoo")) is not None
