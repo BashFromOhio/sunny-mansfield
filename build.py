@@ -3493,6 +3493,8 @@ AD_SPOTS = [
      "size": "1080 x 1350 px (4:5), like a flyer", "price": "$50 to $100 a month"},
     {"spot": "A7", "name": "Free Stuff sponsor", "where": "On the Free Stuff page and its front page carousel", "kind": "card",
      "size": "1200 x 800 px photo, a name and one short line", "price": "$25 to $50 a month"},
+    {"spot": "A8", "name": "Featured business", "where": "First card in the front page's Local Business shelf and the top of the Businesses page",
+     "kind": "card", "size": "1200 x 800 px photo, the business name and one short line", "price": "$25 a week or $79 a month"},
     {"spot": "S1", "name": "Sponsored social post", "where": "One post on our Facebook and Instagram, marked as a paid partnership", "kind": "social",
      "size": "1080 x 1350 px image or we design it from your photos", "price": "$25 to $75 a post"},
 ]
@@ -3549,6 +3551,7 @@ AD_SPECIALS = [
     ("Sports season sponsor", "$399 a season", "Top of the Sports page (A5) and \u201cBrackets presented by\u201d for one sports season."),
     ("Events sponsor", "$69 a month", "A flyer-sized card in the Local events carousel (A6)."),
     ("Sponsored social post", "$49 a post", "One post on Facebook and Instagram, marked as a paid partnership. We can design it for you (S1)."),
+    ("Featured business", "$25 a week", "The first card in the front page's Local Business shelf and the top of the Businesses page, marked Sponsored (A8)."),
     ("Boost a flyer or listing", "$15 a week", "Pin an event flyer, garage sale or Free Stuff listing to the front of its carousel."),
 ]
 AD_DEALS = ["Pay for 3 months, save 10%. Pay for 12 months, save 20%.", "Nonprofits, churches and schools save 25%.",
@@ -3674,6 +3677,31 @@ def ad_card(cfg, ad=None, spot="A2", i=0):
         return promo_card(cfg, i)
     return (f'<a class="slide ad house" href="{e(site)}/advertise.html#spots"><span class="caps sponsor">Spot {spot}</span>'
             f'<span class="script">Advertise here!</span><span class="hed">Reach neighbors who love Mansfield</span>'
+            f'<span class="btn solid sm">See ad spots</span></a>')
+
+
+def featured_card(cfg, slide=True):
+    """The paid Featured business spot (A8): a photo card marked Sponsored, first in the Local Business shelf and on top of
+    the Businesses page. Sold by the week; add it to config.json "ads" with "spot": "A8", a name, link, image, text and "until".
+    Unsold, it shows nothing (while ads are paused) or an "Advertise here" card (while ads_open is on), only in business spots."""
+    site = cfg["site_url"].rstrip("/")
+    ads = ads_for(cfg, "A8")
+    cls = "slide ad featured" if slide else "card ad featured"
+    if ads:
+        a = ads[(eastern().date().toordinal()) % len(ads)]  # two sponsors in the same week take turns by day
+        if not slide:  # on the Businesses page it sits in the card grid, so it's a regular card
+            link = f'href="{e(a["link"])}" target="_blank" rel="noopener sponsored"'
+            return (f'<article class="card featured"><a class="photo" {link} tabindex="-1" aria-hidden="true"><img src="{e(a["image"])}" '
+                    f'alt="{e(a["name"])}" loading="lazy"></a><span class="caps kicker">Featured business · Sponsored</span>'
+                    f'<h3 class="hed"><a {link}>{e(a["name"])}</a></h3>' + (f'<p class="dek">{e(a["text"])}</p>' if a.get("text") else "") + "</article>")
+        text = f'<span class="dek">{e(a["text"])}</span>' if a.get("text") else ""
+        return (f'<a class="{cls}" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+                f'<span class="photo"><img src="{e(a["image"])}" alt="{e(a["name"])}" loading="lazy"></span>'
+                f'<span class="caps sponsor">Featured business · Sponsored</span><span class="hed">{e(a["name"])}</span>{text}</a>')
+    if not ads_open(cfg):
+        return ""
+    return (f'<a class="{cls} house" href="{e(site)}/advertise.html#spots"><span class="caps sponsor">Spot A8</span>'
+            f'<span class="script">Feature your business!</span><span class="hed">First in line for neighbors who shop local</span>'
             f'<span class="btn solid sm">See ad spots</span></a>')
 
 
@@ -4309,6 +4337,8 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
         fresh = roundups[0] if roundups and (eastern().date() - datetime.fromisoformat(roundups[0]["date"]).date()).days < 7 else None
         if k == "good" and fresh:  # the newest Sunny Roundup leads the Good News shelf for the week after it comes out
             slides.insert(0, roundup_slide(cfg, fresh))
+        if k == "biz" and (feat := featured_card(cfg)):
+            slides.insert(0, feat)  # the paid Featured business spot leads its own shelf, never another one
         if i % 3 == 1:
             if (ad := ad_at(i)):
                 slides.insert(min(3, len(slides)), ad)  # one sponsor spot every few shelves
@@ -5615,10 +5645,18 @@ def biz_card(cfg, b):
 def render_businesses(cfg, businesses, stories):
     site = cfg["site_url"].rstrip("/")
     cards = "".join(biz_card(cfg, b) for b in businesses)
+    feat = featured_card(cfg, slide=False)
+    feat = f'<section class="wrap latest" style="margin-top:32px"><h2 class="label">Featured business</h2><div class="grid">{feat}</div></section>' if feat else ""
+    price = AD_SPOT["A8"]["price"].split(" or ")[0]
+    if not ads_for(cfg, "A8"):  # unsold: one quiet line on how to get it, on this page only
+        feat += (f'<section class="wrap"><p class="note">Want your business featured at the top of this page and first in the front page\'s '
+                 f'Local Business shelf? It\'s {e(price)}, marked Sponsored. Email <a class="link" href="mailto:{e(cfg.get("submit_email") or "hello@sunnymansfield.com")}'
+                 f'?subject=Featured%20business">{e(cfg.get("submit_email") or "hello@sunnymansfield.com")}</a>.</p></section>')
     inner = f"""{page_title("Shop local", "Business spotlights", "Every Richland County business can have a free page here. Share your favorites, and tell them you saw them on Sunny Mansfield.")}
 <section class="wrap"><p class="note">Money spent at a local shop stays in Richland County: it pays neighbors' wages, sponsors Little League
 teams and keeps Main Street lights on. These spotlights are free, written with the owners, and never paid placements. Know a business
 that deserves one? <a class="link" href="{e(site)}/submit.html#spotlight">Tell us about it</a>.</p></section>
+{feat}
 <section class="wrap latest"><div class="grid">{cards}</div>
 <div class="more-row"><a class="btn solid" href="{e(site)}/submit.html#spotlight">Spotlight your business</a></div></section>"""
     return shell(cfg, f"Local Business Spotlights in Mansfield, Ohio · {cfg['site_name']}",
