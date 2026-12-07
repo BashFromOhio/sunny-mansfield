@@ -2399,12 +2399,12 @@ def card(cfg, s, front=False):
 # sit in the top bar, where readers expect "about the paper" links; Submit news is the button.
 # Five top items so the whole menu fits; the rest sit in small drop-down lists.
 NAV = [("front", "Front page"),
-       ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield")]),
+       ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield"), ("roundup/", "Sunny Roundup")]),
        ("shoutouts.html", "Shout-Outs"),
        ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
                         ("free.html", "Free Stuff")]),
        ("Community", [("celebrations.html", "Celebrations of Life"), ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
-NAV_ALIAS = {"index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
+NAV_ALIAS = {"roundup": "roundup/", "index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
 def shoutout_banner(cfg, site):
@@ -2719,6 +2719,157 @@ def make_newsletter_issue(cfg, out, stories, flyers=(), funds=(), listings=(), j
     (folder / "issue.html").write_text(html)
     (folder / "issue.json").write_text(json.dumps(meta, ensure_ascii=False, default=str))
     return meta
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The Sunny Roundup: one original weekly article that walks through the week's good news, with photos.
+# Each build writes roundup/this-week.json. Every Sunday evening .github/workflows/roundup.yml saves that file into
+# roundups/<date>.json in the repository, so past roundups stay up after their stories leave the front page.
+# An editor can add an "editor_note" (a paragraph or two in their own words) to a saved file; it leads the article.
+ROUNDUPS = HERE / "roundups"
+ROUNDUP_SECTIONS = [("good", "Good news"), ("sports", "Sports"), ("students", "Student Voices"), ("hoods", "Around the neighborhoods"),
+                    ("biz", "Local business"), ("seniors", "Seniors")]
+ROUNDUP_PER_SECTION = 5
+
+
+def roundup_this_week(cfg, stories):
+    """This week's roundup: stories from the last 7 days that have a photo (no story shows without one), grouped by section.
+    Neighbors' own posts link to their page here; outside news links straight to the original reporting, so a saved
+    roundup keeps working after the story's preview page on this site is gone."""
+    canon = (cfg.get("canonical_url") or cfg["site_url"]).rstrip("/")
+    now = datetime.now(timezone.utc)
+    week = [s for s in stories if s["section"] not in ("life", "sales") and s["date"] >= now - timedelta(days=7)]
+    short = lambda t, n=220: t if len(t) <= n else t[:n - 10].rsplit(" ", 1)[0] + "…"
+    items = []
+    for key, _ in ROUNDUP_SECTIONS:
+        got = [s for s in week if s["section"] == key and s.get("image")]
+        got.sort(key=lambda s: (not s.get("community"), -s["date"].timestamp()))  # neighbors' posts first, then newest
+        for s in got[:ROUNDUP_PER_SECTION]:
+            img = s["image"] if s["image"].startswith("https://") else f"{canon}/{s['image'].lstrip('/')}"
+            items.append({"section": key, "title": s["title"], "source": s.get("source") or "",
+                          "url": f"{canon}/s/{s['id']}.html" if s.get("community") else s["link"],
+                          "summary": short(" ".join((s.get("summary") or "").split())), "image": img,
+                          "community": bool(s.get("community")), "date": s["date"].date().isoformat()})
+    counts = {k: sum(1 for s in week if s["section"] == k) for k, _ in ROUNDUP_SECTIONS}
+    return {"date": eastern().date().isoformat(), "total": len(week), "neighbors": sum(1 for s in week if s.get("community")),
+            "counts": {k: v for k, v in counts.items() if v}, "items": items}
+
+
+def load_roundups():
+    """Saved roundups, newest first. A file that won't parse, or has no items, is skipped."""
+    out = []
+    for path in sorted(ROUNDUPS.glob("*.json"), reverse=True) if ROUNDUPS.is_dir() else []:
+        try:
+            r = json.loads(path.read_text())
+        except ValueError:
+            note(f"Roundup {path.name}: skipped (not valid JSON)")
+            continue
+        if r.get("items"):
+            r["date"] = r.get("date") or path.stem
+            out.append(r)
+    return out
+
+
+def roundup_url(cfg, r):
+    return f"{cfg['site_url'].rstrip('/')}/roundup/{r['date']}.html"
+
+
+def roundup_title(r):
+    day = datetime.fromisoformat(r["date"])
+    return f"The Sunny Roundup: Mansfield's Good News for the Week of {day.strftime('%B %-d, %Y')}"
+
+
+def roundup_intro(r):
+    """A few plain sentences about the week, written from the numbers, so every roundup opens differently."""
+    names = dict(ROUNDUP_SECTIONS)
+    total, neighbors = r.get("total") or len(r["items"]), r.get("neighbors") or 0
+    first = f"{total} good {'story' if total == 1 else 'stories'} came out of Mansfield and Richland County this week"
+    first += f", and {neighbors} of them {'was' if neighbors == 1 else 'were'} sent in by neighbors." if neighbors else "."
+    ranked = sorted((r.get("counts") or {}).items(), key=lambda kv: -kv[1])
+    parts = [f"{names[k].lower()} ({v})" for k, v in ranked if k in names]
+    mix = ""
+    if len(parts) > 1:
+        mix = f"The biggest share was {parts[0]}, followed by " + (", ".join(parts[1:-1]) + " and " if len(parts) > 2 else "") + parts[-1] + "."
+    elif parts:
+        mix = f"All of it was {parts[0].rsplit(' (', 1)[0]}."
+    return [first, mix, "Here are the highlights with photos. Tap a headline for the full story."]
+
+
+def roundup_slide(cfg, r):
+    """The newest roundup as the first card of the Good News shelf, for the week after it comes out."""
+    top = r["items"][0]
+    return (f'<article class="card slide roundup-card" data-sec="good"><a class="photo" href="{e(roundup_url(cfg, r))}" tabindex="-1" aria-hidden="true">'
+            f'<img src="{e(top["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>'
+            f'<span class="caps kicker">Sunny Roundup</span><h3 class="hed"><a href="{e(roundup_url(cfg, r))}">{e(roundup_title(r))}</a></h3>'
+            f'<p class="dek">{e(roundup_intro(r)[0])}</p><div class="meta"><span>By {e(cfg["site_name"])}</span></div></article>')
+
+
+def render_roundup_page(cfg, r, roundups, stories):
+    site = cfg["site_url"].rstrip("/")
+    url, title = roundup_url(cfg, r), roundup_title(r)
+    names = dict(ROUNDUP_SECTIONS)
+    note_html = "".join(f"<p>{e(p.strip())}</p>" for p in (r.get("editor_note") or "").split("\n\n") if p.strip())
+    intro = "".join(f"<p>{e(p)}</p>" for p in roundup_intro(r) if p)
+    blocks = []
+    for key, name in ROUNDUP_SECTIONS:
+        its = [i for i in r["items"] if i["section"] == key]
+        if not its:
+            continue
+        cards = "".join(
+            f'<article class="card"><a class="photo" href="{e(i["url"])}"{"" if i.get("community") else " target=\"_blank\" rel=\"noopener\""} tabindex="-1" aria-hidden="true">'
+            f'<img src="{e(i["image"])}" alt="{e(i["title"])}" loading="lazy" referrerpolicy="no-referrer"></a>'
+            f'<span class="caps kicker">{e(i["source"])}{" · Community" if i.get("community") else ""}</span>'
+            f'<h3 class="hed"><a href="{e(i["url"])}"{"" if i.get("community") else " target=\"_blank\" rel=\"noopener\""}>{e(i["title"])}</a></h3>'
+            + (f'<p class="dek">{e(i["summary"])}</p>' if i.get("summary") else "") + "</article>" for i in its)
+        blocks.append(f'<section class="wrap latest"><h2 class="label">{e(name)}</h2><div class="grid">{cards}</div></section>')
+    older = [o for o in roundups if o["date"] != r["date"]][:6]
+    more = ("".join(f'<li><a class="link" href="{e(roundup_url(cfg, o))}">{e(roundup_title(o))}</a></li>' for o in older))
+    more = (f'<section class="wrap latest"><h2 class="label">Earlier roundups</h2><ul class="roundup-list">{more}</ul>'
+            f'<p><a class="link" href="{e(site)}/roundup/">All roundups</a></p></section>') if more else ""
+    inner = f"""<section class="wrap pagehead roundup-head"><span class="script">Sunny Roundup</span><h1 class="retro sm">Good News for the Week of {datetime.fromisoformat(r["date"]).strftime("%B %-d")}</h1>
+<p class="caps watch-meta">By {e(cfg["site_name"])} &middot; {datetime.fromisoformat(r["date"]).strftime("%B %-d, %Y")}</p>
+<div class="intro">{('<h2 class="caps kicker">From the editor</h2>' + note_html) if note_html else ""}{intro}</div>
+<div class="share"><a class="btn fb" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share on Facebook</a>
+<button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button></div></section>
+{"".join(blocks)}
+{newsletter_inline(cfg)}
+{more}
+{submit_band(cfg, site)}"""
+    desc = " ".join(roundup_intro(r)[:2])
+    data = [{"@context": "https://schema.org", "@type": "NewsArticle", "headline": title[:110], "description": desc, "url": url,
+             "mainEntityOfPage": url, "datePublished": r["date"], "dateModified": r["date"], "inLanguage": "en-US",
+             "articleSection": "Sunny Roundup", "author": {"@id": f"{site}/#org"}, "publisher": publisher(cfg),
+             "image": [r["items"][0]["image"]], "contentLocation": {"@type": "Place", "name": "Richland County, Ohio"}},
+            breadcrumbs([("Sunny Mansfield", f"{site}/"), ("Sunny Roundup", f"{site}/roundup/"), (title, url)])]
+    return shell(cfg, f"{title} · {cfg['site_name']}", desc, url, inner, stories, image=r["items"][0]["image"], data=data)
+
+
+def render_roundup_index(cfg, roundups, stories):
+    site = cfg["site_url"].rstrip("/")
+    about = "Every Sunday, the week's good news from Mansfield and Richland County in one place, with photos."
+    if roundups:
+        cards = "".join(roundup_slide(cfg, r).replace(' slide roundup-card', ' roundup-card', 1) for r in roundups)
+        body = f'<section class="wrap latest"><h2 class="label">Every roundup</h2><div class="grid">{cards}</div></section>'
+    else:
+        body = '<section class="wrap latest"><p class="intro">The first roundup comes out this Sunday evening.</p></section>'
+    inner = f"""{page_title("Every Sunday", "The Sunny Roundup", e(about))}
+{body}
+{newsletter_inline(cfg)}"""
+    data = hub_data(cfg, "The Sunny Roundup", "roundup/", about)
+    return shell(cfg, f"The Sunny Roundup · {cfg['site_name']}", about, f"{site}/roundup/", inner, stories, data=data,
+                 index=bool(roundups))
+
+
+def write_roundups(cfg, stories, out, rebase=lambda t: t):
+    """roundup/this-week.json (saved on Sundays by the roundup workflow), a page per saved roundup and the archive page."""
+    folder = out / "roundup"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "this-week.json").write_text(json.dumps(roundup_this_week(cfg, stories), ensure_ascii=False, indent=1))
+    roundups = load_roundups()
+    for r in roundups:
+        (folder / f"{r['date']}.html").write_text(rebase(render_roundup_page(cfg, r, roundups, stories)))
+    (folder / "index.html").write_text(rebase(render_roundup_index(cfg, roundups, stories)))
+    return roundups
 
 
 def submit_band(cfg, site):
@@ -3937,7 +4088,8 @@ def magazine(cfg, top, also, videos=(), tabs=""):
             f'<aside class="nf-side">{recent}</aside></section>{WATCH_JS if watch else ""}{TICKER_JS}')
 
 
-def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=()):
+def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines=(), quote=None, jobs=(), birthdays=(), dogs=(), shops=(),
+                 roundups=()):
     site = cfg["site_url"].rstrip("/")
     lives = [s for s in stories if s["section"] == "life"]  # Celebrations of Life: their own shelf, and the headline if pinned
     everything, stories = stories, [s for s in stories if s["section"] != "life"]
@@ -3970,6 +4122,9 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
         if not items:
             continue  # empty sections stay off the front page until their first post (their own pages still ask for one)
         slides = [slide(cfg, s) for s in items]
+        fresh = roundups[0] if roundups and (eastern().date() - datetime.fromisoformat(roundups[0]["date"]).date()).days < 7 else None
+        if k == "good" and fresh:  # the newest Sunny Roundup leads the Good News shelf for the week after it comes out
+            slides.insert(0, roundup_slide(cfg, fresh))
         if i % 3 == 1:
             if (ad := ad_at(i)):
                 slides.insert(min(3, len(slides)), ad)  # one sponsor spot every few shelves
@@ -5979,7 +6134,8 @@ def check_seo(out):
         path = html.unescape(loc)[len(base):].lstrip("/") or "index.html"
         if not (out / urllib.parse.urlparse(path).path).exists():
             problems.append(f"sitemap lists {loc}, which wasn't built")
-    listed = {urllib.parse.urlparse(html.unescape(l)).path.lstrip("/") or "index.html" for l in re.findall(r"<loc>([^<]+)</loc>", (out / "sitemap.xml").read_text())}
+    listed = {re.sub(r"(^|/)$", r"\1index.html", urllib.parse.urlparse(html.unescape(l)).path.lstrip("/"))
+              for l in re.findall(r"<loc>([^<]+)</loc>", (out / "sitemap.xml").read_text())}  # a folder address means its index.html
     prefix = urllib.parse.urlparse(base).path.strip("/")
     for p in pages:
         rel = str(p.relative_to(out))
@@ -7372,7 +7528,7 @@ def mark_thin(path):
     path.write_text(t)
 
 
-def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=(), funds=(), homes=(), videos=(), thin=()):
+def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=(), funds=(), homes=(), videos=(), thin=(), roundups=()):
     """robots.txt, sitemap.xml, news-sitemap.xml and llms.txt: how search engines and AI assistants find the paper.
     thin lists section pages that have nothing posted yet; they stay out of the sitemap."""
     site = cfg["site_url"].rstrip("/")
@@ -7391,6 +7547,9 @@ def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=
     urls += [(site + fund_url(f), day(now), "weekly", "0.6") for f in funds if not f.get("day") or dayof(f) >= today]
     urls += [(home_url(cfg, h), day(now), "weekly", "0.5") for h in homes]
     urls += [(watch_url(cfg, v), day(now), "monthly", "0.6") for v in videos]
+    if roundups:
+        urls.append((f"{site}/roundup/", roundups[0]["date"], "weekly", "0.7"))
+        urls += [(roundup_url(cfg, r), r["date"], "monthly", "0.7") for r in roundups]
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
             f"<url><loc>{e(u)}</loc><lastmod>{m}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n"
@@ -7577,8 +7736,9 @@ def main():
     make_video_covers(covers, out)
     quote = quote_of_the_day()
     shops = load_shops(args.sample)  # Shop Local: read once, used by shop.html, the front page's scent of the day and Facebook
+    roundups = load_roundups()
     page = render_index(cfg, stories, businesses, flyers, listings, got["fundraisers"], got["headlines"], quote, got["jobs"],
-                        got["birthdays"], dogs, shops)
+                        got["birthdays"], dogs, shops, roundups)
     try:
         make_newsletter_issue(cfg, out, stories, flyers, got["fundraisers"], listings, got["jobs"], got["birthdays"], dogs)
     except Exception as exc:  # the newsletter never stops the site from building
@@ -7625,6 +7785,7 @@ def main():
         note(f"Post images: skipped ({exc})")
     for s in stories + series_extra:
         (out / "s" / f"{s['id']}.html").write_text(rebase(render_story_page(cfg, s, stories)))
+    write_roundups(cfg, stories, out, rebase)  # the Sunny Roundup: this week's data, saved weeks' pages and the archive
     push.write_files(cfg, stories, out, lambda s: page_url(cfg, s))  # web push alerts: sw.js, manifest, push.json
     for key, page, *_ in SERIES:
         (out / page).write_text(rebase(render_series(cfg, key, series[key], stories, dogs)))
@@ -7707,7 +7868,7 @@ def main():
                                       ("businesses.html", businesses)) if not items]
     for page in thin:
         mark_thin(out / page)
-    write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos, thin)
+    write_search_files(cfg, stories, businesses, out, live_towns, flyers, got["jobs"], got["fundraisers"], got["homes"], videos, thin, roundups)
     localize_photos(cfg, out)
     check_seo(out)
     write_health(out, stories, args.sample)
