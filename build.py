@@ -102,7 +102,19 @@ crestline|mifflin|clear fork|crestview|mohican|malabar|kingwood|ashland|galion|l
 OTHER_MANSFIELD = r"""mansfield,? (texas|tx|mass\w*|ma\b|conn\w*|ct\b|louisiana|la\b|pa\b|penn\w*|ga\b|georgia|mo\b|
 missouri|ark\w*|nottinghamshire|england|uk\b)|timberview|mansfield (legacy|lake ridge|summit|isd)|southlake|
 fort worth|arlington|dallas|frisco|keller|attleboro|foxboro|norton|sun chronicle|star-telegram|uconn|storrs|
-desoto parish|nottingham"""
+desoto parish|nottingham|marshfield|bishop feehan|mansfield hornets|mansfield tigers\b|hockomock"""
+
+# A bare "Mansfield" isn't enough on its own for a wide-search story: plenty of towns share the name, and junk
+# score-update sites from anywhere (a "Cochrane Eagle" posting Marshfield vs Mansfield, Massachusetts) copy it.
+# A wide-search story counts as local when it names Ohio or a Richland County place besides Mansfield, or when it
+# comes from an Ohio outlet.
+LOCAL_STRONG = r"""\bohio\b|\boh\b|tygers|richland|madison|lexington|ontario|bellville|shelby|butler|lucas|plymouth|
+shiloh|crestline|mifflin|clear fork|crestview|mohican|malabar|kingwood|ashland|galion|loudonville"""
+OHIO_SOURCES = r"""richland source|ashland source|knox pages|wmfd|times-gazette|ohio|cleveland|akron|beacon journal|
+canton repository|columbus dispatch|10tv|wbns|nbc4i|wcmh|wsyx|wosu|ideastream|wkyc|wews|news 5 cleveland|wjw|toledo|
+wtol|13abc|dayton daily|cincinnati|galion inquirer|bucyrus|telegraph-forum|marion star|wooster daily record|
+mount vernon news|chronicle-telegram|sandusky register|norwalk reflector|wtam|whbc|wqkt|wvno|wnco|wkbn|wfmj|
+vindicator|zanesville|lancaster eagle|chillicothe gazette|lima news|findlay courier|ohsaa"""
 
 # Obituary wording, and the feed tags, authors and web addresses obituaries come with.
 OBIT_TEXT = rx(r"obituar|passed away|funeral|in loving memory|survived by|preceded (him |her )?in death|calling hours|"
@@ -111,6 +123,14 @@ OBIT_TEXT = rx(r"obituar|passed away|funeral|in loving memory|survived by|preced
 OBIT_TAG = rx(r"obituar|\bobits?\b|death notice|funeral|cremation|mortuary|legacy\.com|tributearchive")
 NEG, POS, LIFE, VOTE = rx(NEGATIVE), rx(POSITIVE), rx(LIFE_HINTS), rx(VOTING)
 NEAR, AWAY = rx(LOCAL), rx(OTHER_MANSFIELD)
+STRONG, OHIO_SOURCE = rx(LOCAL_STRONG), rx(OHIO_SOURCES)
+
+
+def is_local(story, text):
+    """Trusted local feeds always count; a wide-search story must clearly be about Mansfield, Ohio."""
+    if story.get("local"):
+        return True
+    return bool(STRONG.search(text) or (NEAR.search(text) and OHIO_SOURCE.search(story.get("source") or "")))
 RULES = [(key, rx(p)) for key, p in SECTION_RULES]
 # Hospitals, clinics and doctors aren't Local Business news even when they "expand" or are "hiring": they go to Good News.
 HEALTH = rx(r"hospital|ohiohealth|avita|medical|health ?care|physician|surgeon|surg(ery|ical)|clinic\b|patients?\b|\bdo\b,|\bmd\b")
@@ -124,7 +144,7 @@ def classify(story, forced=None):
         return None
     if NEG.search(text) or VOTE.search(text):
         return None
-    if AWAY.search(f"{text} {story.get('source', '')}") or (not story.get("local") and not NEAR.search(text)):
+    if AWAY.search(f"{text} {story.get('source', '')}") or not is_local(story, text):
         return None  # another Mansfield, or a wide-search story that never names a local place
     for key, pattern in RULES:
         if pattern.search(text):
@@ -376,7 +396,7 @@ def series_ok(s):
         return False
     if NEG.search(text) or VOTE.search(text) or AWAY.search(f"{text} {s.get('source', '')}"):
         return False
-    return bool(s.get("local") or NEAR.search(text))
+    return is_local(s, text)
 
 
 def collect_series(cfg, stories, sample):
