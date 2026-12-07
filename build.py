@@ -6269,6 +6269,10 @@ def town_items(name, stories, businesses, funds):
     return good, shops, causes
 
 
+# A town page with only a story or two and no shops or causes is thin; it stays out of search (and ads) until it fills up.
+MIN_TOWN_STORIES = 3
+
+
 def render_town(cfg, name, about, stories, businesses, funds):
     site = cfg["site_url"].rstrip("/")
     good, shops, causes = town_items(name, stories, businesses, funds)
@@ -6291,7 +6295,7 @@ def render_town(cfg, name, about, stories, businesses, funds):
              "isPartOf": {"@id": f"{site}/#site"}},
             breadcrumbs([("Sunny Mansfield", f"{site}/"), (f"Good news in {name}", town_url(cfg, name))])]
     return shell(cfg, f"Good News in {name}, Ohio · {cfg['site_name']}", desc, town_url(cfg, name), inner, stories,
-                 data=data, index=bool(good or shops or causes))
+                 data=data, index=len(good) >= MIN_TOWN_STORIES or bool(shops or causes))
 
 
 def event_data(cfg, f):
@@ -7535,10 +7539,21 @@ def story_towns(s):
     return [t for t in picked if t != "Mansfield"] + (["Mansfield"] if "Mansfield" in picked else [])
 
 
+# A neighbor's post shorter than this stays out of search and carries no ads. AdSense reviewers flag a site for
+# "low value content" when many ad pages hold only a sentence or two, so short posts still show, just quietly.
+MIN_INDEX_WORDS = 120
+
+
+def post_word_count(s):
+    """How many words of the post's own text the story page shows (its write-up, or its summary when it has none)."""
+    text = " ".join(s.get("body") or []) if s.get("body") else (s.get("summary") or "")
+    return len(re.findall(r"[\w'’-]+", text))
+
+
 def indexable(s):
-    """Only neighbors' own posts go to search engines. Pages that summarize another outlet's story stay out of the
-    index, so Google sees original reporting here and sends people to the outlet for theirs."""
-    return bool(s.get("community"))
+    """Only neighbors' own posts with real substance go to search engines. Pages that summarize another outlet's story
+    stay out of the index, so Google sees original reporting here and sends people to the outlet for theirs."""
+    return bool(s.get("community")) and post_word_count(s) >= MIN_INDEX_WORDS
 
 
 def town_links(cfg, s):
