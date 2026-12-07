@@ -1856,6 +1856,12 @@ html{background:#fff}html::before{display:none}
 .watch-head .share .btn{padding:10px 16px 9px}.watch-head .share .textbtn{padding:0}
 .badgecode{display:block;width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#2E1A10);background:#fff;border:1px solid #D8C2A0;padding:10px;resize:vertical;margin:4px 0 12px}
 .badgebox img{max-width:100%;height:auto}
+.follow-card{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border-left:4px solid #1877F2;padding:18px 22px;margin:18px 0}
+.follow-card .fc-logo{border-radius:50%;flex:none}
+.follow-card .fc-name{font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:6px}
+.follow-card .vbadge{width:18px;height:18px;flex:none}
+.follow-card .fc-dek{margin:0 0 10px}
+.follow-card .share{margin:0}
 .wu-card{position:relative;background:var(--surface);border-left:4px solid var(--secondary);padding:22px 26px 18px}
 .wu-head{margin:0 0 12px;font:800 18px/1.2 var(--sans)}
 .wu-body{max-height:340px;overflow:hidden;position:relative;font-size:16px;line-height:1.7;color:var(--text)}
@@ -2307,6 +2313,13 @@ def adsense_pub(cfg):
     return m.group(1) if m else ""
 
 
+def fb_pages_meta(cfg):
+    """fb:pages ties the site to the Facebook Page, so Page insights credit link clicks and Facebook can show the Page
+    (and its verified badge) on our link previews."""
+    pid = cfg.get("facebook_page_id")
+    return f'<meta property="fb:pages" content="{e(pid)}">' if pid else ""
+
+
 def head(cfg, title, desc, url, image=None, kind="website", data=None, index=True):
     """kind is the og:type; data is JSON-LD for the page; index=False keeps a page out of search results."""
     image = image or cfg["site_url"].rstrip("/") + "/og.png"
@@ -2316,7 +2329,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{robots}"><link rel="canonical" href="{e(url)}">
 <meta name="theme-color" content="#D9531E">
-<meta property="og:type" content="{kind}"><meta property="og:site_name" content="{e(cfg['site_name'])}"><meta property="og:locale" content="en_US">
+{fb_pages_meta(cfg)}<meta property="og:type" content="{kind}"><meta property="og:site_name" content="{e(cfg['site_name'])}"><meta property="og:locale" content="en_US">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}">{'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if "/og/" in image else ""}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}">
@@ -3094,6 +3107,27 @@ def follow_links(cfg):
         return ""
     return ('<nav class="legal follow">Follow us on ' +
             "".join(f'<a href="{e(u)}" rel="me noopener" target="_blank">{e(n)}</a>' for n, u in links) + "</nav>\n")
+
+
+VERIFIED_ICON = ('<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="#1877F2" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1-2.7-1.8 1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.2z"/>'
+                 '<path fill="#fff" d="M10.6 15.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z"/></svg>')
+
+
+def follow_card(cfg):
+    """A "Follow Sunny Mansfield on Facebook" card under each story. Most people who see our Facebook posts don't
+    follow the Page yet (94% of views in Nov 2026), and many of them tap through to a story page, so this is where
+    a follow is easiest to ask for. The blue badge shows only while config.json says facebook_verified (it comes with
+    the Meta One subscription; set it to false if that's canceled). Nothing when no Facebook Page is set."""
+    fb = cfg.get("facebook_page")
+    if not fb:
+        return ""
+    badge = VERIFIED_ICON if cfg.get("facebook_verified") else ""
+    ig = (f'<a class="textbtn" href="{e(cfg["instagram"])}" target="_blank" rel="me noopener">Instagram too</a>'
+          if cfg.get("instagram") else "")
+    return (f'<aside class="follow-card" aria-label="Follow us on Facebook"><img class="fc-logo" src="/brand/icon-192.png" alt="" width="56" height="56" loading="lazy">'
+            f'<div class="fc-text"><p class="fc-name">{e(cfg["site_name"])}{badge}</p>'
+            f'<p class="fc-dek">Good news from Mansfield in your feed every day. Follow the Page so you never miss it.</p>'
+            f'<div class="share"><a class="btn fb" href="{e(fb)}" target="_blank" rel="me noopener" data-follow-fb>{FB_ICON}Follow on Facebook</a>{ig}</div></div></aside>')
 
 
 def newsletter_link(cfg):
@@ -7456,7 +7490,7 @@ def render_story_page(cfg, s, stories):
 <button class="textbtn savebtn" type="button" data-save="{e(s["id"])}" data-u="{e(url)}" aria-pressed="false">Save</button></div></header>
 {facts_html}
 <section class="wu-card open" aria-labelledby="st-h"><h2 class="wu-head" id="st-h">{card_head}</h2><div class="wu-body">{story}</div></section>
-{newsletter_inline(cfg)}{gallery}{towns}<p class="note story-note report">Spot a mistake, or are you in this post and want it changed or taken down? <a class="link" href="{e(report_link(cfg, s))}">Tell an editor</a> and we'll fix it fast.</p>
+{follow_card(cfg)}{newsletter_inline(cfg)}{gallery}{towns}<p class="note story-note report">Spot a mistake, or are you in this post and want it changed or taken down? <a class="link" href="{e(report_link(cfg, s))}">Tell an editor</a> and we'll fix it fast.</p>
 </article>{aside}</section>
 {banner(cfg, "A4")}
 {submit_band(cfg, site)}<div class="stripes" aria-hidden="true"></div></main>{footer(cfg)}</div>
