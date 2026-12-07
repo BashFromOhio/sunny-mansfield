@@ -71,7 +71,8 @@ SECTION_RULES = [
     ("sales", r"garage sale|yard sale|rummage|flea market|estate sale|porch sale|swap meet"),
     ("sports", r"\b(football|basketball|volleyball|soccer|baseball|softball|wrestl\w*|swim\w*|cross country|"
                r"track and field|golf|tennis|bowling|hockey|lacrosse|cheerlead\w*|athlet\w*|varsity|playoffs?|"
-               r"ohsaa|state champion\w*|district champion\w*|regional champion\w*|tygers|quarterback|touchdown)\b"),
+               r"ohsaa|state champion\w*|district champion\w*|regional champion\w*|tygers|quarterback|touchdown|"
+               r"state titles?|title game|championship game|pep rally|undefeated|semifinals?)\b"),
     # Whole words only: a bare "aging" also matched "managing", "packaging" and "engaging".
     ("seniors", r"\b(senior citizens?|senior centers?|senior living|seniors\b(?! night| day| class| game| prom)|"
                 r"retire(e|es|d|ment)?\b|centenarian|100th birthday|(9\d|1\d\d)(th)? birthday|older adults|"
@@ -2182,7 +2183,10 @@ FB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8h3V4h-3c-2.
 
 def logo(name="logo-horizontal.svg"):
     """Inline one of the outlined logo files from brand/ (made by tools/make_logo.py)."""
-    return (BRAND / name).read_text().replace('xmlns="http://www.w3.org/2000/svg" ', "")
+    # The logo files carry a content-credentials block (about 10 KB of base64) that browsers never draw; inlined five times
+    # it made every page heavier and showed up as junk text in text-only readers, so it is dropped here.
+    svg = re.sub(r"<metadata>.*?</metadata>", "", (BRAND / name).read_text(), flags=re.S)
+    return svg.replace('xmlns="http://www.w3.org/2000/svg" ', "").replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
 
 
 def jsonld(data):
@@ -3935,6 +3939,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
     # The two hero spots beside it lay the headline over the picture, so they also take the newest photo stories.
     pick = pinned(everything, headlines) or next((s for s in stories if s.get("image")), None)
     rest = [s for s in stories if s is not pick]
+    lives = [s for s in lives if s is not pick]  # a pinned Celebration of Life leads the page, so it isn't repeated in its shelf
     beside = [s for s in rest if s.get("image")][:2]
     news = ([pick] if pick else []) + beside + [s for s in rest if s not in beside]
     top, also = (news[0], news[1:15]) if news else (None, [])
