@@ -1929,9 +1929,10 @@ body{margin:0}
 .navbar .strip{border:0}
 .navbar .navgroup{flex-wrap:nowrap;justify-content:flex-start}
 .navbar .navgroup a,.navbar .navbtn{padding-inline:7.5px}
-/* the menu gets a wider band than the page so every section fits on one line on a laptop;
-   it stays centered, and only scrolls (with a soft fade at the edge) on small screens */
-.navbar .wrap.strip{max-width:1440px;justify-content:center;gap:10px}
+/* the menu lines up with the page column below it (five items, two icons and Submit news fit in 1200px);
+   it only scrolls (with a soft fade at the edge) on small screens */
+.navbar .wrap.strip{max-width:1200px;justify-content:center;gap:10px}
+@media (max-width:760px){.navbar .strip .navsaved,.navbar .strip .navsearch{width:36px}.navbar .wrap.strip{gap:0;padding-right:4px}}
 .navbar .navgroup{flex:0 1 auto;min-width:0}
 .navbar .navgroup>:first-child{margin-left:auto}.navbar .navgroup>:last-child{margin-right:auto}
 .navbar .navcta{flex:none}
