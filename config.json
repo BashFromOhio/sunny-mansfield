@@ -91,7 +91,7 @@
   "_design_services_how_to": "Prices and contact for the Design Services page (design.html). Leave a price blank to show 'Custom quote'. Blank email/phone are hidden; the inquiry form always works.",
   "design_services": {
     "company": "Ofgeneration LLC",
-    "email": "",
+    "email": "hello@sunnymansfield.com",
     "phone": "",
     "prices": {
       "website": "",
