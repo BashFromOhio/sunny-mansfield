@@ -1210,11 +1210,38 @@ SERIES_SLOTS = [  # key, hour (Eastern), label on the image, script word, hashta
     ("homes", 12, "Home of the day", "Home sweet home!", "#MansfieldHomes", "homes.html", None),
     ("scent", 14, "Scent of the day", "Shop local!", "#ShopLocal #ShopSmall #SoyCandles", "shop.html#scent-of-the-day", None),
     ("shopcall", 16, "Shop Local", "Calling local makers!", "#ShopLocal #ShopSmall #MansfieldMakers", "shop.html", None),
+    ("services", 11, "Ofgeneration LLC", "Made in Mansfield!", "#MansfieldBusiness #SmallBusiness #ShopLocal", "design.html", None),
 ]
 SHOPCALL_EMAIL = "hello@sunnymansfield.com"
 # First day each newer slot may post. series.xml looks back 3 days so a missed run still posts, and an RSS Zap
 # posts every item it hasn't seen, so without this a new slot's first build would post the 2 days before launch too.
-SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02"}
+SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02", "services": "2026-12-07"}
+# 11 a.m. services post: one of these a day, in turn. Each image is real work of ours (assets/services/), never AI art.
+# (key, image, label on the image, headline, link page, opening line, middle of the caption)
+SERVICES_POSTS = [
+    ("website", "website.jpg", "Website redesigns", "Customers check your website before they visit. Make it count.", "design.html",
+     "\U0001F4BB Is your website working as hard as you do?",
+     "Hours, address, menu and phone number right where people look. Fast on phones. Easy to update. Set up so Google can find you.\n\n"
+     "Ofgeneration LLC, the Mansfield company behind Sunny Mansfield, builds and redesigns websites for Richland County businesses. "
+     "This site is our work."),
+    ("branding", "branding.jpg", "Logos and branding", "A logo your neighbors remember.", "design.html",
+     "\U0001F3A8 New business, or ready for a fresh look?",
+     "We design logos, colors and fonts that work everywhere: your sign, your shirts, your menu and your website. "
+     "You get every file you need and a one-page guide so it all matches.\n\nThe Sunny Mansfield logo is ours, made right here in Mansfield."),
+    ("social", "social.jpg", "Social media graphics", "Look sharp in every feed.", "design.html",
+     "\U0001F4F1 Posting on Facebook and Instagram?",
+     "We make profile pictures, cover photos, post templates and event flyers sized right for each platform, "
+     "so your business looks its best every time you post.\n\nEvery graphic on the Sunny Mansfield Page is our work."),
+    ("featured", "featured.jpg", "Featured business", "Put your business first, all week.", "businesses.html",
+     "\u2B50 Want more neighbors to find your business?",
+     "Our Featured business spot puts you first in the front page's Local Business shelf and at the top of the Businesses page, "
+     "marked Sponsored. It's $25 a week.\n\n\U0001F4E7 Email hello@sunnymansfield.com to book a week. "
+     "Need a logo or photos for it? We can help with that too."),
+]
+
+
+def services_pick(day):
+    return SERVICES_POSTS[(day.toordinal() - 739957) % len(SERVICES_POSTS)]  # 739957 = Dec 7 2026, so the website post goes first
 SERIES_ASKS = {
     "pets": ("Adopted a shelter dog?", "Adopted a dog from the Richland County Dog Shelter? We'd love to share your adoption story. Send us a photo and a few lines about how they're doing."),
 }
@@ -1254,8 +1281,8 @@ def series_pick(pool, day, at):
 
 def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_day, note=print, homes=(), scent=None):
     """series.xml: daily posts for the Facebook Page: the shelter's dog of the day (with its photo) at 10 a.m.,
-    a home listed on the site at noon, Shop Local's scent of the day at 2 p.m., and every other day at 4 p.m. a flyer
-    inviting local online stores to be featured on Shop Local (Eastern). A series with nothing to share skips the day, and asks
+    a home listed on the site at noon, our own design services (and the Featured business spot) at 11 a.m., Shop Local's
+    scent of the day at 2 p.m., and every other day at 4 p.m. a flyer inviting local online stores to be featured on Shop Local (Eastern). A series with nothing to share skips the day, and asks
     people to send something in once a week instead. Like social.xml, each item's link is the framed image."""
     from datetime import datetime, timedelta
     from email.utils import format_datetime
@@ -1304,6 +1331,20 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
                     text = (f"🕯️ Scent of the day: {sc['name']}\n\n" + (f"{sc['note']}\n\n" if sc.get("note") else "")
                             + f"From {who}.\n{sc['options']}\n\n👉 Get it here: {fb_link(link, 'scent-of-the-day')}"
                             + f"\nA new scent every day on Shop Local: {fb_link(f'{site}/shop.html', 'scent-of-the-day')}")
+                elif key == "services":
+                    sk, img, sl, head, pg, lead, body = services_pick(day)
+                    try:
+                        photo = Image.open(HERE / "assets" / "services" / img)
+                    except OSError:
+                        note(f"Series feed: services image {img} is missing, so no services post on {day}")
+                        continue
+                    im = photo_post({"title": head, "source": "Ofgeneration LLC"}, f"{label} \u00b7 {sl}", photo, credit)
+                    title, link = f"{sl}: {head}", f"{site}/{pg}"
+                    more = f"{site}/design.html"
+                    text = (f"{lead}\n\n{body}\n\n\U0001F449 {dict(featured='Book it', website='Free look at your site and a quote').get(sk, 'Get a free quote')}: "
+                            f"{fb_link(link, 'services-' + sk)}"
+                            + (f"\nWebsites, logos and social graphics: {fb_link(more, 'services-' + sk)}" if pg != "design.html" else "")
+                            + "\n\nKnow a local business that could use a hand? Tag them or share this post!")
                 elif key == "shopcall":
                     if day.toordinal() % 2:
                         continue  # every other day
@@ -1343,7 +1384,7 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
         items.sort(key=lambda x: x[0], reverse=True)
         (Path(out) / "series.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>{e(cfg['site_name'])} daily series</title><link>{e(site)}/</link>
-<description>Dog of the day, home of the day, scent of the day and Shop Local invites, ready for Facebook</description>
+<description>Dog of the day, home of the day, our design services, scent of the day and Shop Local invites, ready for Facebook</description>
 {"".join(x for _, x in items)}
 </channel></rss>""")
         note(f"Series feed: {len(items)} posts in the last 3 days")
