@@ -1216,7 +1216,7 @@ SHOPCALL_EMAIL = "hello@sunnymansfield.com"
 # First day each newer slot may post. series.xml looks back 3 days so a missed run still posts, and an RSS Zap
 # posts every item it hasn't seen, so without this a new slot's first build would post the 2 days before launch too.
 SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02", "services": "2026-12-07"}
-# 11 a.m. services post: one of these a day, in turn. Each image shows our own work (assets/services/): Sunny Mansfield and Drop Table.
+# 11 a.m. services post: one of these a day, in turn. Each image shows our own work (assets/services/): Sunny Mansfield, Drop Table, Tally and SPARK Digital.
 # (key, image, label on the image, headline, link page, opening line, middle of the caption)
 SERVICES_POSTS = [
     ("website", "website.jpg", "Website redesigns", "Customers check your website before they visit. Make it count.", "design.html",
@@ -1232,11 +1232,16 @@ SERVICES_POSTS = [
      "\U0001F4F1 Posting on Facebook and Instagram?",
      "We make profile pictures, cover photos, post templates and event flyers sized right for each platform, "
      "so your business looks its best every time you post.\n\nEvery graphic on the Sunny Mansfield Page is our work."),
-    ("droptable", "droptable.jpg", "Our work", "Drop Table: a whole world, built from scratch.", "design.html",
+    ("droptable", "droptable.jpg", "Our work", "Drop Table: a free coding course, built from scratch.", "design.html",
      "\U0001F45F Meet Drop Table, one of ours.",
-     "Drop Table is a free coding course from Ofgeneration LLC, told through Big Face, a kid working at a rare sneaker shop. "
-     "We made all of it: the characters, the book cover, the storefront scenes and the website.\n\n"
-     "Your business deserves that kind of look too. Logos, websites and graphics for Richland County businesses."),
+     "Drop Table is a free website that teaches coding through Big Face, a kid working shifts at a rare sneaker shop. "
+     "Ofgeneration LLC built the whole thing: the site, the story, the characters and the look, and it works great on a phone.\n\n"
+     "Your business deserves that kind of care too. Websites, logos and graphics for Richland County businesses."),
+    ("work", "work.jpg", "Our work", "Websites for teachers, students and small businesses.", "design.html",
+     "\U0001F6E0\uFE0F A few more websites we've built.",
+     "Tally, a grading helper for teachers, and SPARK Digital, a year-round platform for high school students. "
+     "Different audiences, different looks, each one designed to fit the people who use it.\n\n"
+     "Next could be yours. Ofgeneration LLC designs websites, logos and social graphics for Richland County businesses."),
     ("featured", "featured.jpg", "Featured business", "Put your business first, all week.", "businesses.html",
      "\u2B50 Want more neighbors to find your business?",
      "Our Featured business spot puts you first in the front page's Local Business shelf and at the top of the Businesses page, "
