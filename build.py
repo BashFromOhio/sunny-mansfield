@@ -7021,7 +7021,7 @@ def render_design(cfg, stories):
         reach.append(f'email <a class="link" href="mailto:{e(d["email"])}?subject=Design%20services">{e(d["email"])}</a>')
     if d["phone"]:
         reach.append(f'call <a class="link" href="tel:{e(re.sub(r"[^0-9+]", "", d["phone"]))}">{e(d["phone"])}</a>')
-    reach = f'<p class="note" style="text-align:center">Rather talk first? {" or ".join(reach).capitalize()}.</p>' if reach else ""
+    reach = f'<p class="note" style="text-align:center">Rather talk first? {(lambda t: t[:1].upper() + t[1:])(" or ".join(reach))}.</p>' if reach else ""
     note = f'<p class="note" style="text-align:center">{e(d["price_note"])}</p>' if d["price_note"] else ""
     inner = f"""{page_title("Look as good as you are", "Design services for local businesses", f"Websites, logos and social media graphics from {e(d['company'])}, the Mansfield company behind Sunny Mansfield. Built for Richland County businesses, at small-business prices.")}
 <section class="wrap"><p style="max-width:68ch;margin:0 auto 24px;font-size:16px;line-height:1.7;color:var(--text-2)">We see a lot of great local businesses whose websites don't do them justice: no hours, no address, a menu that's
