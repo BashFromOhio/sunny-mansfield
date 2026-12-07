@@ -27,6 +27,8 @@ jobs:
           BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}   # optional: live newsletter count on the admin Goals tab
       # This week's 15-second Facebook Reel from the most-read neighbor stories (never fails the build).
       - run: python3 tools/make_reel.py site
+      # Today's reel (growth plan automation 8): the day's top 5 neighbor stories, for Instagram (never fails the build).
+      - run: python3 tools/make_reel.py site --daily
       # Smoke tests: if the new build is broken, stop here and keep the last good site live (GitHub emails you).
       - run: pip install pytest && python3 -m pytest -q tests
         env: { SITE_DIR: site }
@@ -62,8 +64,26 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
+      # "You're featured" emails (growth plan automation 2): tells each person whose story was just approved that it's live,
+      # with share buttons. Only posts with a photo, once each. Dry run until the repo variable EMAIL_SENDING is "on".
+      - name: You're featured emails
+        if: github.event_name != 'push' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
+        run: python3 tools/featured_notify.py site
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
       # Health alert: fails (and GitHub emails you) when news goes stale or feeds break. Checked once an hour.
       - name: Site health
         if: github.event_name == 'schedule' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
         run: |
           if [ "$(date -u +%M)" -lt 15 ]; then python3 tools/health_check.py site; fi
+      # Instagram (growth plan automation 9): the daily 8 a.m. post and one reel a day from noon. Dry run until IG_POSTING is "on".
+      - name: Post to Instagram
+        if: always() && github.event_name != 'push' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
+        run: python3 tools/ig_post.py site
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_POSTING: ${{ vars.IG_POSTING }}

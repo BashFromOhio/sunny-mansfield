@@ -1930,9 +1930,10 @@ body{margin:0}
 .navbar .strip{border:0}
 .navbar .navgroup{flex-wrap:nowrap;justify-content:flex-start}
 .navbar .navgroup a,.navbar .navbtn{padding-inline:7.5px}
-/* the menu gets a wider band than the page so every section fits on one line on a laptop;
-   it stays centered, and only scrolls (with a soft fade at the edge) on small screens */
-.navbar .wrap.strip{max-width:1440px;justify-content:center;gap:10px}
+/* the menu lines up with the page column below it (five items, two icons and Submit news fit in 1200px);
+   it only scrolls (with a soft fade at the edge) on small screens */
+.navbar .wrap.strip{max-width:1200px;justify-content:center;gap:10px}
+@media (max-width:760px){.navbar .strip .navsaved,.navbar .strip .navsearch{width:36px}.navbar .wrap.strip{gap:0;padding-right:4px}}
 .navbar .navgroup{flex:0 1 auto;min-width:0}
 .navbar .navgroup>:first-child{margin-left:auto}.navbar .navgroup>:last-child{margin-right:auto}
 .navbar .navcta{flex:none}
@@ -2252,7 +2253,7 @@ PHOTO_FALLBACK = ("""document.addEventListener('error',ev=>{const i=ev.target;if
 # without publisher content or ones used mainly for navigation or forms, and reviewers count them as low-value.
 NO_AD_PAGES = {"submit.html", "birthdays.html", "shoutouts.html", "rules.html", "contact.html", "privacy.html", "terms.html", "link.html",
                "send-a-story.html", "write.html", "giveaway.html", "given.html", "connect.html", "advertise.html", "admin.html", "404.html",
-               "partners.html", "start.html", "search.html", "saved.html"}
+               "partners.html", "start.html", "search.html", "saved.html", "design.html"}
 
 
 def ads_allowed(url, index=True):
@@ -2304,6 +2305,10 @@ def visit_counter(cfg):
             "/bsky/.test(h)?'bluesky':/(^|\\.)(t\\.co|x\\.com|twitter\\.com)$/.test(r)?'x':/google\\./.test(h)?'google':/bing\\.|duckduckgo|yahoo\\./.test(h)?'other-search':"
             "/^push/.test(u)?'push':/beehiiv|newsletter|email/.test(h)?'newsletter':r&&r!==location.hostname?'other-sites':'direct';"
             "sessionStorage.setItem('sm-src',src);send('/_from/'+src)}"
+            # paid ads: one view per ad per page load, and every click (the monthly sponsor report counts these)
+            "const adv=()=>new Set([...document.querySelectorAll('[data-ad]')].map(a=>a.dataset.ad)).forEach(a=>send('/_ad/'+a+'/view'));"
+            "document.readyState==='loading'?document.addEventListener('DOMContentLoaded',adv):adv();"
+            "document.addEventListener('click',ev=>{const a=ev.target.closest('[data-ad]');if(a)send('/_ad/'+a.dataset.ad+'/click')},true);"
             "const k='sm-v:'+p;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');send(p)}catch(x){}})()</script>")
 
 
@@ -2419,7 +2424,7 @@ NAV = [("front", "Front page"),
        ("News", [("events.html", "Events"), ("sports.html", "Sports"), ("students.html", "Student Voices"), ("watch.html", "Watch Mansfield"), ("roundup/", "Sunny Roundup")]),
        ("shoutouts.html", "Shout-Outs"),
        ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
-                        ("free.html", "Free Stuff")]),
+                        ("free.html", "Free Stuff"), ("design.html", "Design Services")]),
        ("Community", [("celebrations.html", "Celebrations of Life"), ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
 NAV_ALIAS = {"roundup": "roundup/", "index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
@@ -3142,7 +3147,8 @@ def join_in(cfg):
     site = cfg["site_url"].rstrip("/")
     items = [("start.html", "Start here"), ("submit.html", "Share good news"), ("submit.html#flyer", "Post an event"),
              ("submit.html#job", "Post a job"), ("submit.html#free", "Give away free stuff"), ("shoutouts.html", "Shout-Outs"),
-             ("partners.html", "Become a Sunny Partner"), ("rules.html", "Join the team"), ("write.html", "Student writers")]
+             ("partners.html", "Become a Sunny Partner"), ("rules.html", "Join the team"), ("write.html", "Student writers"),
+             ("design.html", "Design for your business")]
     if ads_open(cfg):
         items.append(("advertise.html", "Advertise"))
     links = "".join(f'<a href="{e(site)}/{h}">{e(t)}</a>' for h, t in items)
@@ -3157,7 +3163,7 @@ def footer(cfg):
 Please read and support Richland Source, the Mansfield News Journal and our other local outlets.</p>
 <span class="caps">Updated {datetime.now(timezone.utc).strftime('%b %-d, %Y')}</span></div>
 {sponsor_strip(cfg)}
-<div class="wrap credit"><span class="script">Made in Mansfield</span> <span>by Ofgeneration LLC</span>
+<div class="wrap credit"><span class="script">Made in Mansfield</span> <span>by <a href="{e(site)}/design.html">Ofgeneration LLC</a></span>
 {follow_links(cfg)}{push.footer_button(cfg)}<nav class="legal towns">Good news in {" ".join(f'<a href="{e(town_url(cfg, t))}">{e(t)}</a>' for t, _ in TOWNS)}</nav>
 {join_in(cfg)}
 <nav class="legal"><a href="{e(site)}/about.html">About</a><a href="{e(site)}/contact.html">Contact</a><a href="{e(site)}/privacy.html">Privacy</a><a href="{e(site)}/terms.html">Terms</a><a href="{e(site)}/rules.html#rules">Sunny rules</a><a href="{e(site)}/link.html">Link to us</a><a href="{e(report_link(cfg))}">Report or remove a post</a></nav>
@@ -3614,6 +3620,16 @@ def ads_for(cfg, spot, section=None):
             and (not a.get("until") or a["until"] >= today) and (not section or a.get("section") == section)]
 
 
+def ad_key(a, spot=None):
+    """How a paid ad counts its own views and clicks: "/_ad/<spot>/<name>/view" and ".../click" rows in page_views
+    (tools/sponsor_report.py reads them for the monthly sponsor report)."""
+    return f'{a.get("spot") or spot or "A2"}/{slug(a.get("name") or "ad")[:60]}'
+
+
+def ad_attr(a, spot=None):
+    return f' data-ad="{e(ad_key(a, spot))}"'
+
+
 def banner(cfg, spot, i=0):
     """A wide ad, or a branded "Advertise here" placeholder until one is sold."""
     site = cfg["site_url"].rstrip("/")
@@ -3622,7 +3638,7 @@ def banner(cfg, spot, i=0):
         a = ads[i % len(ads)]
         small = f'<source media="(max-width:600px)" srcset="{e(a["image_mobile"])}">' if a.get("image_mobile") else ""
         return (f'<aside class="wrap adrow" aria-label="Advertisement"><span class="caps adlabel">Advertisement</span>'
-                f'<a class="adbanner" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+                f'<a class="adbanner" href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, spot)}>'
                 f'<picture>{small}<img src="{e(a["image"])}" alt="{e(a.get("alt") or a["name"])}" loading="lazy"></picture></a></aside>')
     if not ads_open(cfg):
         return promo_banner(cfg, spot) if spot in PROMO else ""
@@ -3638,7 +3654,7 @@ def sponsor_tag(cfg, section, site):
     if ads:
         a = ads[0]
         mark = f'<img src="{e(a["image"])}" alt="{e(a["name"])}">' if a.get("image") else e(a["name"])
-        return (f'<a class="sponsortag" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+        return (f'<a class="sponsortag" href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, "A3")}>'
                 f'<span class="caps">Presented by</span>{mark}</a>')
     if not ads_open(cfg):
         return ""
@@ -3713,7 +3729,7 @@ def ad_card(cfg, ad=None, spot="A2", i=0):
     site = cfg["site_url"].rstrip("/")
     if ad:
         text = f'<span class="dek">{e(ad["text"])}</span>' if ad.get("text") else ""
-        return (f'<a class="slide ad" href="{e(ad["link"])}" target="_blank" rel="noopener sponsored">'
+        return (f'<a class="slide ad" href="{e(ad["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(ad, spot)}>'
                 f'<span class="photo"><img src="{e(ad["image"])}" alt="{e(ad["name"])}" loading="lazy"></span>'
                 f'<span class="caps sponsor">Sponsor</span><span class="hed">{e(ad["name"])}</span>'
                 f'{text}</a>')
@@ -3734,12 +3750,12 @@ def featured_card(cfg, slide=True):
     if ads:
         a = ads[(eastern().date().toordinal()) % len(ads)]  # two sponsors in the same week take turns by day
         if not slide:  # on the Businesses page it sits in the card grid, so it's a regular card
-            link = f'href="{e(a["link"])}" target="_blank" rel="noopener sponsored"'
+            link = f'href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, "A8")}'
             return (f'<article class="card featured"><a class="photo" {link} tabindex="-1" aria-hidden="true"><img src="{e(a["image"])}" '
                     f'alt="{e(a["name"])}" loading="lazy"></a><span class="caps kicker">Featured business · Sponsored</span>'
                     f'<h3 class="hed"><a {link}>{e(a["name"])}</a></h3>' + (f'<p class="dek">{e(a["text"])}</p>' if a.get("text") else "") + "</article>")
         text = f'<span class="dek">{e(a["text"])}</span>' if a.get("text") else ""
-        return (f'<a class="{cls}" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+        return (f'<a class="{cls}" href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, "A8")}>'
                 f'<span class="photo"><img src="{e(a["image"])}" alt="{e(a["name"])}" loading="lazy"></span>'
                 f'<span class="caps sponsor">Featured business · Sponsored</span><span class="hed">{e(a["name"])}</span>{text}</a>')
     if not ads_open(cfg):
@@ -4391,7 +4407,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
         if k == "good" and lives:  # Celebrations of Life right under Good News
             rails.append(("life", rail("Celebrations of Life", "".join(slide(cfg, s) for s in lives[:12]),
                                        f'<a class="link" href="{e(site)}/celebrations.html">See all</a>', kind="sec life")))
-    ev_ad = (f'<a class="slide flyer evad" href="{e(events_ad[0]["link"])}" target="_blank" rel="noopener sponsored"><span class="flyer-img">'
+    ev_ad = (f'<a class="slide flyer evad" href="{e(events_ad[0]["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(events_ad[0], "A6")}><span class="flyer-img">'
              f'<img src="{e(events_ad[0]["image"])}" alt="{e(events_ad[0]["name"])}" loading="lazy"></span><span class="caps sponsor">Sponsor</span>'
              f'<span class="hed">{e(events_ad[0]["name"])}</span></a>') if events_ad else (
         f'<a class="slide flyer add evad" href="{e(site)}/advertise.html#spots"><span class="flyer-img"><span class="script">Advertise<br>here!</span></span>'
@@ -6270,6 +6286,10 @@ def town_items(name, stories, businesses, funds):
     return good, shops, causes
 
 
+# A town page with only a story or two and no shops or causes is thin; it stays out of search (and ads) until it fills up.
+MIN_TOWN_STORIES = 3
+
+
 def render_town(cfg, name, about, stories, businesses, funds):
     site = cfg["site_url"].rstrip("/")
     good, shops, causes = town_items(name, stories, businesses, funds)
@@ -6292,7 +6312,7 @@ def render_town(cfg, name, about, stories, businesses, funds):
              "isPartOf": {"@id": f"{site}/#site"}},
             breadcrumbs([("Sunny Mansfield", f"{site}/"), (f"Good news in {name}", town_url(cfg, name))])]
     return shell(cfg, f"Good News in {name}, Ohio · {cfg['site_name']}", desc, town_url(cfg, name), inner, stories,
-                 data=data, index=bool(good or shops or causes))
+                 data=data, index=len(good) >= MIN_TOWN_STORIES or bool(shops or causes))
 
 
 def event_data(cfg, f):
@@ -6965,6 +6985,82 @@ def render_advertise(cfg, stories):
                  f"{site}/advertise.html", inner, stories, extra=form_script(cfg))
 
 
+# ---------- Design services from Ofgeneration LLC, the company that publishes Sunny Mansfield ----------
+# Prices and contact details live in config.json "design_services". A blank price shows "Custom quote",
+# so the page never shows a made-up number. Inquiries land in the admin Ads tab as "Design inquiry: <business>".
+DESIGN_SERVICES = [
+    {"key": "website", "name": "Website redesign", "pick": True,
+     "best": "For businesses whose site is out of date, hard to use on a phone, or missing the basics.",
+     "gets": ["A fast site that works on phones first", "Hours, address, map, phone and menu where people look for them",
+              "Online ordering or a shop when you need one (Shopify, Square and more)",
+              "Set up so Google can find you: titles, descriptions and photo alt text",
+              "Your own social links, photos and story, not template filler"]},
+    {"key": "branding", "name": "Logo and branding",
+     "best": "For new businesses, or ones ready for a fresh look.",
+     "gets": ["A logo in full color, one color and reversed", "Colors and fonts that work together",
+              "Files for signs, shirts, menus and the web", "A one-page brand guide so everything matches"]},
+    {"key": "social", "name": "Social media graphics",
+     "best": "For businesses that post on Facebook and Instagram and want to look sharp doing it.",
+     "gets": ["Profile picture and cover photo sized for each platform", "Post and story templates you can reuse",
+              "Graphics for specials, events and holidays", "Flyers that look good printed or posted"]},
+]
+DESIGN_STEPS = [
+    ("Tell us what you need.", "Fill in the form below. It takes two minutes."),
+    ("We take a look.", "We review your current site and social pages and get back to you within two business days with ideas and a price."),
+    ("We build it together.", "You see drafts along the way, and nothing goes live until you say it's right."),
+    ("You own it.", "Your files, your domain and your accounts stay yours."),
+]
+
+
+def design_cfg(cfg):
+    d = cfg.get("design_services") or {}
+    return {"company": d.get("company") or "Ofgeneration LLC", "email": d.get("email") or "", "phone": d.get("phone") or "",
+            "prices": d.get("prices") or {}, "price_note": d.get("price_note") or ""}
+
+
+def render_design(cfg, stories):
+    site = cfg["site_url"].rstrip("/")
+    d = design_cfg(cfg)
+    tiers = ""
+    for s in DESIGN_SERVICES:
+        price = (d["prices"].get(s["key"]) or "").strip()
+        cost = f'<p class="cost"><b>{e(price)}</b></p>' if price else '<p class="cost"><b style="font-size:24px">Custom quote</b></p>'
+        tiers += (f'<article class="tier{" pick" if s.get("pick") else ""}">'
+                  f'{"<span class=" + chr(34) + "caps picked" + chr(34) + ">Most asked for</span>" if s.get("pick") else ""}'
+                  f'<h3>{e(s["name"])}</h3>{cost}<p class="hint">{e(s["best"])}</p>'
+                  f'<ul>{"".join(f"<li>{e(g)}</li>" for g in s["gets"])}</ul>'
+                  f'<a class="btn{" solid" if s.get("pick") else ""} sm" href="#ask">Ask about {e(s["name"].lower())}</a></article>')
+    steps = "".join(f"<li><b>{e(t)}</b> {e(x)}</li>" for t, x in DESIGN_STEPS)
+    reach = []
+    if d["email"]:
+        reach.append(f'email <a class="link" href="mailto:{e(d["email"])}?subject=Design%20services">{e(d["email"])}</a>')
+    if d["phone"]:
+        reach.append(f'call <a class="link" href="tel:{e(re.sub(r"[^0-9+]", "", d["phone"]))}">{e(d["phone"])}</a>')
+    reach = f'<p class="note" style="text-align:center">Rather talk first? {(lambda t: t[:1].upper() + t[1:])(" or ".join(reach))}.</p>' if reach else ""
+    note = f'<p class="note" style="text-align:center">{e(d["price_note"])}</p>' if d["price_note"] else ""
+    inner = f"""{page_title("Look as good as you are", "Design services for local businesses", f"Websites, logos and social media graphics from {e(d['company'])}, the Mansfield company behind Sunny Mansfield. Built for Richland County businesses, at small-business prices.")}
+<section class="wrap"><p style="max-width:68ch;margin:0 auto 24px;font-size:16px;line-height:1.7;color:var(--text-2)">We see a lot of great local businesses whose websites don't do them justice: no hours, no address, a menu that's
+hard to find, or photos that won't load on a phone. Customers check your site before they visit. We'll help it say what makes you worth the trip.
+Sunny Mansfield itself is our work, from the logo to the site you're reading now.</p></section>
+<section class="wrap latest" id="services"><h2 class="label">What we do</h2><div class="tiers">{tiers}</div>{note}
+<div class="more-row"><a class="btn solid" href="#ask">Get a free look at your site</a></div></section>
+<section class="wrap latest" id="how"><h2 class="label">How it works</h2><ul class="reqs">{steps}</ul></section>
+<section class="wrap formbox" id="ask"><h2 class="label">Ask about design work</h2>{sunny_form(cfg, "design-form", "Advertise", [
+        field("business", "Business name", req=True),
+        field("name", "Your name", req=True),
+        field("email", "Email", "email", True),
+        field("contact", "Phone", "tel"),
+        field("link", "Current website or Facebook page", "url"),
+        field("interest", "What do you need?", "select", opts=[s["name"] for s in DESIGN_SERVICES] + ["More than one of these", "Not sure yet"], extra="Design service"),
+        field("budget", "Budget", "select", opts=["Under $500", "$500 to $1,500", "$1,500 to $5,000", "Over $5,000", "Not sure yet"], extra="Budget"),
+        field("when", "When do you need it?", "select", opts=["As soon as possible", "Within a month", "In the next few months", "Just exploring"], extra="Timeline"),
+        field("summary", "Tell us about your business", "textarea", hint="What you sell, what you like or don't like about your current look, and anything you've seen that you love."),
+    ], "Send", title_tpl="Design inquiry: {business}")}{reach}</section>"""
+    return shell(cfg, f"Website, Logo and Social Media Design in Mansfield, Ohio · {cfg['site_name']}",
+                 f"Website redesigns, logos and branding, and social media graphics for Mansfield and Richland County businesses, from {d['company']}.",
+                 f"{site}/design.html", inner, stories, extra=form_script(cfg))
+
+
 # ---------- Admin "Goals" tab: where the site stands against the $75K-a-month goal ----------
 # Rough planning numbers, not measurements. Replace them with real ones as they come in
 # (AdSense shows your real RPM once it's approved). Everything live on the tab comes from the database.
@@ -7536,10 +7632,53 @@ def story_towns(s):
     return [t for t in picked if t != "Mansfield"] + (["Mansfield"] if "Mansfield" in picked else [])
 
 
+# A neighbor's post shorter than this stays out of search and carries no ads. AdSense reviewers flag a site for
+# "low value content" when many ad pages hold only a sentence or two, so short posts still show, just quietly.
+MIN_INDEX_WORDS = 120
+
+
+def post_word_count(s):
+    """How many words of the post's own text the story page shows (its write-up, or its summary when it has none)."""
+    text = " ".join(s.get("body") or []) if s.get("body") else (s.get("summary") or "")
+    return len(re.findall(r"[\w'’-]+", text))
+
+
+# The quality standard (Bash, Dec 2026): nothing goes on the site without a real photo and a proper write-up, whoever
+# posted it. No line-drawing stand-ins. The database (quality_problem() in supabase/schema.sql) won't approve a post
+# that misses it; this is the second lock, for anything approved before the rule or pasted in by an editor.
+MIN_POST_WORDS = 50   # a neighbor post, story or business spotlight: a real paragraph, not a line or two
+MIN_LINK_WORDS = 15   # an editor-pasted link: the article's own summary, more than just its name
+
+
+def word_count(text):
+    return len(re.findall(r"[\w'’-]+", text or ""))
+
+
+def meets_standard(s):
+    """True if a story can show: a photo, and enough words for its kind (feed stories link out to the full article)."""
+    if not s.get("image"):
+        return False
+    if s.get("community"):
+        return post_word_count(s) >= MIN_POST_WORDS
+    if s.get("picked"):
+        return word_count(s.get("summary")) >= MIN_LINK_WORDS
+    return True
+
+
+def enforce_standard(stories, spotlights):
+    """Leave out the stories and business spotlights that miss the quality standard, and say which ones."""
+    keep = [s for s in stories if meets_standard(s)]
+    spots = [b for b in spotlights if b.get("image") and word_count(b.get("what")) >= MIN_POST_WORDS]
+    for x in [s for s in stories if s not in keep] + [b for b in spotlights if b not in spots]:
+        if x.get("community") or x.get("picked"):
+            note(f"Left out (needs a photo and a fuller write-up): {x.get('title') or x.get('name')}")
+    return keep, spots
+
+
 def indexable(s):
-    """Only neighbors' own posts go to search engines. Pages that summarize another outlet's story stay out of the
-    index, so Google sees original reporting here and sends people to the outlet for theirs."""
-    return bool(s.get("community"))
+    """Only neighbors' own posts with real substance go to search engines. Pages that summarize another outlet's story
+    stay out of the index, so Google sees original reporting here and sends people to the outlet for theirs."""
+    return bool(s.get("community")) and post_word_count(s) >= MIN_INDEX_WORDS
 
 
 def town_links(cfg, s):
@@ -7780,7 +7919,7 @@ def merge_community(cfg, stories, community):
 PAGES = [("", "daily", "1.0"), ("events.html", "daily", "0.9"), ("sports.html", "daily", "0.8"), ("students.html", "daily", "0.7"), ("write.html", "monthly", "0.5"), ("send-a-story.html", "monthly", "0.4"), ("pets.html", "daily", "0.8"), ("businesses.html", "weekly", "0.8"), ("shop.html", "daily", "0.8"),
          ("fundraisers.html", "daily", "0.7"), ("free.html", "daily", "0.6"), ("jobs.html", "daily", "0.7"), ("homes.html", "daily", "0.7"), ("watch.html", "daily", "0.7"),
          ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("celebrations.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
-         ("advertise.html", "monthly", "0.4"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
+         ("advertise.html", "monthly", "0.4"), ("design.html", "monthly", "0.5"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
 
 
 AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot",
@@ -7989,6 +8128,8 @@ def main():
     stories = add_links(cfg, stories, got["links"], args.sample)
     stories = merge_community(cfg, stories, got["stories"])
     stories = drop_feed_duplicates(drop_hidden(stories, got["hidden"]))
+    if not args.sample:  # the made-up preview posts are short on purpose; the live site always holds to the standard
+        stories, got["spotlights"] = enforce_standard(stories, got["spotlights"])
     for x in stories + got["listings"] + got["flyers"]:
         x["title"] = headline_style(x["title"])
     series, series_extra = collect_series(cfg, stories, args.sample)
@@ -8120,6 +8261,7 @@ def main():
         (out / "homes" / f"{h['id']}.html").write_text(rebase(render_home_page(cfg, h, stories)))
     (out / "404.html").write_text(rebase(render_not_found(cfg, stories)))
     (out / "advertise.html").write_text(rebase(render_advertise(cfg, stories) if ads_open(cfg) else render_ads_soon(cfg, stories)))
+    (out / "design.html").write_text(rebase(render_design(cfg, stories)))
     (out / "admin.html").write_text(rebase((render_admin(cfg, stories, pinned(stories, got["headlines"])))))
     (out / "town").mkdir(exist_ok=True)
     live_towns = []

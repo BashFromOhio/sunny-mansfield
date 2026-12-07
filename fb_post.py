@@ -127,16 +127,18 @@ def main(folder):
             print(f"  would post [{i['feed']}] {i['title'][:80]}")
         return 0
     seen = recent_keys(page, token, now)
-    posted, failed = 0, 0
+    posted, failed, already, would = 0, 0, 0, []
     for i in items:
         if key(i["text"]) in seen:
             print(f"  already on the Page: [{i['feed']}] {i['title'][:80]}")
+            already += 1
             continue
         if posted >= MAX_PER_RUN:
             print(f"  later (limit {MAX_PER_RUN} a run): [{i['feed']}] {i['title'][:80]}")
             continue
         if not live:
             print(f"  would post ({i['kind']}) [{i['feed']}] {i['title'][:80]}")
+            would.append(f"[{i['feed']}] {i['title'][:50]}")
             posted += 1
             continue
         try:
@@ -151,6 +153,9 @@ def main(folder):
         except Exception as x:  # keep going with the rest; the run fails at the end so GitHub emails the owner
             print(f"! couldn't post [{i['feed']}] {i['title'][:80]}: {x}")
             failed += 1
+    print(f"::notice::Facebook posting ({'live' if live else 'dry run'}): {len(items)} due, {already} already on the Page, "
+          f"{posted} {'posted' if live else 'would post'}, {failed} failed"
+          + (f". Would post: {'; '.join(would)[:300]}" if would else ""))
     return 1 if failed else 0
 
 

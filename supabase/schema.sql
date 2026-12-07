@@ -55,7 +55,26 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from admins where lower(email) = public.confirmed_email());
 $$;
 
+-- Quality standard (Bash, Dec 2026): a story, business listing or neighbor post needs a real photo and a proper
+-- write-up (at least 50 words) before it can be approved, whoever sent it: editors, verified senders and admins too.
+-- Returns why a post falls short, or null when it's fine. Listings that aren't stories (jobs, homes, free stuff,
+-- flyers, birthdays, shout-outs, fundraisers) and editor tools (links, brackets, headlines, removals) are left out:
+-- pasted links get their photo from the article, and the site build drops any that come without one.
+create or replace function public.quality_problem(p_section text, p_summary text, p_photo text, p_link text) returns text
+language sql immutable set search_path = public as $$
+  select case
+    when p_section in ('Join the team', 'Advertise', 'Fundraiser', 'Job', 'Home for Rent or Sale', 'Birthday', 'Bracket',
+                       'Headline', 'Link', 'Hide', 'Shout-Out', 'Free Stuff', 'Buy & Sell', 'Event Flyer') then null
+    when coalesce(p_photo, '') !~* 'https?://\S+' and coalesce(p_link, '') !~* '^https?://(www\.|m\.)?(youtube\.com|youtu\.be)/'
+      then 'Needs a real photo before it can go on the site.'
+    when coalesce(array_length(regexp_split_to_array(btrim(coalesce(p_summary, '')), '\s+'), 1), 0) < 50
+         or btrim(coalesce(p_summary, '')) = ''
+      then 'Needs a fuller write-up (at least 50 words) before it can go on the site.'
+  end;
+$$;
+
 -- New posts always start in review, unless the sender is signed in with a confirmed email on the verified list.
+-- Their posts also wait when they miss the quality standard above (no photo, or under 50 words).
 -- Team applications, ad inquiries, fundraisers, jobs, birthday shout-outs, brackets, headline picks, pasted links
 -- and story removals (Hide) always wait for an admin.
 create or replace function public.on_submit() returns trigger
@@ -73,7 +92,8 @@ begin
     new.email := signed_in;  -- a signed-in sender can't claim someone else's address
     if new.section not in ('Join the team', 'Advertise', 'Fundraiser', 'Job', 'Home for Rent or Sale', 'Birthday', 'Bracket', 'Headline', 'Link', 'Hide')
        and confirmed = signed_in
-       and exists (select 1 from verified where lower(email) = confirmed) then
+       and exists (select 1 from verified where lower(email) = confirmed)
+       and public.quality_problem(new.section, new.summary, new.photo_url, new.link) is null then  -- short or photo-less posts wait for an editor
       new.status := 'approved';
       new.reviewed_at := now();
       new.reviewed_by := 'verified';
@@ -84,6 +104,24 @@ end $$;
 drop trigger if exists submissions_on_submit on public.submissions;
 create trigger submissions_on_submit before insert on public.submissions
   for each row execute function public.on_submit();
+
+-- Nobody can approve a post that misses the quality standard, from the admin page or straight from SQL.
+-- It also stops an approved post from being edited down to no photo or a line or two.
+create or replace function public.on_approve() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  problem text := public.quality_problem(new.section, new.summary, new.photo_url, new.link);
+begin
+  if new.status = 'approved' and problem is not null
+     and (old.status is distinct from 'approved' or old.summary is distinct from new.summary
+          or old.photo_url is distinct from new.photo_url or old.section is distinct from new.section) then
+    raise exception 'Can''t approve "%": %', left(new.title, 80), problem using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+drop trigger if exists submissions_on_approve on public.submissions;
+create trigger submissions_on_approve before update on public.submissions
+  for each row execute function public.on_approve();
 
 alter table public.submissions enable row level security;
 alter table public.admins enable row level security;

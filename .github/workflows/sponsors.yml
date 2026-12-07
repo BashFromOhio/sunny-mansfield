@@ -1,0 +1,44 @@
+name: Sponsor reminders and reports
+# Growth plan automations 5 and 6 (tools/sponsors.py). Every day about 9 a.m. Eastern: renewal reminders 7 days before an
+# ad's "until" date, a heads-up to Bash on the last day, and ended ads move to "ads_ended" in config.json.
+# On the 1st of the month it also emails each sponsor last month's views and clicks, with a summary to Bash.
+# Emails are a dry run until the repo variable EMAIL_SENDING is "on".
+on:
+  schedule:
+    - cron: "10 14 * * *"
+  workflow_dispatch:
+    inputs:
+      job: { description: "remind or report", default: remind }
+permissions:
+  contents: write
+concurrency: { group: sponsors, cancel-in-progress: false }
+jobs:
+  sponsors:
+    runs-on: ubuntu-latest
+    env:
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SPONSOR_CONTACTS: ${{ secrets.SPONSOR_CONTACTS }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
+      OWNER_EMAIL: ${{ vars.OWNER_EMAIL || secrets.OWNER_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Renewal reminders
+        if: github.event_name == 'schedule' || inputs.job == 'remind'
+        run: python3 tools/sponsors.py remind
+      - name: Monthly results report
+        if: github.event_name == 'schedule' || inputs.job == 'report'
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(TZ=America/New_York date +%d)" != "01" ]; then
+            echo "Not the 1st of the month."; exit 0; fi
+          python3 tools/sponsors.py report
+      - name: Save ended ads
+        run: |
+          git diff --quiet config.json && { echo "No ads ended."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Sponsors: move ended ads to ads_ended"
+          git pull --rebase -q && git push
