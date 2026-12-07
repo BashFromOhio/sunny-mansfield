@@ -62,6 +62,15 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
+      # "You're featured" emails (growth plan automation 2): tells each person whose story was just approved that it's live,
+      # with share buttons. Only posts with a photo, once each. Dry run until the repo variable EMAIL_SENDING is "on".
+      - name: You're featured emails
+        if: github.event_name != 'push' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
+        run: python3 tools/featured_notify.py site
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
       # Health alert: fails (and GitHub emails you) when news goes stale or feeds break. Checked once an hour.
       - name: Site health
         if: github.event_name == 'schedule' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')

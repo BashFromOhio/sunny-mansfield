@@ -2304,6 +2304,10 @@ def visit_counter(cfg):
             "/bsky/.test(h)?'bluesky':/(^|\\.)(t\\.co|x\\.com|twitter\\.com)$/.test(r)?'x':/google\\./.test(h)?'google':/bing\\.|duckduckgo|yahoo\\./.test(h)?'other-search':"
             "/^push/.test(u)?'push':/beehiiv|newsletter|email/.test(h)?'newsletter':r&&r!==location.hostname?'other-sites':'direct';"
             "sessionStorage.setItem('sm-src',src);send('/_from/'+src)}"
+            # paid ads: one view per ad per page load, and every click (the monthly sponsor report counts these)
+            "const adv=()=>new Set([...document.querySelectorAll('[data-ad]')].map(a=>a.dataset.ad)).forEach(a=>send('/_ad/'+a+'/view'));"
+            "document.readyState==='loading'?document.addEventListener('DOMContentLoaded',adv):adv();"
+            "document.addEventListener('click',ev=>{const a=ev.target.closest('[data-ad]');if(a)send('/_ad/'+a.dataset.ad+'/click')},true);"
             "const k='sm-v:'+p;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');send(p)}catch(x){}})()</script>")
 
 
@@ -3615,6 +3619,16 @@ def ads_for(cfg, spot, section=None):
             and (not a.get("until") or a["until"] >= today) and (not section or a.get("section") == section)]
 
 
+def ad_key(a, spot=None):
+    """How a paid ad counts its own views and clicks: "/_ad/<spot>/<name>/view" and ".../click" rows in page_views
+    (tools/sponsor_report.py reads them for the monthly sponsor report)."""
+    return f'{a.get("spot") or spot or "A2"}/{slug(a.get("name") or "ad")[:60]}'
+
+
+def ad_attr(a, spot=None):
+    return f' data-ad="{e(ad_key(a, spot))}"'
+
+
 def banner(cfg, spot, i=0):
     """A wide ad, or a branded "Advertise here" placeholder until one is sold."""
     site = cfg["site_url"].rstrip("/")
@@ -3623,7 +3637,7 @@ def banner(cfg, spot, i=0):
         a = ads[i % len(ads)]
         small = f'<source media="(max-width:600px)" srcset="{e(a["image_mobile"])}">' if a.get("image_mobile") else ""
         return (f'<aside class="wrap adrow" aria-label="Advertisement"><span class="caps adlabel">Advertisement</span>'
-                f'<a class="adbanner" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+                f'<a class="adbanner" href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, spot)}>'
                 f'<picture>{small}<img src="{e(a["image"])}" alt="{e(a.get("alt") or a["name"])}" loading="lazy"></picture></a></aside>')
     if not ads_open(cfg):
         return promo_banner(cfg, spot) if spot in PROMO else ""
@@ -3639,7 +3653,7 @@ def sponsor_tag(cfg, section, site):
     if ads:
         a = ads[0]
         mark = f'<img src="{e(a["image"])}" alt="{e(a["name"])}">' if a.get("image") else e(a["name"])
-        return (f'<a class="sponsortag" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+        return (f'<a class="sponsortag" href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, "A3")}>'
                 f'<span class="caps">Presented by</span>{mark}</a>')
     if not ads_open(cfg):
         return ""
@@ -3714,7 +3728,7 @@ def ad_card(cfg, ad=None, spot="A2", i=0):
     site = cfg["site_url"].rstrip("/")
     if ad:
         text = f'<span class="dek">{e(ad["text"])}</span>' if ad.get("text") else ""
-        return (f'<a class="slide ad" href="{e(ad["link"])}" target="_blank" rel="noopener sponsored">'
+        return (f'<a class="slide ad" href="{e(ad["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(ad, spot)}>'
                 f'<span class="photo"><img src="{e(ad["image"])}" alt="{e(ad["name"])}" loading="lazy"></span>'
                 f'<span class="caps sponsor">Sponsor</span><span class="hed">{e(ad["name"])}</span>'
                 f'{text}</a>')
@@ -3735,12 +3749,12 @@ def featured_card(cfg, slide=True):
     if ads:
         a = ads[(eastern().date().toordinal()) % len(ads)]  # two sponsors in the same week take turns by day
         if not slide:  # on the Businesses page it sits in the card grid, so it's a regular card
-            link = f'href="{e(a["link"])}" target="_blank" rel="noopener sponsored"'
+            link = f'href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, "A8")}'
             return (f'<article class="card featured"><a class="photo" {link} tabindex="-1" aria-hidden="true"><img src="{e(a["image"])}" '
                     f'alt="{e(a["name"])}" loading="lazy"></a><span class="caps kicker">Featured business · Sponsored</span>'
                     f'<h3 class="hed"><a {link}>{e(a["name"])}</a></h3>' + (f'<p class="dek">{e(a["text"])}</p>' if a.get("text") else "") + "</article>")
         text = f'<span class="dek">{e(a["text"])}</span>' if a.get("text") else ""
-        return (f'<a class="{cls}" href="{e(a["link"])}" target="_blank" rel="noopener sponsored">'
+        return (f'<a class="{cls}" href="{e(a["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(a, "A8")}>'
                 f'<span class="photo"><img src="{e(a["image"])}" alt="{e(a["name"])}" loading="lazy"></span>'
                 f'<span class="caps sponsor">Featured business · Sponsored</span><span class="hed">{e(a["name"])}</span>{text}</a>')
     if not ads_open(cfg):
@@ -4392,7 +4406,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
         if k == "good" and lives:  # Celebrations of Life right under Good News
             rails.append(("life", rail("Celebrations of Life", "".join(slide(cfg, s) for s in lives[:12]),
                                        f'<a class="link" href="{e(site)}/celebrations.html">See all</a>', kind="sec life")))
-    ev_ad = (f'<a class="slide flyer evad" href="{e(events_ad[0]["link"])}" target="_blank" rel="noopener sponsored"><span class="flyer-img">'
+    ev_ad = (f'<a class="slide flyer evad" href="{e(events_ad[0]["link"])}" target="_blank" rel="noopener sponsored"{ad_attr(events_ad[0], "A6")}><span class="flyer-img">'
              f'<img src="{e(events_ad[0]["image"])}" alt="{e(events_ad[0]["name"])}" loading="lazy"></span><span class="caps sponsor">Sponsor</span>'
              f'<span class="hed">{e(events_ad[0]["name"])}</span></a>') if events_ad else (
         f'<a class="slide flyer add evad" href="{e(site)}/advertise.html#spots"><span class="flyer-img"><span class="script">Advertise<br>here!</span></span>'
