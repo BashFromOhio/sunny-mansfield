@@ -2964,6 +2964,7 @@ def render_connect(cfg, stories):
     person in with their Sunny Mansfield password, show which app is asking, and approve or deny. See BACKEND.md, step 11."""
     site = cfg["site_url"].rstrip("/")
     conf = json.dumps({"url": cfg["supabase_url"].rstrip("/"), "key": cfg["supabase_anon_key"]})
+    muse = cfg["supabase_url"].rstrip("/") + "/functions/v1/muse"
     inner = f"""{page_title("Contributors", "Connect an app", "Let an AI assistant like Muse post stories to Sunny Mansfield for you.")}
 <section class="wrap admin">
 <div class="box" id="c-login" hidden><span class="caps kicker">Step 1</span><h2 class="hed">Sign in to Sunny Mansfield</h2>
@@ -2977,11 +2978,16 @@ them down. It can't see anyone else's posts or change your password. You can dis
 <p><button class="btn solid" type="button" id="c-yes">Allow</button> <button class="btn" type="button" id="c-no">Don't allow</button>
 <button class="textbtn" type="button" id="c-out">Not you? Sign out</button></p></div>
 <p class="formmsg" id="c-msg">Loading…</p>
+<div class="box" id="c-about"><span class="caps kicker">For Muse and other AI apps</span><h2 class="hed">The official Sunny Mansfield connector</h2>
+<p class="hint">Sunny Mansfield runs its own connector so contributors can post stories by asking an AI assistant like Muse. Its address is
+<b><code>{e(muse)}</code></b>. That address is Sunny Mansfield's own backend (Supabase), and this page is where you sign in to it.</p>
+<p class="hint">To add it in Muse, send this in a chat in your own words: "Add a custom connector called Sunny Mansfield, URL {e(muse)}, OAuth sign-in."
+Muse then opens this page so you can sign in and tap Allow.</p></div>
 <p class="hint">Only people Sunny Mansfield has set up can connect. Want to post stories? <a href="{e(site)}/contact.html">Get in touch</a>.</p>
 </section>"""
     script = f"""<script src="{SB_JS}"></script><script>(async()=>{{const C={conf};const sb=supabase.createClient(C.url,C.key);
 const $=i=>document.getElementById(i),msg=$('c-msg'),id=new URLSearchParams(location.search).get('authorization_id');
-if(!id||!/^[\w-]{{8,100}}$/.test(id)){{msg.textContent='Start from the app you are connecting (like Muse). This page opens by itself when it needs you.';return}}
+if(!id||!/^[\w-]{{8,100}}$/.test(id)){{msg.textContent='';return}}
 async function call(method,body){{const s=(await sb.auth.getSession()).data.session;const r=await fetch(C.url+'/auth/v1/oauth/authorizations/'+encodeURIComponent(id)+(body?'/consent':''),
  {{method,headers:{{apikey:C.key,Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'}},body:body?JSON.stringify(body):undefined}});
  const j=await r.json().catch(()=>({{}}));if(!r.ok)throw new Error(j.msg||j.message||j.error_description||('error '+r.status));return j}}
