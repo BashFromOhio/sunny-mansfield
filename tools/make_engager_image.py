@@ -1,6 +1,6 @@
 """Makes assets/social/top-engagers.jpg, the picture on the weekly top engagers thank-you post.
 
-The post itself is made and sent by the Zapier workflow "Weekly top engagers shout-out". Run once:
+The post itself is made and sent every Sunday by tools/fb_weekly_thanks.py (GitHub workflow "Facebook weekly thank-you"). Run once:
 python3 tools/make_engager_image.py
 """
 import math
