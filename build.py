@@ -7551,6 +7551,38 @@ def post_word_count(s):
     return len(re.findall(r"[\w'’-]+", text))
 
 
+# The quality standard (Bash, Dec 2026): nothing goes on the site without a real photo and a proper write-up, whoever
+# posted it. No line-drawing stand-ins. The database (quality_problem() in supabase/schema.sql) won't approve a post
+# that misses it; this is the second lock, for anything approved before the rule or pasted in by an editor.
+MIN_POST_WORDS = 50   # a neighbor post, story or business spotlight: a real paragraph, not a line or two
+MIN_LINK_WORDS = 15   # an editor-pasted link: the article's own summary, more than just its name
+
+
+def word_count(text):
+    return len(re.findall(r"[\w'’-]+", text or ""))
+
+
+def meets_standard(s):
+    """True if a story can show: a photo, and enough words for its kind (feed stories link out to the full article)."""
+    if not s.get("image"):
+        return False
+    if s.get("community"):
+        return post_word_count(s) >= MIN_POST_WORDS
+    if s.get("picked"):
+        return word_count(s.get("summary")) >= MIN_LINK_WORDS
+    return True
+
+
+def enforce_standard(stories, spotlights):
+    """Leave out the stories and business spotlights that miss the quality standard, and say which ones."""
+    keep = [s for s in stories if meets_standard(s)]
+    spots = [b for b in spotlights if b.get("image") and word_count(b.get("what")) >= MIN_POST_WORDS]
+    for x in [s for s in stories if s not in keep] + [b for b in spotlights if b not in spots]:
+        if x.get("community") or x.get("picked"):
+            note(f"Left out (needs a photo and a fuller write-up): {x.get('title') or x.get('name')}")
+    return keep, spots
+
+
 def indexable(s):
     """Only neighbors' own posts with real substance go to search engines. Pages that summarize another outlet's story
     stay out of the index, so Google sees original reporting here and sends people to the outlet for theirs."""
@@ -8003,6 +8035,8 @@ def main():
     stories = add_links(cfg, stories, got["links"], args.sample)
     stories = merge_community(cfg, stories, got["stories"])
     stories = drop_feed_duplicates(drop_hidden(stories, got["hidden"]))
+    if not args.sample:  # the made-up preview posts are short on purpose; the live site always holds to the standard
+        stories, got["spotlights"] = enforce_standard(stories, got["spotlights"])
     for x in stories + got["listings"] + got["flyers"]:
         x["title"] = headline_style(x["title"])
     series, series_extra = collect_series(cfg, stories, args.sample)

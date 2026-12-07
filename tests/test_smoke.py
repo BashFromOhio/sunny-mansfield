@@ -226,3 +226,19 @@ def test_other_mansfields_and_junk_sources_are_left_out():
     assert build.classify(story("Mansfield wins championship celebration", "Some Random Site")) is None
     assert build.classify(story("Mansfield wins championship celebration", "WMFD")) is not None
     assert build.classify(story("Mansfield, Ohio teen wins award", "Yahoo")) is not None
+
+
+def test_quality_standard_needs_photo_and_write_up():
+    """No story, pasted link or business spotlight shows without a real photo and a proper write-up (Dec 2026)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import build
+    long = " ".join(["word"] * build.MIN_POST_WORDS)
+    assert build.meets_standard({"community": True, "image": "https://x/p.jpg", "summary": long})
+    assert not build.meets_standard({"community": True, "image": None, "summary": long})
+    assert not build.meets_standard({"community": True, "image": "https://x/p.jpg", "summary": "The 101 Tea Company"})
+    assert not build.meets_standard({"picked": True, "image": None, "summary": long})
+    assert not build.meets_standard({"picked": True, "image": "https://x/p.jpg", "summary": "The 101 Tea Company"})
+    stories, spots = build.enforce_standard([], [{"name": "Tea", "what": "Tea.", "image": "https://x/p.jpg"},
+                                                 {"name": "Diner", "what": long, "image": "https://x/d.jpg"}])
+    assert [b["name"] for b in spots] == ["Diner"]
