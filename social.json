@@ -1,5 +1,5 @@
 {
-  "_how_to": "Written once a night by the GitHub workflow 'Count Facebook posts' (tools/fb_count_posts.py). facebook.days holds how many posts went out on the Sunny Mansfield Facebook Page each day (Eastern time). The admin Reach tab shows the last 30 days. Safe to edit by hand.",
+  "_how_to": "Written once a day by the Zapier workflow 'Count Facebook posts' (Facebook Pages > GitHub). facebook.days holds how many posts went out on the Sunny Mansfield Facebook Page each day (Eastern time). The admin Reach tab shows the last 30 days. Safe to edit by hand.",
   "facebook": {
     "updated": "2026-12-07",
     "days": {
@@ -20,7 +20,7 @@
       "2026-12-04": 10,
       "2026-12-05": 11,
       "2026-12-06": 15,
-      "2026-12-07": 6
+      "2026-12-07": 15
     }
   }
 }
