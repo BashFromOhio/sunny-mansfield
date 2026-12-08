@@ -1034,9 +1034,28 @@ def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, sect
 MILESTONES = [25000, 50000, 100000, 250000, 500000, 1000000]  # Bash: only thank people for really big numbers
 
 
+FB_MILESTONES = [200000, 250000, 500000, 1000000, 2500000, 5000000]   # Facebook Page views, last 28 days
+
+
+def short_number(n):
+    return f"{n // 1000000}M" if n >= 1000000 and n % 1000000 == 0 else (f"{n / 1000000:g}M" if n >= 1000000 else f"{n // 1000}K")
+
+
+def fb_milestone_images(folder, credit):
+    """Ready-made thank-you images for big Facebook view milestones (social/fb-milestone-<n>.jpg). They're only
+    published here; tools/fb_milestone.py posts one after Bash approves it with the FB_MILESTONE_OK variable."""
+    for m in FB_MILESTONES:
+        f = Path(folder) / f"fb-milestone-{m}.jpg"
+        if not f.exists():
+            title = ("200K views in our first month. And we're just getting started!" if m == 200000
+                     else f"{short_number(m)} views on Facebook. Thank you, Mansfield!")
+            text_post({"title": title, "source": ""}, "Sunny Mansfield", credit, "Thank you!").save(f, quality=86, optimize=True, progressive=False)
+
+
 def milestone_item(cfg, folder, credit, day, e, format_datetime, note=print):
     """A thank-you post when the 30-day page views pass a milestone. Its guid is fixed per milestone, so the
     Zapier RSS trigger posts each one only once, ever (even if the count dips and climbs back)."""
+    fb_milestone_images(folder, credit)
     total = cfg.get("reach_total30") or 0
     passed = [m for m in MILESTONES if total >= m]
     if not passed:
