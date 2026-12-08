@@ -1,6 +1,6 @@
 """Welcome email for new newsletter subscribers (new automation 4, Dec 2026).
 
-Every hour, reads the newest active subscribers from beehiiv and sends each one a short welcome from
+After every site refresh, reads the newest active subscribers from beehiiv and sends each one a short welcome from
 hello@sunnymansfield.com: what they'll get, the newest neighbor stories with photos, and how to send good news.
 Each person is welcomed once (Supabase table automation_log, key "welcome:<beehiiv subscription id>"; no email
 address is kept). Only people who subscribed in the last 2 days count, so switching it on never emails the whole list,
