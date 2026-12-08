@@ -3,6 +3,7 @@ name: Weekly scoreboard and follow invites
 #  - tools/scoreboard.py emails Bash this week's numbers against the month's targets (growth/targets.json) and saves them
 #    to growth/scoreboard.json for next week's comparison
 #  - tools/engager_list.py emails Bash the week's most-engaged Facebook posts to invite reactors from
+#  - tools/robot_report.py emails Bash what every automation did this week (also on the run's summary page)
 # Emails are a dry run until the repo variable EMAIL_SENDING is "on". "Run workflow" on the Actions tab runs it now.
 on:
   schedule:
@@ -10,6 +11,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
+  checks: read
 concurrency: { group: growth-weekly, cancel-in-progress: false }
 jobs:
   weekly:
@@ -23,6 +26,17 @@ jobs:
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
       OWNER_EMAIL: ${{ vars.OWNER_EMAIL || secrets.OWNER_EMAIL }}
+      # For the automation report: switches, and whether each secret is set (true/false only, never the value)
+      FB_POSTING: ${{ vars.FB_POSTING }}
+      IG_POSTING: ${{ vars.IG_POSTING }}
+      BEEHIIV_DRAFTS: ${{ vars.BEEHIIV_DRAFTS }}
+      HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
+      HAS_SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY != '' }}
+      HAS_SPONSOR_CONTACTS: ${{ secrets.SPONSOR_CONTACTS != '' }}
+      HAS_GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}
+      HAS_FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN != '' }}
+      HAS_BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY != '' }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,6 +47,9 @@ jobs:
       - name: Follow-invite list
         if: always()
         run: python3 tools/engager_list.py
+      - name: Automation report
+        if: always()
+        run: python3 tools/robot_report.py
       - name: Save this week's numbers
         if: always()
         run: |
