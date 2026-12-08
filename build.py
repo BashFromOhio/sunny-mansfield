@@ -36,6 +36,7 @@ from pathlib import Path
 
 import push  # web push alerts (push.py)
 import bestof  # Best of Mansfield voting page (bestof.py)
+import polls  # weekly community poll (polls.py, polls.json)
 
 HERE = Path(__file__).resolve().parent
 
@@ -2788,8 +2789,11 @@ def roundup_this_week(cfg, stories):
                           "summary": short(" ".join((s.get("summary") or "").split())), "image": img,
                           "community": bool(s.get("community")), "date": s["date"].date().isoformat()})
     counts = {k: sum(1 for s in week if s["section"] == k) for k, _ in ROUNDUP_SECTIONS}
-    return {"date": eastern().date().isoformat(), "total": len(week), "neighbors": sum(1 for s in week if s.get("community")),
-            "counts": {k: v for k, v in counts.items() if v}, "items": items}
+    out = {"date": eastern().date().isoformat(), "total": len(week), "neighbors": sum(1 for s in week if s.get("community")),
+           "counts": {k: v for k, v in counts.items() if v}, "items": items}
+    if (poll := polls.roundup_block(cfg.get("polls"), cfg.get("poll_results") or [])):
+        out["poll"] = poll  # the newsletter's "Weekly poll" block
+    return out
 
 
 def load_roundups():
@@ -4456,6 +4460,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 <main><h1 class="vh">{e(cfg['site_name'])}: good news from Mansfield and Richland County, Ohio</h1>{note}{ticker(news[:10])}{front}
 {f'<div class="wrap">{newsletter_inline(cfg)}</div>' if newsletter_inline(cfg) else ""}
 {birthday_rail(cfg, birthdays)}
+{polls.home_box(cfg, cfg.get("polls"), cfg.get("poll_results") or ())}
 {happy_tails_box(cfg, dogs)}
 {civic(cfg, businesses) if cfg.get("shop_local_shelf") else ""}
 <div id="shelves">{shelf_order(rails, "", events)}</div>
@@ -7974,6 +7979,8 @@ def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=
     urls = [(f"{site}/{p}", day(now), f, pr) for p, f, pr in PAGES if (p != "advertise.html" or ads_open(cfg)) and p not in thin]
     if giveaway_cfg(cfg):
         urls.append((f"{site}/giveaway.html", day(now), "weekly", "0.5"))
+    if polls.current(cfg.get("polls")):
+        urls.append((f"{site}/{polls.PAGE}", day(now), "weekly", "0.5"))
     urls += [(page_url(cfg, s), day(s["date"]), "weekly", "0.7") for s in stories if indexable(s)]
     urls += [(biz_url(cfg, b), day(now), "monthly", "0.6") for b in businesses if not b.get("sample")]
     urls += [(town_url(cfg, t), day(now), "daily", "0.8") for t in towns]
@@ -8148,6 +8155,8 @@ def main():
     for key in ("supabase_url", "supabase_anon_key"):
         cfg[key] = os.environ.get(key.upper()) or cfg.get(key, "")
     bestof.add_to_menu(cfg, NAV)  # "Best of Mansfield" in the Community menu while a contest is on
+    cfg["polls"], cfg["poll_results"] = polls.load(), polls.load_results()  # weekly poll (polls.json, polls/results/)
+    polls.add_to_menu(cfg["polls"], NAV)  # "Weekly Poll" in the Community menu
     # Sites served from a sub-folder (like user.github.io/sunny-mansfield) need it on local file paths.
     base = urllib.parse.urlparse(cfg["site_url"]).path.rstrip("/")
     rebase = lambda text: re.sub(r'(["(])/(assets|brand)/', rf"\1{base}/\2/", text)
@@ -8310,6 +8319,7 @@ def main():
     for page in thin:
         mark_thin(out / page)
     bestof.write(cfg, out, stories, shell, SB_JS, rebase)  # Best of Mansfield voting (config.json "best_of")
+    polls.write(cfg, cfg.get("polls"), cfg.get("poll_results") or [], out, stories, shell, SB_JS, rebase)  # poll.html
     (out / "saved.html").write_text(rebase(render_saved(cfg, stories)))  # saved stories and home town (the bookmark in the menu bar)
     (out / "search.html").write_text(rebase(render_search(cfg, stories)))  # the magnifying glass in the menu bar
     (out / "search.json").write_text(json.dumps(search_index(cfg, stories, flyers, businesses, got["jobs"]), ensure_ascii=False,

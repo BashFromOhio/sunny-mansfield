@@ -8,6 +8,8 @@ roundup already has a photo (no story is ever shown without one).
      beehiiv only allows its "Create post" API on paid plans (Pro and up). If BEEHIIV_DRAFTS isn't on, or beehiiv says no:
   2. It emails Bash the newsletter, ready to copy into a new beehiiv post.
 
+Weekly poll block: the roundup JSON's "poll" (this week's question and last week's top answer), when polls are on.
+
 Sponsor block: config.json "newsletter": {"sponsor": {"name", "link", "image", "text", "until"}} if one is sold, else the
 running Featured business (spot A8), else a short Shop Local note.
 
@@ -68,6 +70,13 @@ def build(cfg, r):
         src = f" <i>({escape(it['source'])})</i>" if it.get("source") else ""
         parts.append(f'<p><a href="{escape(link)}"><img src="{escape(it["image"])}" alt="" style="width:100%;max-width:560px;border-radius:8px"></a></p>'
                      f'<h3><a href="{escape(link)}">{escape(it["title"])}</a></h3><p>{escape(it.get("summary") or "")}{src}</p>')
+    pl = r.get("poll")  # the weekly community poll (polls.py): this week's question and last week's top answer
+    if pl and pl.get("q"):
+        last = pl.get("last")
+        parts.append("<hr><h2>Weekly poll</h2>"
+                     + (f"<p>In our last poll we asked <i>{escape(last['q'])}</i> and {last['total']} neighbors answered. "
+                        f"Top pick: <b>{escape(last['top'])}</b> ({last['pct']}%).</p>" if last else "")
+                     + f'<p><b>{escape(pl["q"])}</b> <a href="{escape(utm(pl["url"]))}">Vote in 5 seconds</a>, any time through Sunday, {date.fromisoformat(pl["closes"]):%B} {date.fromisoformat(pl["closes"]).day}.</p>')
     sp = sponsor(cfg, day)
     if sp:
         img = f'<p><a href="{escape(sp["link"])}"><img src="{escape(sp["image"])}" alt="{escape(sp["name"])}" style="width:100%;max-width:560px"></a></p>' if sp.get("image") else ""

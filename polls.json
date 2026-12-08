@@ -1,0 +1,82 @@
+{
+  "_how_to": "Weekly community poll (poll.html). A new question every Monday, voting closes Sunday at midnight (Mansfield time). Questions run in order from 'start' (a Monday) and start over after the last one. Edit or add questions any time: change only questions that haven't run yet, because the week number picks the question. 'other' adds a 'Something else' choice with a box; what people type there and in the 'note' box is only seen by editors (Supabase table poll_votes, and the Monday email to the owner), never on the site. 'photo' is optional: a real local photo (https link or assets/... path) used for the results story. 'live': false hides the poll everywhere.",
+  "live": true,
+  "start": "2026-12-07",
+  "questions": [
+    {
+      "q": "What should Mansfield have more of?",
+      "options": ["Places to eat", "Things for kids and teens", "Live music and events", "Good jobs", "Parks and trails"],
+      "other": "Something else",
+      "note": "Tell us more (only our editors see this)",
+      "why": "Tells local businesses and leaders what neighbors want next."
+    },
+    {
+      "q": "What would get you downtown this weekend?",
+      "options": ["A food truck rally", "Live music", "A farmers or makers market", "Family activities", "Shop sales and specials"],
+      "other": "Something else",
+      "why": "Helps downtown shops and event planners pick what to put on."
+    },
+    {
+      "q": "Who's a neighbor doing good we should feature?",
+      "options": ["A teacher or coach", "A volunteer", "A local business owner", "A young person", "A first responder or nurse"],
+      "note": "Their name and what they do (only our editors see this)",
+      "why": "Story leads for Sunny Mansfield."
+    },
+    {
+      "q": "What's your favorite kind of local spot for a night out?",
+      "options": ["A family restaurant", "A brewery or bar", "A coffee shop", "Live theater or music", "Bowling, games or the movies"],
+      "other": "Something else",
+      "note": "Name your favorite spot (only our editors see this)",
+      "why": "Feeds Best of Mansfield nominations and the Shop Local page."
+    },
+    {
+      "q": "How do you like to give back in Richland County?",
+      "options": ["Volunteering my time", "Donating to local causes", "Shopping local on purpose", "Helping neighbors directly", "Coaching or mentoring"],
+      "other": "Something else",
+      "why": "Shows sponsors and nonprofits how neighbors like to help."
+    },
+    {
+      "q": "What's the best thing about living around Mansfield?",
+      "options": ["The people", "Small-town feel", "Parks and the outdoors", "Local food", "History and the arts"],
+      "other": "Something else",
+      "note": "Tell us why (we may share your answer, first name only, with your OK)",
+      "why": "Positive quotes and photo ideas for stories."
+    },
+    {
+      "q": "Where do you hear about local events first?",
+      "options": ["Facebook", "Friends and family", "Sunny Mansfield", "Flyers around town", "Radio or TV"],
+      "other": "Somewhere else",
+      "why": "Tells advertisers where neighbors pay attention."
+    },
+    {
+      "q": "Which local business would you love to see open in Mansfield?",
+      "options": ["A bakery", "A bookstore", "An arcade or game spot", "A late-night diner", "A kids' play place"],
+      "other": "Something else",
+      "why": "Ideas for entrepreneurs and the Chamber."
+    },
+    {
+      "q": "What do you most want to read more of on Sunny Mansfield?",
+      "options": ["High school sports", "Neighbors doing good", "New and local businesses", "Things to do this weekend", "Student voices"],
+      "other": "Something else",
+      "why": "Steers what we cover."
+    },
+    {
+      "q": "What's your favorite Mansfield-area place to take visitors?",
+      "options": ["Kingwood Center Gardens", "Ohio State Reformatory", "Richland Carrousel Park", "Mohican and Malabar Farm", "Downtown Mansfield"],
+      "other": "Somewhere else",
+      "why": "Feeds Best of Mansfield and local tourism stories."
+    },
+    {
+      "q": "What would help local small businesses most?",
+      "options": ["More neighbors shopping local", "More events that bring foot traffic", "Help with online sales", "Easier parking downtown", "Business owners teaming up"],
+      "other": "Something else",
+      "why": "Data for sponsor pitches and business stories."
+    },
+    {
+      "q": "What kind of free community event would you go to?",
+      "options": ["Movie in the park", "Block party", "Cleanup day", "Car or bike show", "Kids' field day"],
+      "other": "Something else",
+      "why": "Event ideas for Sunny Mansfield and partners."
+    }
+  ]
+}
