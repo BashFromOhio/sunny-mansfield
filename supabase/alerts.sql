@@ -73,6 +73,24 @@ drop trigger if exists submissions_on_submit on public.submissions;
 create trigger submissions_on_submit before insert on public.submissions
   for each row execute function public.on_submit();
 
+-- Nobody can approve a post that misses the quality standard, from the admin page or straight from SQL (PR 125's lock;
+-- the same as in schema.sql, repeated so this file runs on its own).
+create or replace function public.on_approve() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  problem text := public.quality_problem(new.section, new.summary, new.photo_url, new.link);
+begin
+  if new.status = 'approved' and problem is not null
+     and (old.status is distinct from 'approved' or old.summary is distinct from new.summary
+          or old.photo_url is distinct from new.photo_url or old.section is distinct from new.section) then
+    raise exception 'Can''t approve "%": %', left(new.title, 80), problem using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+drop trigger if exists submissions_on_approve on public.submissions;
+create trigger submissions_on_approve before update on public.submissions
+  for each row execute function public.on_approve();
+
 -- Which posts Bash has already been told about. Only the service key can read it.
 create table if not exists public.submission_alerts (
   submission_id uuid primary key,
