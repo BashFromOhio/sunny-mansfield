@@ -29,6 +29,7 @@ If a run breaks, it fails and GitHub emails you (check Settings > Notifications 
 | 10 | Follow-invite list (top posts to invite reactors from) | Sunday ~7 PM | `tools/engager_list.py`, `growth-weekly.yml` |
 | 11 | Search opportunities (searches at positions 8 to 20), as a GitHub issue | 2nd of the month | `tools/search_opportunities.py` |
 | 12 | Best of Mansfield nominations, voting and Facebook leader posts | While `best_of.live` is true | `bestof.py`, `supabase/functions/bestof`, `tools/bestof_post.py` |
+| 13 | Weekly community poll: new question every Monday on poll.html, the front page and Facebook; results saved, emailed to Bash and queued as a results story (needs a real photo to approve) | Daily ~8 AM and 10 AM; Facebook Mon to Wed from 9 AM | `polls.py`, `polls.json`, `tools/poll_weekly.py`, `weekly-poll.yml` |
 
 Times are Eastern. Every workflow also has a "Run workflow" button on the Actions tab.
 
@@ -51,6 +52,7 @@ For Instagram, the Page token also needs the `instagram_basic` and `instagram_co
 
 **Supabase** (SQL Editor > paste > Run):
 - `supabase/automations.sql`: the `automation_log` table, so nobody gets the same email twice, and keeps ad view/click counts out of the site's reach numbers. Emails stay paused until it exists.
+- `supabase/polls.sql`: voting for the weekly poll (no function to deploy). The poll page shows an error on Vote until it's run.
 - `supabase/best-of-mansfield.sql`, then deploy `supabase/functions/bestof` (Edge Functions > Deploy new function, Verify JWT on). Only needed before the first Best of Mansfield contest.
 
 ## Turning things on
