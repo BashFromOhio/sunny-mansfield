@@ -58,6 +58,7 @@
       "name": "Bing News: Mansfield Ohio",
       "url": "https://www.bing.com/news/search?q=Mansfield+Ohio&format=rss"
     },
+    {"name": "Google News: Richland County towns", "jev_only": true, "url": "https://news.google.com/rss/search?q=%28%22Ontario%22+OR+%22Lexington%22+OR+%22Bellville%22+OR+%22Shelby%22+OR+%22Butler%22+OR+%22Lucas%22+OR+%22Plymouth%22+OR+%22Crestline%22%29+Ohio+when:7d&hl=en-US&gl=US&ceid=US:en"},
     {
       "name": "Google News: Mansfield sports",
       "url": "https://news.google.com/rss/search?q=Mansfield+Ohio+(football+OR+basketball+OR+volleyball+OR+soccer+OR+wrestling+OR+softball+OR+baseball)+when:7d&hl=en-US&gl=US&ceid=US:en"

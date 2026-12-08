@@ -9,6 +9,9 @@
 // "best_of". Only scrambled (hashed) emails are kept. If the person ticks "send me the Sunny Roundup" and the
 // BEEHIIV_API_KEY secret is set, they're added to the newsletter once their email is confirmed.
 // Secrets: RESEND_API_KEY (already set for "reply" and "verify"), optional BEEHIIV_API_KEY. Deploy with Verify JWT on.
+// Optional TYPESAFE_API_KEY: Jev reads each nomination before it goes live. A joke, insult, spam or something that clearly
+// isn't a real local place, business, group or person goes to status 'hidden' instead (unhide it in the Table Editor).
+// If Jev is down, nominations go live as before.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const SITE = Deno.env.get("SITE_URL") ?? "https://sunnymansfield.com";
@@ -17,6 +20,29 @@ const ORIGINS = [SITE, SITE.replace("https://", "https://www.")];
 const PUB = Deno.env.get("BEEHIIV_PUBLICATION_ID") ?? "pub_5144e321-f3e4-4ec9-9169-ecf21300b73a";
 const CODE_MINUTES = 15;
 const LIMITS = { triesPerCode: 5, sendsPerIpHour: 12, sendsPerEmailDay: 15, nominationsPerEmailDay: 10 };
+
+// Jev's read on a nomination: the chance it's a joke, insult, spam or not a real nominee. null if Jev couldn't answer.
+export async function junkChance(name: string, category: string, town: string | null, link: string | null): Promise<number | null> {
+  const key = Deno.env.get("TYPESAFE_API_KEY");
+  if (!key) return null;
+  try {
+    const r = await fetch("https://api.typesafe.ai/v1/systemone", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: Deno.env.get("JEV_MODEL") ?? "jev-latest",
+        state: { contest: "Best of Mansfield (Ohio) readers' choice awards", category, nominee: name, town, link },
+        questions: { junk: { type: "noul",
+          instructions: "Is this nomination a joke, an insult, offensive, spam, or clearly not a real business, place, group or person?",
+          criteria: { false: "A sincere nomination of a real (or plausibly real) local business, place, group or person, even if it doesn't fit the category perfectly." } } },
+      }),
+    });
+    if (!r.ok) return null;
+    return (await r.json()).answers.junk.noul;
+  } catch {
+    return null;
+  }
+}
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const SALT = Deno.env.get("RELAY_SALT") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!.slice(-24);
@@ -183,7 +209,14 @@ Deno.serve(async (req) => {
       const { count } = await db.from("bom_nominees").select("id", { count: "exact", head: true })
         .eq("nominator_hash", t.email_hash).eq("status", "live").gte("created_at", ago(86400e3));
       if ((count ?? 0) >= LIMITS.nominationsPerEmailDay) return reply(429, { error: "That's plenty of nominations for today. Thank you!" });
-      await db.from("bom_nominees").update({ status: "live" }).eq("id", p.nominee).eq("status", "pending");
+      const { data: nom } = await db.from("bom_nominees").select("name, category, town, link").eq("id", p.nominee).maybeSingle();
+      const junk = nom ? await junkChance(nom.name, nom.category, nom.town, nom.link) : null;
+      const held = junk != null && junk >= 0.85;
+      await db.from("bom_nominees").update({ status: held ? "hidden" : "live" }).eq("id", p.nominee).eq("status", "pending");
+      if (held) {
+        await db.from("bom_tickets").delete().eq("id", id);
+        return reply(200, { ok: true, kind: t.kind, held: true });
+      }
     } else {
       if (!c) return reply(400, { error: "Voting isn't open right now." });
       const { error } = await db.from("bom_votes").insert({

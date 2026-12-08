@@ -2,6 +2,8 @@
 // The site sends { post_id, name, email, message }. We look up the poster's email with the service key (which Supabase
 // gives this function on its own), email them through Resend with Reply-To set to the sender, and log a hashed record
 // to stop spam. Setup is in BACKEND.md, step 7. The only secret to add is RESEND_API_KEY.
+// If the TYPESAFE_API_KEY secret is set, Jev reads each message first and stops clear spam, scams and nasty messages.
+// If Jev is down or slow, the message goes through as before.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const SITE = Deno.env.get("SITE_URL") ?? "https://sunnymansfield.com";
@@ -11,6 +13,35 @@ const ORIGINS = [SITE, SITE.replace("https://", "https://www.")];
 const SECTIONS = ["Free Stuff", "Job", "Home for Rent or Sale"];
 const OPEN_DAYS = 31; // posts come off the site after 30 days
 const LIMITS = { perIpHour: 8, perSenderPostDay: 2, perPostDay: 40 };
+
+const JEV_BLOCK = 0.9;  // how sure Jev must be before a message is stopped
+
+// Jev's read on a reply: { spam, nasty } probabilities, or null if it couldn't answer (then nothing is stopped).
+export async function screen(message: string, what: string): Promise<{ spam: number; nasty: number } | null> {
+  const key = Deno.env.get("TYPESAFE_API_KEY");
+  if (!key) return null;
+  try {
+    const r = await fetch("https://api.typesafe.ai/v1/systemone", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: Deno.env.get("JEV_MODEL") ?? "jev-latest",
+        state: { replying_to: what, message: message.slice(0, 3000) },
+        questions: {
+          spam: { type: "noul", instructions: "Is this message spam, a scam, phishing, or a sales pitch unrelated to the post?",
+            criteria: { true: "Spam, a scam (fake checks, gift cards, shipping or payment tricks, links to log in), or advertising.",
+                        false: "A real person interested in the item, job or home, or asking about it." } },
+          nasty: { type: "noul", instructions: "Is this message harassing, threatening, hateful, sexual or abusive toward the poster?" },
+        },
+      }),
+    });
+    if (!r.ok) return null;
+    const a = (await r.json()).answers;
+    return { spam: a.spam.noul, nasty: a.nasty.noul };
+  } catch {
+    return null;
+  }
+}
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const SALT = Deno.env.get("RELAY_SALT") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!.slice(-24);
@@ -77,6 +108,11 @@ Deno.serve(async (req) => {
 
   const title = oneLine(p.title).slice(0, 120);
   const what = p.section === "Job" ? "your job post" : p.section === "Home for Rent or Sale" ? "your home listing" : "your Free Stuff post";
+  const jev = await screen(message, `${what.replace("your ", "a ")}: ${title}`);
+  if (jev && (jev.spam >= JEV_BLOCK || jev.nasty >= JEV_BLOCK)) {
+    console.log("Jev stopped a reply", post, jev);
+    return reply(422, { error: `This message looks like spam or isn't kind, so we didn't send it. If we got that wrong, email ${REPORT}.` });
+  }
   const text = [
     `${name} replied to ${what} on Sunny Mansfield: "${title}"`,
     "",
