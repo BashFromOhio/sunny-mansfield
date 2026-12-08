@@ -66,3 +66,17 @@ For Instagram, the Page token also needs the `instagram_basic` and `instagram_co
 - "You're featured" only emails people whose post was approved in the last 3 days, so switching it on doesn't email old submitters. Texting isn't included: the form doesn't ask for phone numbers, and texts need a paid SMS service.
 - Sponsor ads now count their own views and clicks (`/_ad/<spot>/<name>/view` and `/click` in `page_views`). To include a sponsored Facebook post's reach in a report, add `"facebook_posts": ["<post id>"]` to that ad in config.json.
 - The daily reel uses only photos neighbors sent in, the same as the weekly reel.
+
+## Added Dec 8, 2026
+
+| # | Automation | When | Code |
+|---|---|---|---|
+| 13 | New-post alert: an email for every post sent through the site, with the photo, word count and whether it's waiting for you | Every 5 minutes, only when something new came in | `supabase/functions/notify`, `supabase/alerts.sql` |
+| 14 | "Needs a photo / fuller write-up" request: posts that miss the standard come with a one-tap draft to the sender. It opens in your own email app, and nothing is sent until you press Send | In the same alert | `supabase/functions/notify` |
+| 15 | Positivity check: a verified sender's post that reads like a loss or bad news waits for an editor instead of going live, and the alert says why | When a post is sent | `tone_problem()` in `supabase/alerts.sql` |
+| 16 | Welcome email to each new newsletter subscriber, with the newest neighbor stories | Hourly, only people from the last 2 days | `tools/welcome_email.py`, `update.yml` |
+| 17 | Sunday automation report: what every workflow did, failures, switches still in test mode, missing secrets | Sunday ~7 PM (also on the run's summary page) | `tools/robot_report.py`, `growth-weekly.yml` |
+
+Setup for 13 to 15: run `supabase/alerts.sql`, then deploy `supabase/functions/notify` with Verify JWT **off** (it uses the push alerts' `push_cron_key`). Alerts go to the `ALERT_EMAIL` function secret, or `REPORT_EMAIL`, or hello@sunnymansfield.com. They use the Resend key the Supabase functions already have, so they work right away.
+
+16 and 17 follow `EMAIL_SENDING` like the other emails. If beehiiv's own welcome email is on, turn one of them off.

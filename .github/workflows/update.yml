@@ -73,6 +73,17 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
+      # Welcome email for new newsletter subscribers: once an hour, each new beehiiv subscriber gets a welcome with the newest
+      # neighbor stories. Once each, only people from the last 2 days. Dry run until the repo variable EMAIL_SENDING is "on".
+      - name: Welcome new subscribers
+        if: always() && github.event_name == 'schedule' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
+        run: |
+          if [ "$(date -u +%M)" -lt 15 ]; then python3 tools/welcome_email.py site; fi
+        env:
+          BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
       # Health alert: fails (and GitHub emails you) when news goes stale or feeds break. Checked once an hour.
       - name: Site health
         if: github.event_name == 'schedule' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')

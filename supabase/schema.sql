@@ -73,6 +73,23 @@ language sql immutable set search_path = public as $$
   end;
 $$;
 
+-- The positivity check: a headline or write-up that reads like a loss or bad news. Returns why, or null when it's fine.
+-- Celebration Of Life posts and listings that aren't stories are left out.
+create or replace function public.tone_problem(p_section text, p_title text, p_summary text) returns text
+language sql immutable set search_path = public as $$
+  select case
+    when p_section in ('Celebration Of Life', 'Join the team', 'Advertise', 'Job', 'Home for Rent or Sale', 'Birthday',
+                       'Bracket', 'Headline', 'Link', 'Hide', 'Free Stuff', 'Buy & Sell') then null
+    when coalesce(p_title, '') ~* '\m(falls?|fell|loses?|lost|drops?|dropped|stumbles?|stumbled|bows?|bowed|slips?|slipped|falters?|faltered) (to|against)\M'
+      or coalesce(p_title, '') ~* '\m(defeated|beaten|edged|upset|routed|blanked|shut out|eliminated|knocked out) by\M'
+      or coalesce(p_title, '') ~* '\m(loss(es)? (to|at|against)|falls? short|comes? up short|season ends|winless|losing streak)\M'
+      then 'Sounds like a loss. Sunny Mansfield shares wins, so an editor should look first.'
+    when coalesce(p_title, '') ~* '\m(killed|murder\w*|homicide|shooting|stabb\w*|fatal\w*|crash\w*|wreck|arrest\w*|charged|indict\w*|sentenced|convicted|overdose\w*|lawsuit|sued|layoffs?|laid off|bankrupt\w*|evict\w*|scam\w*|fraud|lockdown|assault\w*|robbery|burglar\w*|stolen|injured|victims?)\M'
+      or coalesce(p_summary, '') ~* '\m(killed|murdered|homicide|shooting|stabbing|stabbed|fatal (crash|accident|shooting)|overdosed?|arrested|indicted)\M'
+      then 'Mentions bad news (crime, crashes, layoffs and the like), so an editor should look first.'
+  end;
+$$;
+
 -- New posts always start in review, unless the sender is signed in with a confirmed email on the verified list.
 -- Their posts also wait when they miss the quality standard above (no photo, or under 50 words).
 -- Team applications, ad inquiries, fundraisers, jobs, birthday shout-outs, brackets, headline picks, pasted links
@@ -93,7 +110,8 @@ begin
     if new.section not in ('Join the team', 'Advertise', 'Fundraiser', 'Job', 'Home for Rent or Sale', 'Birthday', 'Bracket', 'Headline', 'Link', 'Hide')
        and confirmed = signed_in
        and exists (select 1 from verified where lower(email) = confirmed)
-       and public.quality_problem(new.section, new.summary, new.photo_url, new.link) is null then  -- short or photo-less posts wait for an editor
+       and public.quality_problem(new.section, new.summary, new.photo_url, new.link) is null  -- short or photo-less posts wait for an editor
+       and public.tone_problem(new.section, new.title, new.summary) is null then              -- so do losses and bad news (alerts.sql)
       new.status := 'approved';
       new.reviewed_at := now();
       new.reviewed_by := 'verified';
