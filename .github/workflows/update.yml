@@ -61,6 +61,17 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
+      # Thank-you post for big Facebook view milestones (200K, 250K, 500K, 1M...). Only posts a milestone Bash approved
+      # by setting the repo variable FB_MILESTONE_OK to its number; otherwise it just notes that one was passed.
+      - name: Facebook views milestone
+        if: github.event_name != 'push' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')
+        continue-on-error: true
+        run: python3 tools/fb_milestone.py site
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_POSTING: ${{ vars.FB_POSTING }}
+          FB_MILESTONE_OK: ${{ vars.FB_MILESTONE_OK }}
       # Backup for the Sunday thank-you: GitHub sometimes skips scheduled runs, and this build runs many times a day.
       # The script only acts on Sunday from 2 p.m. Eastern and never posts twice, so running it here is safe.
       - name: Sunday thank-you (backup)
