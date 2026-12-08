@@ -37,6 +37,7 @@ from pathlib import Path
 import push  # web push alerts (push.py)
 import bestof  # Best of Mansfield voting page (bestof.py)
 import polls  # weekly community poll (polls.py, polls.json)
+import jev  # TypeSafe's Jev model: judges feed stories, with the word lists as backup (jev.py)
 
 HERE = Path(__file__).resolve().parent
 
@@ -52,11 +53,13 @@ SECTIONS = [
 SECTION_NAMES = {**dict(SECTIONS), "life": "Celebrations of Life"}  # life: its own page (celebrations.html), not a front page shelf
 
 # A story with any of these words is dropped, however upbeat the rest is.
-NEGATIVE = r"""shoot|shot|killed|kill|murder|homicide|stabb|dead\b|death|died|dies|fatal|crash|
+# These are the backup when Jev (jev.py) can't answer. Whole words where a short word hides inside longer ones:
+# "meth" in "something", "dies" in "studies", "trial" in "industrial", "kill" in "skills", "gun" in "begun".
+NEGATIVE = r"""shoot|shot|killed|\bkill|murder|homicide|stabb|dead\b|death|died|\bdies\b|fatal|crash|
 wreck|arrest|charged|indict|sentenc|convict|prison|jail|inmate|police|sheriff|deputies|
-assault|rape|abuse|theft|stolen|robber|burglar|overdose|drug|fentanyl|meth|fire\b|blaze|
-lawsuit|sued|lawsuit|layoff|laid off|closing|closes|shut down|bankrupt|missing|injur|
-victim|weapon|gun|trial|guilty|scam|fraud|evict|warning|threat|lockdown|outage|crime|
+assault|\brap(e|ed|es|ist)\b|abuse|theft|stolen|robber|burglar|overdose|drug|fentanyl|\bmeth\b|fire\b|blaze|
+lawsuit|sued|lawsuit|layoff|laid off|closing|closes|closure|shut down|bankrupt|missing|injur|
+victim|weapon|\bguns?\b|\btrials?\b|guilty|scam|fraud|evict|warning|threat|lockdown|outage|crime|
 investigat|suspect|accident|hospitalized|emergency|traffic impact|detour|lane restriction|road closure"""
 
 # A story needs at least one of these to count as good news.
@@ -139,24 +142,96 @@ RULES = [(key, rx(p)) for key, p in SECTION_RULES]
 HEALTH = rx(r"hospital|ohiohealth|avita|medical|health ?care|physician|surgeon|surg(ery|ical)|clinic\b|patients?\b|\bdo\b,|\bmd\b")
 
 
+# ---- Jev: one request per feed story answers all of these at once (jev.py). The word lists above stay as the backup.
+JEV_VERSION = "stories-1"  # change when the questions change, so cached answers are asked again
+JEV_SECTIONS = {
+    "good": "General good news: people, honors, schools, health, nonprofits, events, anything else upbeat",
+    "sports": "Sports: games, teams, athletes, coaches, signings, tournaments",
+    "biz": "Local business: a shop, restaurant or company opening, growing, hiring or celebrating (not hospitals or clinics)",
+    "seniors": "Seniors: older adults, retirees, veterans, senior centers, a big birthday like 90 or 100",
+    "hoods": "Neighborhoods and nearby towns: residents, streets, block parties, a village or township",
+    "sales": "Garage sales, yard sales, rummage sales, flea markets, estate sales",
+}
+JEV_QUESTIONS = {
+    "good_news": {"type": "noul",
+        "instructions": "Is this a positive, uplifting or feel-good story that a good-news-only community site would happily share?",
+        "criteria": {"true": "Good news: wins, helping, openings, honors, celebrations, community events, a rescue or happy ending.",
+                     "false": "Bad or downbeat news: a loss or defeat, crime, a crash, injury or death, a closing, layoffs, cuts, a scandal or a problem."}},
+    "bad_news": {"type": "noul",
+        "instructions": "Is the main point of this story a loss, defeat, crime, accident, death, closing, layoff or other bad news?"},
+    "local": {"type": "noul",
+        "instructions": "Is this story about Mansfield, Ohio, or somewhere in or right next to Richland County, Ohio "
+                        "(Ontario, Lexington, Madison, Bellville, Shelby, Butler, Lucas, Plymouth, Crestline, Ashland, Galion and so on)?",
+        "criteria": {"false": "It's about another Mansfield (Texas, Massachusetts, Connecticut, England...) or somewhere else entirely."}},
+    "kind": {"type": "choice", "instructions": "What kind of item is this?",
+        "criteria": {"story": "A news story or feature about people, places, events, sports or business",
+                     "obituary": "An obituary, death notice, funeral or memorial for someone who died",
+                     "politics": "Elections, candidates, campaigns, levies, ballot issues, or political fighting",
+                     "advert": "An advertisement, sponsored content or a sales pitch"}},
+    "section": {"type": "choice", "instructions": "Which section of a local good-news site does this story belong in?",
+        "criteria": JEV_SECTIONS},
+}
+JEV_GOOD, JEV_BAD, JEV_LOCAL, JEV_KIND, JEV_SECTION = 0.6, 0.5, 0.6, 0.5, 0.45
+
+
+def jev_state(story):
+    return {"source": story.get("source") or "", "headline": story["title"], "summary": (story.get("summary") or "")[:800]}
+
+
+def jev_check(stories):
+    """Ask Jev about each story (cached), and keep the answer on story["jev"] for classify() and series_ok()."""
+    todo = [s for s in stories if "jev" not in s]
+    for s, a in zip(todo, jev.ask_many(todo, jev_state, JEV_QUESTIONS, JEV_VERSION)):
+        s["jev"] = a
+
+
+def jev_kind(v, kind):
+    k = (v or {}).get("kind") or {}
+    return (k.get("p") or {}).get(kind, 0) >= JEV_KIND
+
+
 def classify(story, forced=None):
-    """Return a section key, or None if the story should be skipped."""
+    """Return a section key, or None if the story should be skipped. Jev decides when it answered (story["jev"]);
+    otherwise the word lists do, as before."""
     text = f"{story['title']} {story['summary']}"
+    v = story.get("jev")
+    if story.get("jev_only") and not v:
+        return None  # from a wide search that's only safe when Jev has read it
+    # Obituaries stay off whichever check spots them (the words or Jev).
     if (forced == "life" or LIFE.search(story["title"]) or OBIT_TEXT.search(text)
-            or OBIT_TAG.search(" | ".join(story.get("tags") or [])) or OBIT_TAG.search(story.get("link") or "")):
+            or OBIT_TAG.search(" | ".join(story.get("tags") or [])) or OBIT_TAG.search(story.get("link") or "")
+            or jev_kind(v, "obituary")):
         return None
-    if NEG.search(text) or VOTE.search(text):
+    if v:
+        # Jev reads the whole story, so "firefighters rescue a family" or "voted best pizza" aren't thrown out on one word.
+        # Adverts only when Jev is sure: it calls some yard-sale listings half an ad, and those are welcome.
+        advert = ((v.get("kind") or {}).get("p") or {}).get("advert", 0) >= 0.8
+        if v.get("bad_news", 0) >= JEV_BAD or jev_kind(v, "politics") or advert:
+            return None
+    elif NEG.search(text) or VOTE.search(text):
         return None
-    if AWAY.search(f"{text} {story.get('source', '')}") or not is_local(story, text):
-        return None  # another Mansfield, or a wide-search story that never names a local place
+    if AWAY.search(f"{text} {story.get('source', '')}"):
+        return None  # another Mansfield, named outright
+    if not story.get("local"):
+        # A wide-search story must be about Mansfield, Ohio: Jev judges it, or it has to name a local place.
+        if (v.get("local", 0) < JEV_LOCAL) if v else not is_local(story, text):
+            return None
+    upbeat = v.get("good_news", 0) >= JEV_GOOD if v else bool(POS.search(text))
+    if v:
+        sec = v.get("section") or {}
+        if sec.get("choice") in JEV_SECTIONS and (sec.get("confidence") or 0) >= JEV_SECTION:
+            # Garage sales are useful even when they aren't "uplifting".
+            if sec["choice"] == "sales" or upbeat:
+                return sec["choice"]
+            return None
     for key, pattern in RULES:
         if pattern.search(text):
             if key == "biz" and HEALTH.search(text):
                 continue
             # Garage sales are useful even when they aren't "uplifting".
-            if key == "sales" or POS.search(text):
+            if key == "sales" or upbeat:
                 return key
-    return "good" if POS.search(text) else None
+    return "good" if upbeat else None
 
 
 def clean(text, limit=220):
@@ -320,6 +395,7 @@ def fetch_feed(feed):
             "date": parse_date(date.text if date is not None else None),
             "forced": feed.get("section"),
             "local": feed.get("local", False),
+            "jev_only": feed.get("jev_only", False),
             "tags": tags,
         })
     return items
@@ -331,10 +407,19 @@ def load_sample():
     return [{**r, "date": now - timedelta(hours=r["hours_ago"]), "forced": r.get("section"), "local": True} for r in rows]
 
 
+def worth_asking(s, cutoff):
+    """Only ask Jev about stories the word lists can't already rule out for sure (too old, an obituary, another Mansfield)."""
+    text = f"{s['title']} {s['summary']}"
+    return (s["date"] >= cutoff and not LIFE.search(s["title"]) and not OBIT_TEXT.search(text)
+            and not AWAY.search(f"{text} {s.get('source', '')}"))
+
+
 def collect(config, sample):
     raw = load_sample() if sample else []
     if not sample:
         for feed in config["feeds"]:
+            if feed.get("jev_only") and not jev.available():
+                continue  # a wide search that's only safe with Jev judging whether each story is really local
             try:
                 got = fetch_feed(feed)
                 print(f"  {feed['name']}: {len(got)} items, {sum(1 for g in got if g['image'])} with photos", file=sys.stderr)
@@ -346,6 +431,7 @@ def collect(config, sample):
     skip = [x.lower() for x in config.get("skip_sources", [])]
     skipped = lambda s: any(x in s["source"].lower() or x in s["link"].lower() for x in skip)
     seen, stories = set(), []
+    jev_check([s for s in raw if worth_asking(s, cutoff) and not skipped(s)])
     for s in sorted(raw, key=lambda s: s["date"], reverse=True):
         key = re.sub(r"\W+", "", s["title"].lower())[:60]
         if key in seen or s["date"] < cutoff or skipped(s):
@@ -393,11 +479,18 @@ def series_ok(s):
     """The same skip rules as the front page (no crime, crashes, obituaries, politics, other Mansfields), without
     needing an upbeat word: a race schedule or a restoration update is still good news for its page."""
     text = f"{s['title']} {s['summary']}"
-    if LIFE.search(s["title"]) or OBIT_TEXT.search(text) or OBIT_TAG.search(" | ".join(s.get("tags") or [])):
+    v = s.get("jev")
+    if (LIFE.search(s["title"]) or OBIT_TEXT.search(text) or OBIT_TAG.search(" | ".join(s.get("tags") or []))
+            or jev_kind(v, "obituary")):
         return False
-    if NEG.search(text) or VOTE.search(text) or AWAY.search(f"{text} {s.get('source', '')}"):
+    if v:
+        if v.get("bad_news", 0) >= JEV_BAD or jev_kind(v, "politics"):
+            return False
+    elif NEG.search(text) or VOTE.search(text):
         return False
-    return is_local(s, text)
+    if AWAY.search(f"{text} {s.get('source', '')}"):
+        return False
+    return s.get("local") or (v.get("local", 0) >= JEV_LOCAL if v else is_local(s, text))
 
 
 def collect_series(cfg, stories, sample):
@@ -417,6 +510,7 @@ def collect_series(cfg, stories, sample):
     cutoff = datetime.now(timezone.utc) - timedelta(days=cfg.get("series_max_age_days", 60))
     skip = [x.lower() for x in cfg.get("skip_sources", [])]
     seen = {re.sub(r"\W+", "", s["title"].lower())[:60] for s in stories}
+    jev_check([s for s in raw if worth_asking(s, cutoff) and series_of(s)])
     extra = []
     for s in sorted(raw, key=lambda s: s["date"], reverse=True):
         key = re.sub(r"\W+", "", s["title"].lower())[:60]
@@ -8221,6 +8315,13 @@ def main():
     for x in stories + got["listings"] + got["flyers"]:
         x["title"] = headline_style(x["title"])
     series, series_extra = collect_series(cfg, stories, args.sample)
+    jev.save()
+    if jev.available():
+        st = jev.stats()
+        note(f"Jev: {st['asked']} stories checked, {st['cached']} remembered, {st['failed']} failed (word lists used), "
+             f"{st['tokens']:,} tokens")
+    else:
+        note("Jev: no TYPESAFE_API_KEY, so the word lists decided")
     dogs = fetch_shelter_dogs(cfg, args.sample)
     flyers, listings = got["flyers"], got["listings"]
     # Newest spotlights first; the example businesses only fill in until real ones arrive.

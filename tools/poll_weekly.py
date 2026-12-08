@@ -6,6 +6,8 @@
    review queue (status pending, never straight onto the site). Bash's standard applies: it needs a real photo before
    it can be approved (the question's "photo" in polls.json if one is set; otherwise add one). Needs SUPABASE_SERVICE_KEY.
 3. Owner email: the results, plus what people typed in "Something else" / "Tell us more" (story leads), to Bash.
+   With the TYPESAFE_API_KEY secret, Jev sorts what people typed: story leads first, then new ideas, then answers that
+   match a listed choice, and junk or rude notes are left out (counted, never shown). Without it, the plain list as before.
    Dry run until EMAIL_SENDING is "on".
 4. Facebook: Monday to Wednesday from 9 a.m. Eastern, posts this week's question (with last week's top answer) to the
    Page once. Dry run until FB_POSTING is "on". --now posts any day.
@@ -23,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto  # noqa: E402
 import polls  # noqa: E402
+import jev  # noqa: E402
 from fb_post import graph, key, recent_keys  # noqa: E402
 
 IMAGE = "https://sunnymansfield.com/assets/social/weekly-poll.jpg"
@@ -97,14 +100,47 @@ def queue_story(cfg, poll, result, check):
             "submissions), or ask Claude to add it, then approve.")
 
 
+NOTE_GROUPS = {"lead": "Story leads (someone or something worth covering)", "idea": "New ideas",
+               "choice": "Same as one of the listed answers", "junk": "Junk or rude"}
+
+
+def sort_notes(poll, leads):
+    """Jev sorts what people typed into NOTE_GROUPS. Returns {group: [rows]}, or None without Jev (plain list then)."""
+    questions = {
+        "kind": {"type": "choice", "instructions": "What is this poll write-in?", "criteria": {
+            "lead": "A story lead: names a person, group, business or event that a local good-news site could write about",
+            "idea": "A real answer or suggestion that isn't one of the listed choices",
+            "choice": "Basically the same as one of the listed choices",
+            "junk": "Gibberish, a joke, spam, an insult or something rude"}},
+    }
+    answers = jev.ask_many(leads, lambda r: {"poll_question": poll["q"], "listed_choices": poll.get("options", []),
+                                             "picked": r["choice"], "typed": r["note"][:500]}, questions, "poll-notes-1")
+    if not any(answers):
+        return None
+    groups = {k: [] for k in NOTE_GROUPS}
+    for r, a in zip(leads, answers):
+        groups[((a or {}).get("kind") or {}).get("choice") or "idea"].append(r)
+    jev.save()
+    return groups
+
+
 def email_owner(cfg, poll, result, story_line, leads, check):
     rows = polls.ranked(result)
     body = (f"<p><b>{escape(poll['q'])}</b> closed with {result['total']} votes.</p>"
             + auto.table([[escape(c), str(v), f"{p}%"] for c, v, p in rows], ["Answer", "Votes", "Share"])
             + f"<p>{story_line}</p>")
-    if leads:
-        body += "<h3>What people typed (only you see this)</h3><ul>" + "".join(
-            f"<li><i>{escape(r['choice'])}</i>: {escape(r['note'])}</li>" for r in leads[:100]) + "</ul>"
+    groups = sort_notes(poll, leads[:300]) if leads else None
+    item = lambda r: f"<li><i>{escape(r['choice'])}</i>: {escape(r['note'])}</li>"
+    if groups:
+        body += "<h3>What people typed (only you see this, sorted by Jev)</h3>"
+        for k, label in NOTE_GROUPS.items():
+            if k == "junk":
+                if groups[k]:
+                    body += f"<p><i>{len(groups[k])} junk or rude notes left out.</i></p>"
+            elif groups[k]:
+                body += f"<h4>{escape(label)} ({len(groups[k])})</h4><ul>" + "".join(item(r) for r in groups[k][:100]) + "</ul>"
+    elif leads:
+        body += "<h3>What people typed (only you see this)</h3><ul>" + "".join(item(r) for r in leads[:100]) + "</ul>"
     body += f"<p>These numbers are on the site for good at {cfg['site_url'].rstrip('/')}/{polls.PAGE}. They're handy in sponsor pitches.</p>"
     subject = f"Poll results: {poll['q']} ({result['total']} votes)"
     if check:

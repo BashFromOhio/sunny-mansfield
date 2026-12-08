@@ -21,9 +21,16 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
       - run: pip install pillow imageio-ffmpeg
+      # Jev's answers about feed stories, kept between runs so each story is only asked about once (jev.py).
+      - uses: actions/cache@v4
+        with:
+          path: .jev-cache.json
+          key: jev-${{ github.run_id }}
+          restore-keys: jev-
       - run: python3 build.py --out site
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}  # optional: without it the word lists decide, as before
           BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}   # optional: live newsletter count on the admin Goals tab
       # This week's 15-second Facebook Reel from the most-read neighbor stories (never fails the build).
       - run: python3 tools/make_reel.py site

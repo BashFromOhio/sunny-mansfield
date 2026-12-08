@@ -25,6 +25,7 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
           OWNER_EMAIL: ${{ vars.OWNER_EMAIL || secrets.OWNER_EMAIL }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}  # optional: Jev sorts the write-ins in the owner email
       - name: Commit saved results
         run: |
           [ -d polls/results ] || exit 0
