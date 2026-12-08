@@ -931,7 +931,8 @@ def save_posted(posted, out):
 
 def pick(stories, *sections, athletes=False):
     pool = [s for s in stories if s["section"] in sections and (not athletes or s.get("athlete") is not None)]
-    pool.sort(key=lambda s: (not s.get("community"), not s.get("image")))
+    # Neighbors' own stories with photos first; among those, the one Jev expects to be shared most (insights.py).
+    pool.sort(key=lambda s: (not s.get("community"), not s.get("image"), -(s.get("share") or 0)))
     return pool[0] if pool else None
 
 
@@ -1070,7 +1071,7 @@ def make_top_story_feed(cfg, stories, out, page_url, note=print, posted=None):
     posted = {} if posted is None else posted
     recent = recent_ids(posted, noon.date())
     fresh = [s for s in fresh if s["id"] not in recent]   # nothing featured in the last week
-    fresh.sort(key=lambda s: (not s.get("community"), not s.get("image"), -s["date"].timestamp()))
+    fresh.sort(key=lambda s: (not s.get("community"), not s.get("image"), -(s.get("share") or 0), -s["date"].timestamp()))
     top_pick = pinned(posted, "top", noon.date(), stories)
     if top_pick and top_pick.get("post_image"):
         fresh = [top_pick] + [s for s in fresh if s is not top_pick]
@@ -1149,17 +1150,19 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
         im.save(path, quality=86, optimize=True, progressive=False)
         return f"{site}/p/{path.name}"
 
+    import insights
+    peak = cfg.get("facebook_peak_hours") or []  # the most shareable stories (Jev's score) wait for the next peak hour
     videos = []  # neighbors' video stories go out as link posts to the video itself, so Facebook shows it playing
     for s in stories:
         clip = s.get("fb_video") or (f"https://www.youtube.com/watch?v={s['video']}" if s.get("video") else "")
         if s.get("community") and clip:
             link = page_url(s)
-            videos.append((s["date"], f"v-{s['id']}", s["title"], clip,
+            videos.append((insights.post_time(s, peak), f"v-{s['id']}", s["title"], clip,
                            fb_caption(s["title"], story_text(s), link, tags, "\U0001F449 Full story:", campaign="community-video")))
             continue
         if s.get("community") and s.get("post_image"):
             link = page_url(s)
-            items.append((s["date"], f"c-{s['id']}", s["title"], link, f"{site}/{s['post_image']}",
+            items.append((insights.post_time(s, peak), f"c-{s['id']}", s["title"], link, f"{site}/{s['post_image']}",
                           fb_caption(s["title"], story_text(s), link, tags, photo_cta(s), campaign="community")))
     for f in flyers:
         when = f["day"].strftime("%A, %B %-d") if f.get("day") else "Coming up"

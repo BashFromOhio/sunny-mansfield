@@ -11,6 +11,8 @@
   "tagline": "Good news from Mansfield and Richland County. Read it, share it, shop local.",
   "site_url": "https://sunnymansfield.com",
   "facebook_page": "https://www.facebook.com/profile.php?id=61595532970327",
+  "facebook_peak_hours": [12, 19],
+  "_facebook_peak_hours_how_to": "Eastern hours when the Page reaches the most people. Neighbor stories Jev scores as very shareable wait for the next one; everything else posts as usual. Change them to match Facebook Insights > Audience > When your followers are online.",
   "facebook_page_id": "1388804837653898",
   "_facebook_verified_how_to": "true while the Meta One subscription is active (it gives the Page its blue badge). Set to false if the subscription is canceled, so the site stops showing the badge.",
   "facebook_verified": true,

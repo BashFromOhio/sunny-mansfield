@@ -28,3 +28,20 @@ missing, or Jev is down or slow, everything works exactly as it did before Jev. 
 The `jev-probe` Supabase function runs any questions you give it on sample text or images and returns Jev's raw answers.
 `jev-trial` re-runs the side-by-side comparison against the word lists and saves the results in the `jev_trial` table.
 Both are protected by the `push_cron_key` Vault secret and called with `net.http_post` from the SQL Editor.
+
+## Growth features (insights.py)
+
+Every story also gets one more cached Jev request: a share score from 0 to 3, whether it features a local business, whether
+it points to someone worth their own story, and a topic.
+
+- **Admin page, Jev tab**: stories ranked by share score, sponsor leads (stories that feature a local business, with any
+  business we already know named), and story leads. It's a list for editors only, and nothing is sent to anyone.
+- **Facebook at peak hours**: neighbor stories scoring 1.7 or more post at the next peak hour in `facebook_peak_hours`
+  (Eastern, in config.json). Everything else posts as before. The daily and top-story picks prefer higher scores when
+  the other things are equal.
+- **Topic pages**: `topics/<topic>.html` for each topic, plus `this-weekend.html` (event flyers from Friday to Sunday).
+  A page goes in the sitemap once it has 3 stories.
+- **Picked for you**: the front page shows a shelf from the topics a reader opens most. The counts live only in that
+  reader's browser (localStorage `sm-topics`). Nothing is sent or stored on our side.
+- Not built: a personal newsletter (beehiiv's free plan can't send different content to different readers), and
+  scanning Facebook comments or group posts (Facebook doesn't let the Page's token read those).

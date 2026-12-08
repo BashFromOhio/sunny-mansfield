@@ -38,6 +38,7 @@ import push  # web push alerts (push.py)
 import bestof  # Best of Mansfield voting page (bestof.py)
 import polls  # weekly community poll (polls.py, polls.json)
 import jev  # TypeSafe's Jev model: judges feed stories, with the word lists as backup (jev.py)
+import insights  # Jev's share score, sponsor and story leads, and topics for every story (insights.py)
 
 HERE = Path(__file__).resolve().parent
 
@@ -3127,7 +3128,28 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-save]');
  if(i>=0){a.splice(i,1);put(a);mark();window.smSay&&smSay('Removed from your saved stories.')}
  else{a.unshift(info(b));put(a);mark();window.smSay&&smSay('Saved. Tap the bookmark at the top of any page to read it later.')}});
 mark();
-const town=(localStorage.getItem('sm-town')||'').trim(),shelves=document.getElementById('shelves');
+const shelves=document.getElementById('shelves');
+// Picked for you: the topics this reader opens most (counted in this browser only, never sent anywhere) and the
+// newest stories on those topic pages they haven't read yet. Needs a few story visits before it shows.
+const tp=document.querySelector('[data-topic]');
+if(tp){try{const c=JSON.parse(localStorage.getItem('sm-topics')||'{}');c[tp.dataset.topic]=(c[tp.dataset.topic]||0)+1;
+ localStorage.setItem('sm-topics',JSON.stringify(c));const s=JSON.parse(localStorage.getItem('sm-seen')||'[]');
+ s.unshift(location.pathname);localStorage.setItem('sm-seen',JSON.stringify([...new Set(s)].slice(0,300)))}catch(_){}}
+if(shelves){let c={},seen=[];try{c=JSON.parse(localStorage.getItem('sm-topics')||'{}');seen=JSON.parse(localStorage.getItem('sm-seen')||'[]')}catch(_){}
+ const tops=Object.entries(c).filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+ if(tops.length)Promise.all(tops.map(t=>fetch((window.SM_BASE||'')+'/topics/'+t+'.html').then(r=>r.ok?r.text():'').catch(()=>''))).then(pages=>{
+  const got=[],hrefs=new Set();pages.forEach(h=>{if(!h)return;const d=new DOMParser().parseFromString(h,'text/html');
+   d.querySelectorAll('.latest .grid article.card').forEach(a=>{const l=a.querySelector('a[href]'),href=l?new URL(l.getAttribute('href'),location.href).pathname:'';
+    if(a.querySelector('img')&&href&&!hrefs.has(href)&&!seen.includes(href)){hrefs.add(href);got.push(a)}})});
+  if(got.length<3)return;
+  const box=document.createElement('section');box.className='wrap railbox sec mytown';
+  box.innerHTML='<div class="rail-head"><h2 class="label">Picked for you</h2><span class="hint">From what you read here. Kept on this device only.</span>'
+   +'<div class="rail-nav"><button class="arrow" type="button" data-d="-1" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
+   +'<button class="arrow" type="button" data-d="1" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div><div class="rail" tabindex="0"></div>';
+  const rail=box.querySelector('.rail');got.slice(0,10).forEach(a=>{a.classList.add('slide');rail.appendChild(document.importNode(a,true))});
+  box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>rail.scrollBy({left:rail.clientWidth*.9*b.dataset.d,behavior:'smooth'}));
+  shelves.prepend(box);mark()})}
+const town=(localStorage.getItem('sm-town')||'').trim();
 if(town&&shelves){const slug=town.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  fetch((window.SM_BASE||'')+'/town/'+slug+'.html').then(r=>r.ok?r.text():'').then(h=>{if(!h)return;
   const d=new DOMParser().parseFromString(h,'text/html');const g=d.querySelector('.latest .grid'),cards=g?[...g.querySelectorAll('article.card')].filter(c=>c.querySelector('img')).slice(0,10):[];if(!cards.length)return;
@@ -3141,8 +3163,8 @@ if(town&&shelves){const slug=town.toLowerCase().replace(/[^a-z0-9]+/g,'-').repla
   shelves.prepend(box);mark()}).catch(()=>{})}
 })();</script>"""
 CSS += SAVE_CSS
-SAVE_JS = SAVE_JS.replace("mark();\nconst town=", "mark();\ndocument.addEventListener('click',ev=>{const b=ev.target.closest('[data-mytown]');if(!b)return;"
-                          "try{localStorage.setItem('sm-town',b.dataset.mytown)}catch(_){}window.smSay&&smSay(b.dataset.mytown+' good news will come first on the front page.')});\nconst town=", 1)
+SAVE_JS = SAVE_JS.replace("mark();\nconst shelves=", "mark();\ndocument.addEventListener('click',ev=>{const b=ev.target.closest('[data-mytown]');if(!b)return;"
+                          "try{localStorage.setItem('sm-town',b.dataset.mytown)}catch(_){}window.smSay&&smSay(b.dataset.mytown+' good news will come first on the front page.')});\nconst shelves=", 1)
 
 
 def render_saved(cfg, stories):
@@ -6477,6 +6499,52 @@ def render_town(cfg, name, about, stories, businesses, funds):
                  data=data, index=len(good) >= MIN_TOWN_STORIES or bool(shops or causes))
 
 
+# Topic pages (insights.py): one per topic Jev sorts stories into, for Google searches like "things to do in Mansfield".
+MIN_TOPIC_STORIES = 3  # fewer than this and the page stays out of search until it fills up
+
+
+def render_topic(cfg, key, stories):
+    site = cfg["site_url"].rstrip("/")
+    name, desc, _ = insights.TOPICS[key]
+    good = [s for s in stories if s["section"] != "life" and insights.topic_of(s) == key][:48]
+    url = f"{site}/topics/{key}.html"
+    grid = "".join(card(cfg, s) for s in good) or '<p class="empty">Nothing here this week yet. Know a story? Send it in.</p>'
+    others = " · ".join(f'<a class="link" href="{e(site)}/topics/{k}.html">{e(v[0])}</a>' for k, v in insights.TOPICS.items() if k != key)
+    inner = f"""{page_title(e(name), "in Mansfield, Ohio", e(desc) + ". Shared by neighbors and gathered from local news, updated all day.")}
+<section class="wrap latest"><div class="grid">{grid}</div>
+<p class="note" style="text-align:center">Something good to share? <a class="link" href="{e(site)}/submit.html">Send it in</a>.</p></section>
+<section class="wrap latest"><p class="note" style="text-align:center">More topics: {others} · <a class="link" href="{e(site)}/this-weekend.html">This weekend</a></p></section>"""
+    data = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": f"{name} in Mansfield, Ohio", "url": url,
+             "about": {"@type": "Place", "name": "Mansfield, Ohio"}, "isPartOf": {"@id": f"{site}/#site"}},
+            breadcrumbs([("Sunny Mansfield", f"{site}/"), (name, url)])]
+    return shell(cfg, f"{name} in Mansfield, Ohio · {cfg['site_name']}", f"{desc}, from {cfg['site_name']}.", url, inner, stories,
+                 data=data, index=len(good) >= MIN_TOPIC_STORIES), len(good)
+
+
+def render_this_weekend(cfg, flyers, stories, now=None):
+    """Things to do in Mansfield this weekend: event flyers dated Friday to Sunday, plus this week's event stories."""
+    site = cfg["site_url"].rstrip("/")
+    fri, sun = insights.this_weekend(now)
+    dayof = lambda f: f["day"].date() if isinstance(f["day"], datetime) else f["day"]
+    events = sorted((f for f in flyers if f.get("day") and fri <= dayof(f) <= sun), key=dayof)
+    week = (now or datetime.now(timezone.utc)) - timedelta(days=7)
+    news = [s for s in stories if s["section"] != "life" and insights.topic_of(s) == "events" and s["date"] >= week][:12]
+    span = f"{fri.strftime('%B %-d')} to {sun.strftime('%-d')}" if fri.month == sun.month else f"{fri.strftime('%B %-d')} to {sun.strftime('%B %-d')}"
+    rail = (f'<div class="rail">{"".join(flyer_card(f) for f in events)}</div>' if events
+            else f'<p class="empty">No events posted for this weekend yet. Hosting one? <a class="link" href="{e(site)}/submit.html">Add your flyer</a>, it\'s free.</p>')
+    more = (f'<section class="wrap latest"><h2 class="label">Coming up around town</h2><div class="grid">'
+            + "".join(card(cfg, s) for s in news) + "</div></section>") if news else ""
+    url = f"{site}/this-weekend.html"
+    inner = f"""{page_title("This weekend", "in Mansfield, Ohio", f"Things to do in Mansfield and Richland County, {e(span)}. Free to post your event.")}
+<section class="wrap latest flyers"><h2 class="label">Events {e(span)}</h2>{rail}</section>{more}
+<section class="wrap latest"><p class="note" style="text-align:center"><a class="link" href="{e(site)}/events.html">All upcoming events</a> · <a class="link" href="{e(site)}/topics/events.html">Things to do</a></p></section>"""
+    data = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Things to do in Mansfield, Ohio this weekend",
+             "url": url, "about": {"@type": "Place", "name": "Mansfield, Ohio"}, "isPartOf": {"@id": f"{site}/#site"}}]
+    return shell(cfg, f"Things to Do in Mansfield, Ohio This Weekend ({span}) · {cfg['site_name']}",
+                 f"Things to do in Mansfield and Richland County, Ohio this weekend, {span}: events, festivals, music and more.",
+                 url, inner, stories, data=data, index=bool(events or news))
+
+
 def event_data(cfg, f):
     site = cfg["site_url"].rstrip("/")
     town = f.get("town") or "Mansfield"
@@ -7435,7 +7503,48 @@ document.getElementById('nl-copy').onclick=e=>{{const n=document.getElementById(
 document.getElementById('nl-copy-subj').onclick=e=>{{const t=document.getElementById('nl-subject').textContent;cp(t,t,e.target)}}}})()</script></div></div>"""
 
 
-def render_admin(cfg, stories, headline=None):
+def jev_panel(cfg, stories, known=()):
+    """The admin page's Jev tab: stories ranked by how likely they are to be shared, sponsor leads (stories that feature
+    a local business) and story leads (people worth their own feature). Built from insights.py on every build."""
+    news = [s for s in stories if s["section"] != "life"]
+    scored = [s for s in news if s.get("share") is not None]
+    if not scored:
+        body = ('<p class="hint">Jev hasn\'t scored any stories yet. Once the <b>TYPESAFE_API_KEY</b> GitHub secret is set, '
+                'this fills in on the next build (within 15 minutes).</p>')
+        return f'<div id="jev-ed" hidden><div class="box"><span class="caps kicker">Jev</span><h2 class="hed">Story scores and leads</h2>{body}</div></div>'
+
+    def row(s, extra=""):
+        url = page_url(cfg, s) if s.get("id") else s.get("link") or ""
+        when = eastern(s["date"]).strftime("%b %-d") if s.get("date") else ""
+        return (f'<li><a class="link" href="{e(url)}">{e(s["title"])}</a> <span class="hint">{e(s.get("source") or "")} · {e(when)}'
+                f'{" · posted by a neighbor" if s.get("community") else ""}{extra}</span></li>')
+
+    top = sorted(scored, key=lambda s: -(s.get("share") or 0))[:25]
+    peak = cfg.get("facebook_peak_hours") or []
+    peak_txt = (" and ".join(datetime(2000, 1, 1, h).strftime("%-I %p") for h in peak) + " Eastern") if peak else "no set times"
+    share = "".join(row(s, f' · <b>{s["share"]:.1f}</b> of 3') for s in top)
+    leads = insights.sponsor_leads(news, known)
+    biz = "".join(row(s, (" · mentions " + ", ".join(e(n) for n in s["known"])) if s["known"] else "") for s in leads[:40]) \
+        or '<li class="hint">None right now.</li>'
+    ideas = "".join(row(s, f' · {round(s["lead"] * 100)}%') for s in insights.story_leads(news)[:25]) or '<li class="hint">None right now.</li>'
+    topics = {}
+    for s in news:
+        topics[insights.topic_of(s)] = topics.get(insights.topic_of(s), 0) + 1
+    chips = " · ".join(f'<a class="link" href="/topics/{k}.html">{e(insights.TOPICS[k][0])}</a> {n}'
+                       for k, n in sorted(topics.items(), key=lambda kv: -kv[1]) if k in insights.TOPICS)
+    return f"""<div id="jev-ed" hidden>
+<div class="box"><span class="caps kicker">Jev · share scores</span><h2 class="hed">Most likely to be shared</h2>
+<p class="hint">Jev scores every story from 0 to 3 on how likely Mansfield people are to share it. Neighbor stories scoring {insights.PEAK_SHARE:.1f} or more
+go to Facebook at the next peak hour ({e(peak_txt)}; change them in config.json "facebook_peak_hours"). Everything else still posts as usual.</p><ol>{share}</ol></div>
+<div class="box"><span class="caps kicker">Jev · sponsor leads</span><h2 class="hed">Stories that feature a local business</h2>
+<p class="hint">Businesses in the news are good people to tell "you were featured on Sunny Mansfield." This is a list for you only; nothing is sent to anyone.</p><ul>{biz}</ul></div>
+<div class="box"><span class="caps kicker">Jev · story leads</span><h2 class="hed">People worth their own story</h2>
+<p class="hint">News-feed stories that mention a person, group or effort that could carry a Sunny Mansfield feature of their own. What people type into the weekly poll is sorted into story leads in your poll results email.</p><ul>{ideas}</ul></div>
+<div class="box"><span class="caps kicker">Jev · topics</span><h2 class="hed">Topic pages</h2><p class="hint">{chips or "None yet."} · <a class="link" href="/this-weekend.html">This weekend</a></p></div>
+</div>"""
+
+
+def render_admin(cfg, stories, headline=None, known=()):
     site = cfg["site_url"].rstrip("/")
     if not backend_on(cfg):
         inner = (page_title("Editors only", "Admin", "The review queue isn't connected yet. Follow BACKEND.md in the repository, "
@@ -7491,7 +7600,8 @@ The site also skips a news story by itself when it matches a story posted throug
 <button class="tab" type="button" data-q="rejected">Rejected</button>
 <button class="tab" type="button" data-q="verified">Verified people</button>
 <button class="tab" type="button" data-q="reach">Reach</button>
-<button class="tab" type="button" data-q="newsletter">Newsletter</button></div></nav>
+<button class="tab" type="button" data-q="newsletter">Newsletter</button>
+<button class="tab" type="button" data-q="jev">Jev</button></div></nav>
 <div class="row"><p class="hint">Signed in as <b id="me"></b>. <button class="textbtn" type="button" id="logout">Sign out</button></p>
 <input type="password" id="pw-new" placeholder="new password" aria-label="New password" autocomplete="new-password" style="flex:0 1 200px">
 <button class="btn sm" type="button" id="pw-btn">Set password</button></div></div>
@@ -7512,7 +7622,7 @@ The site also skips a news story by itself when it matches a story posted throug
 <label class="fld"><span class="caps">Headline</span><input id="l-title" maxlength="200" placeholder="Optional"></label>
 <label class="fld wide"><span class="caps">Summary</span><textarea id="l-sum" rows="3" maxlength="400" placeholder="Optional: leave blank to use the article's"></textarea></label>
 <div class="wide submitrow"><button class="btn solid" type="submit" id="l-btn">Post it</button><span class="formmsg" id="l-msg" role="status" aria-live="polite"></span></div></form></div>
-{picker}{goals_panel(cfg, stories)}{newsletter_panel(cfg, stories)}<div id="reach-ed" hidden>{live_reach(cfg, stories, admin=True)}</div><div id="list" class="queue"></div></div>
+{picker}{goals_panel(cfg, stories)}{newsletter_panel(cfg, stories)}{jev_panel(cfg, stories, known)}<div id="reach-ed" hidden>{live_reach(cfg, stories, admin=True)}</div><div id="list" class="queue"></div></div>
 <p class="formmsg" id="desk-msg"></p></section>"""
     script = f"""<script src="{SB_JS}"></script><script>
 (()=>{{const C={conf};const sb=supabase.createClient(C.url,C.key);const $=id=>document.getElementById(id);
@@ -7570,8 +7680,8 @@ function item(r){{const when=new Date(r.created_at).toLocaleString();
  ${{r.photo_url?`<span class="qphoto"><img src="${{esc(r.photo_url.split(/\\s+/)[0])}}" alt="">${{r.photo_url.trim().split(/\\s+/).length>1?`<span class="caps kicker">${{r.photo_url.trim().split(/\\s+/).length}} photos</span>`:''}}</span>`:''}}
  <div class="qbody"><span class="caps kicker">${{esc(r.section)}}</span><h3 class="hed">${{esc(r.title)}}</h3><p class="qtext">${{esc(r.summary||'')}}</p>
  ${{r.status!=='approved'?basicsHtml(basics(r)):''}}<dl class="facts">${{facts.map(([k,v])=>`<dt>${{k}}</dt><dd>${{esc(v)}}</dd>`).join('')}}</dl>${{link}}<div class="share">${{acts}}</div></div></article>`}}
-async function load(){{document.querySelectorAll('[data-q]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===q));$('addv').hidden=q!=='verified';$('bracket-ed').hidden=q!=='brackets';$('headline-ed').hidden=q!=='headline';$('reach-ed').hidden=q!=='reach';$('goals-ed').hidden=q!=='goals';$('news-ed').hidden=q!=='newsletter';$('link-ed').hidden=['reach','goals','newsletter'].includes(q);counts();
- const list=$('list');list.innerHTML=q==='headline'?'':'<p class="hint">Loading…</p>';if(q==='headline'){{hiddenList();return}}if(q==='reach'){{list.innerHTML='';return}}if(q==='newsletter'){{list.innerHTML='';return}}if(q==='goals'){{list.innerHTML='';try{{window.SMgoals&&window.SMgoals(sb)}}catch(x){{say('Goals could not load: '+x.message)}}return}}
+async function load(){{document.querySelectorAll('[data-q]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===q));$('addv').hidden=q!=='verified';$('bracket-ed').hidden=q!=='brackets';$('headline-ed').hidden=q!=='headline';$('reach-ed').hidden=q!=='reach';$('goals-ed').hidden=q!=='goals';$('news-ed').hidden=q!=='newsletter';$('jev-ed').hidden=q!=='jev';$('link-ed').hidden=['reach','goals','newsletter','jev'].includes(q);counts();
+ const list=$('list');list.innerHTML=q==='headline'?'':'<p class="hint">Loading…</p>';if(q==='headline'){{hiddenList();return}}if(q==='reach'){{list.innerHTML='';return}}if(q==='newsletter'||q==='jev'){{list.innerHTML='';return}}if(q==='goals'){{list.innerHTML='';try{{window.SMgoals&&window.SMgoals(sb)}}catch(x){{say('Goals could not load: '+x.message)}}return}}
  if(q==='verified'){{const {{data,error}}=await sb.from('verified').select('*').order('added_at',{{ascending:false}});
   if(error){{list.innerHTML='';say(error.message);return}}
   list.innerHTML=data.length?data.map(v=>`<article class="qitem"><div class="qbody"><h3 class="hed">${{esc(v.name||v.email)}}</h3><p class="hint">${{esc(v.email)}} ${{v.role?'· '+esc(v.role):''}}</p>
@@ -7770,6 +7880,8 @@ def render_story_page(cfg, s, stories):
 {banner(cfg, "A4")}
 {submit_band(cfg, site)}<div class="stripes" aria-hidden="true"></div></main>{footer(cfg)}</div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>"""
+    if not life:  # what this story is about, for the reader's own "Picked for you" shelf (kept in their browser only)
+        body += f'<span hidden data-topic="{e(insights.topic_of(s))}"></span>'
     return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
             f"{head(cfg, story_title(cfg, s), story_desc(cfg, s), url, (site + '/' + s['og_image']) if s.get('og_image') else image, 'article', story_data(cfg, s, image), indexable(s))}"
@@ -8127,6 +8239,9 @@ def write_search_files(cfg, stories, businesses, out, towns=(), flyers=(), jobs=
     urls += [(page_url(cfg, s), day(s["date"]), "weekly", "0.7") for s in stories if indexable(s)]
     urls += [(biz_url(cfg, b), day(now), "monthly", "0.6") for b in businesses if not b.get("sample")]
     urls += [(town_url(cfg, t), day(now), "daily", "0.8") for t in towns]
+    urls += [(u, day(now), "daily", "0.7") for u in cfg.get("_topic_urls", [])]  # topic pages with enough stories
+    if cfg.get("_weekend_live"):
+        urls.append((f"{site}/this-weekend.html", day(now), "daily", "0.7"))
     urls += [(job_url(cfg, j), day(j["date"]), "weekly", "0.6") for j in jobs if j.get("pid")]
     today = eastern().date()
     dayof = lambda f: f["day"].date() if isinstance(f["day"], datetime) else f["day"]
@@ -8315,6 +8430,7 @@ def main():
     for x in stories + got["listings"] + got["flyers"]:
         x["title"] = headline_style(x["title"])
     series, series_extra = collect_series(cfg, stories, args.sample)
+    insights.add(stories)  # share score, business mention, story lead and topic (nothing without Jev)
     jev.save()
     if jev.available():
         st = jev.stats()
@@ -8451,7 +8567,8 @@ def main():
     (out / "404.html").write_text(rebase(render_not_found(cfg, stories)))
     (out / "advertise.html").write_text(rebase(render_advertise(cfg, stories) if ads_open(cfg) else render_ads_soon(cfg, stories)))
     (out / "design.html").write_text(rebase(render_design(cfg, stories)))
-    (out / "admin.html").write_text(rebase((render_admin(cfg, stories, pinned(stories, got["headlines"])))))
+    known = [b["name"] for b in businesses] + [x["name"] for x in shops]  # businesses we already know, for sponsor leads
+    (out / "admin.html").write_text(rebase((render_admin(cfg, stories, pinned(stories, got["headlines"]), known))))
     (out / "town").mkdir(exist_ok=True)
     live_towns = []
     for name, about in TOWNS:
@@ -8459,6 +8576,17 @@ def main():
         if any(town_items(name, stories, businesses, got["fundraisers"])):
             live_towns.append(name)
     (out / "events.html").write_text(rebase(render_events(cfg, flyers, stories)))
+    (out / "topics").mkdir(exist_ok=True)
+    live_topics = []
+    for key in insights.TOPICS:
+        html_out, n = render_topic(cfg, key, stories)
+        (out / "topics" / f"{key}.html").write_text(rebase(html_out))
+        if n >= MIN_TOPIC_STORIES:
+            live_topics.append(key)
+    weekend = render_this_weekend(cfg, flyers, stories)
+    cfg["_weekend_live"] = 'content="noindex' not in weekend
+    (out / "this-weekend.html").write_text(rebase(weekend))
+    cfg["_topic_urls"] = [f"{cfg['site_url'].rstrip('/')}/topics/{k}.html" for k in live_topics]
     # Section pages with nothing posted yet are just a "Be the first to post" box. Keep them out of search and the
     # sitemap, with no ads, until they have listings (Google counts empty pages as thin content).
     today = eastern().date()
