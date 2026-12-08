@@ -40,14 +40,18 @@ def caption(m):
 
 
 def views_28d(page, token):
-    """Total Page views over the last 28 days, or None when Facebook won't say."""
-    for metric in ("page_media_view", "page_impressions"):
-        try:
-            got = graph("GET", f"{page}/insights", token, metric=metric, period="days_28")
-            vals = got["data"][0]["values"]
-            return int(vals[-1]["value"]), metric
-        except Exception as x:  # wrong metric name, or the token lacks read_insights
-            print(f"  ({metric}: {x})")
+    """Total Page views over the last 28 days (sum of daily page_media_view), or None when Facebook won't say."""
+    now = datetime.now(timezone.utc)
+    try:
+        got = graph("GET", f"{page}/insights", token, metric="page_media_view", period="day",
+                    since=int((now - timedelta(days=28)).timestamp()), until=int(now.timestamp()))
+        rows = got.get("data") or []
+        if not rows:
+            print("  (page_media_view: Facebook returned no data; the Page token may need read_insights)")
+            return None, None
+        return sum(int(v.get("value") or 0) for v in rows[0].get("values", [])), "page_media_view, daily sum"
+    except Exception as x:
+        print(f"  (page_media_view: {x})")
     return None, None
 
 
