@@ -88,6 +88,34 @@ def graph(method, path, token, **params):
         raise RuntimeError(f"Facebook said: {msg}") from None
 
 
+def image_ready(url, tries=6, pause=15):
+    """True once the image URL answers 200 with an image. Right after a GitHub Pages deploy the CDN can still
+    be serving the old site for a minute, and Facebook then answers "Missing or invalid image file"."""
+    for n in range(tries):
+        try:
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "sunny-mansfield-poster"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                if r.status == 200 and r.headers.get("Content-Type", "").startswith("image/"):
+                    return True
+        except Exception:
+            pass
+        if n < tries - 1:
+            time.sleep(pause)
+    return False
+
+
+def post_photo(page, token, url, caption, tries=3, pause=30):
+    """Post a photo, retrying when Facebook couldn't fetch the image yet."""
+    image_ready(url)
+    for n in range(tries):
+        try:
+            return graph("POST", f"{page}/photos", token, url=url, caption=caption)
+        except RuntimeError as x:
+            if "image" not in str(x).lower() or n == tries - 1:
+                raise
+            time.sleep(pause)
+
+
 def recent_keys(page, token, now):
     """Opening text of everything the Page posted lately: posts (message) and uploaded photos (caption = name).
     Photo posts are read from /photos too, because a photo's caption doesn't always come back as the post's message."""
@@ -127,7 +155,7 @@ def main(folder):
             print(f"  would post [{i['feed']}] {i['title'][:80]}")
         return 0
     seen = recent_keys(page, token, now)
-    posted, failed, already, would = 0, 0, 0, []
+    posted, failed, already, later, would = 0, 0, 0, 0, []
     for i in items:
         if key(i["text"]) in seen:
             print(f"  already on the Page: [{i['feed']}] {i['title'][:80]}")
@@ -143,18 +171,26 @@ def main(folder):
             continue
         try:
             if i["kind"] == "photo":
-                r = graph("POST", f"{page}/photos", token, url=i["link"], caption=i["text"])
+                r = post_photo(page, token, i["link"], i["text"])
             else:
                 r = graph("POST", f"{page}/feed", token, link=i["link"], message=i["text"])
             print(f"  posted [{i['feed']}] {i['title'][:80]} -> {r.get('post_id') or r.get('id')}")
             seen.add(key(i["text"]))
             posted += 1
             time.sleep(5)
+        except RuntimeError as x:
+            if "image" in str(x).lower() and now - i["at"] < WINDOW - timedelta(minutes=30):
+                # The image still wasn't reachable after retries. The item stays due, so the next build tries again.
+                print(f"  later (image not reachable yet): [{i['feed']}] {i['title'][:80]}: {x}")
+                later += 1
+                continue
+            print(f"! couldn't post [{i['feed']}] {i['title'][:80]}: {x}")
+            failed += 1
         except Exception as x:  # keep going with the rest; the run fails at the end so GitHub emails the owner
             print(f"! couldn't post [{i['feed']}] {i['title'][:80]}: {x}")
             failed += 1
     print(f"::notice::Facebook posting ({'live' if live else 'dry run'}): {len(items)} due, {already} already on the Page, "
-          f"{posted} {'posted' if live else 'would post'}, {failed} failed"
+          f"{posted} {'posted' if live else 'would post'}, {later} retry next run, {failed} failed"
           + (f". Would post: {'; '.join(would)[:300]}" if would else ""))
     return 1 if failed else 0
 
