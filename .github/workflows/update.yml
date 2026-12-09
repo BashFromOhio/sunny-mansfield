@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write   # only for the nightly Facebook post count, which saves social.json
   pages: write
   id-token: write
 concurrency: { group: pages, cancel-in-progress: true }
@@ -82,6 +82,16 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
+      # Nightly Facebook post count for the admin Reach tab. GitHub skips the separate "Count Facebook posts" schedule,
+      # and this build runs every 15 minutes, so it saves social.json from here between 11 p.m. and midnight Eastern.
+      - name: Count Facebook posts (nightly)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python3 tools/fb_count_posts.py --save-to-github --late-evening-only
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
       # "You're featured" emails (growth plan automation 2): tells each person whose story was just approved that it's live,
       # with share buttons. Only posts with a photo, once each. Dry run until the repo variable EMAIL_SENDING is "on".
       - name: You're featured emails
