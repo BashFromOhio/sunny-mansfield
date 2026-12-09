@@ -6584,7 +6584,8 @@ def render_event_page(cfg, f, flyers, stories):
            if f.get("image") else "")
     about = format_writeup(f.get("summary") or "") or "<p>Details coming soon.</p>"
     cal = calendar_link(cfg, f)
-    more_info = (f'<a class="btn" href="{e(f["link"])}" target="_blank" rel="noopener nofollow ugc">More info</a>' if f.get("link") else "")
+    more_info = (f'<a class="btn" href="{e(f["link"])}">Read the story</a>' if f.get("story") else
+                 f'<a class="btn" href="{e(f["link"])}" target="_blank" rel="noopener nofollow ugc">More info</a>' if f.get("link") else "")
     others = [o for o in flyers if o is not f][:6]
     rows = "".join(f'<a class="watch-row event-row" href="{e(event_url(o))}"><span class="w-media">'
                    + (f'<img src="{e(img_src(o["image"]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' if o.get("image") else "")
@@ -6600,7 +6601,7 @@ def render_event_page(cfg, f, flyers, stories):
 {f'<a class="btn solid" href="{e(cal)}" target="_blank" rel="noopener">Add to calendar</a>' if cal else ""}{more_info}
 <button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button></div></header></div>
 <section class="wu-card open" aria-labelledby="ev-h"><h2 class="wu-head" id="ev-h">About this event</h2><div class="wu-body">{about}</div></section>
-<p class="note story-note">Posted by the people putting it on. Putting on an event? <a class="link" href="{e(site)}/submit.html#flyer">Post your flyer free</a>.
+<p class="note story-note">{f'From <a class="link" href="{e(f["link"])}">a neighbor&#x27;s story</a>.' if f.get("story") else "Posted by the people putting it on."} Putting on an event? <a class="link" href="{e(site)}/submit.html#flyer">Post your flyer free</a>.
 Something wrong? <a class="link" href="mailto:{e(cfg['submit_email'])}?subject={urllib.parse.quote('Event: ' + f['title'])}">Tell an editor</a>.</p>
 </article>{aside}</section>"""
     desc = " ".join((f.get("summary") or f"{f['title']}, {when}").split())
@@ -7490,7 +7491,8 @@ It posts to the Sunny Mansfield Facebook Page every Friday evening on its own. T
 <p class="hint" id="reel-msg"></p>
 <h2 class="hed" style="margin-top:18px">Today's Reel, with a link</h2>
 <p class="hint">Today's best neighbor stories as a short Reel. Post it from your phone on the Sunny Mansfield Page: download it, tap Reel,
-paste the caption, then use <b>Add link</b> (a Meta One perk, up to 8 Facebook Reels a month) and paste the story link.</p>
+paste the caption, then use <b>Add link</b> (a Meta One perk, up to 8 Facebook Reels a month) and paste the story link.
+The first story, and the link, is the one Jev rates most likely to be shared, so the month's 8 links go to the strongest stories.</p>
 <video id="reel-dv" src="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" controls playsinline preload="metadata" style="width:100%;max-width:300px;border:3px solid #2e1a10;display:block;margin:10px 0"></video>
 <div class="row"><a class="btn sm solid" href="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" download="sunny-mansfield-today.mp4">Download today's Reel</a>
 <button class="btn sm" type="button" id="reel-dcap">Copy caption</button><button class="btn sm" type="button" id="reel-dlink">Copy story link</button></div>
@@ -7541,6 +7543,8 @@ def jev_panel(cfg, stories, known=()):
     biz = "".join(row(s, (" · mentions " + ", ".join(e(n) for n in s["known"])) if s["known"] else "") for s in leads[:40]) \
         or '<li class="hint">None right now.</li>'
     ideas = "".join(row(s, f' · {round(s["lead"] * 100)}%') for s in insights.story_leads(news)[:25]) or '<li class="hint">None right now.</li>'
+    thin = "".join(row(s, f' · substance <b>{s["substance"]:.1f}</b>') for s in news if s.get("community") and insights.thin(s)) \
+        or '<li class="hint">None: every neighbor page clears the bar.</li>'
     topics = {}
     for s in news:
         topics[insights.topic_of(s)] = topics.get(insights.topic_of(s), 0) + 1
@@ -7554,6 +7558,9 @@ go to Facebook at the next peak hour ({e(peak_txt)}; change them in config.json 
 <p class="hint">Businesses in the news are good people to tell "you were featured on Sunny Mansfield." This is a list for you only; nothing is sent to anyone.</p><ul>{biz}</ul></div>
 <div class="box"><span class="caps kicker">Jev · story leads</span><h2 class="hed">People worth their own story</h2>
 <p class="hint">News-feed stories that mention a person, group or effort that could carry a Sunny Mansfield feature of their own. What people type into the weekly poll is sorted into story leads in your poll results email.</p><ul>{ideas}</ul></div>
+<div class="box"><span class="caps kicker">Jev · AdSense quality</span><h2 class="hed">Neighbor pages kept off Google</h2>
+<p class="hint">Jev scores how much each neighbor page offers on its own (0 to 3). Pages under {insights.THIN_SUBSTANCE:.1f} stay on the site but out of Google, with no ads,
+so AdSense reviewers only see pages with real substance. A fuller write-up from the neighbor brings a page back on the next build.</p><ul>{thin}</ul></div>
 <div class="box"><span class="caps kicker">Jev · topics</span><h2 class="hed">Topic pages</h2><p class="hint">{chips or "None yet."} · <a class="link" href="/this-weekend.html">This weekend</a></p></div>
 </div>"""
 
@@ -7981,8 +7988,9 @@ def enforce_standard(stories, spotlights):
 
 def indexable(s):
     """Only neighbors' own posts with real substance go to search engines. Pages that summarize another outlet's story
-    stay out of the index, so Google sees original reporting here and sends people to the outlet for theirs."""
-    return bool(s.get("community")) and post_word_count(s) >= MIN_INDEX_WORDS
+    stay out of the index, so Google sees original reporting here and sends people to the outlet for theirs.
+    Jev's substance score (insights.thin) also keeps out neighbor pages with too little of their own; those carry no ads."""
+    return bool(s.get("community")) and post_word_count(s) >= MIN_INDEX_WORDS and not insights.thin(s)
 
 
 def town_links(cfg, s):
@@ -8454,6 +8462,14 @@ def main():
         note("Jev: no TYPESAFE_API_KEY, so the word lists decided")
     dogs = fetch_shelter_dogs(cfg, args.sample)
     flyers, listings = got["flyers"], got["listings"]
+    # Neighbor stories Jev says announce an upcoming event, with a date in the text, show on Events and This Weekend too.
+    from_stories = insights.story_events(stories, flyers)
+    for f in from_stories:
+        f["link"] = page_url(cfg, f["story"])
+    if from_stories:
+        flyers = sorted(flyers + from_stories, key=lambda f: f["day"] or f["date"] + timedelta(days=LISTING_DAYS))
+        note(f"Events: {len(from_stories)} found in neighbor stories by Jev")
+    own_flyers = [f for f in flyers if not f.get("story")]  # Facebook already gets the story itself
     # Newest spotlights first; the example businesses only fill in until real ones arrive.
     # The example businesses only show in --sample previews: placeholder pages on the live site read as thin content.
     real = list(reversed(got["spotlights"])) + [b for b in businesses if not b.get("sample")]
@@ -8462,6 +8478,8 @@ def main():
         b.setdefault("slug", slug(b["name"]))
     out = Path(args.out)
     (out / "s").mkdir(parents=True, exist_ok=True)
+    # Jev's share scores by page, for the daily reel's link pick, the morning email and the weekly reads check
+    (out / "share-scores.json").write_text(json.dumps(insights.share_scores(stories, lambda s: page_url(cfg, s)), indent=0))
     make_video_covers(covers, out)
     quote = quote_of_the_day()
     shops = load_shops(args.sample)  # Shop Local: read once, used by shop.html, the front page's scent of the day and Facebook
@@ -8498,7 +8516,7 @@ def main():
         attach_views(cfg, stories, args.sample)
         posted = posted_history(cfg, args.sample, note=note)  # what each Facebook slot featured lately (no repeats)
         make_post_images(stories, out, SECTION_NAMES, UA, credit, outlet_photos=cfg.get("frame_outlet_photos", False), note=note)
-        make_daily_post(cfg, stories, businesses, flyers, got["fundraisers"], listings, out, SECTION_NAMES, UA, credit,
+        make_daily_post(cfg, stories, businesses, own_flyers, got["fundraisers"], listings, out, SECTION_NAMES, UA, credit,
                         lambda s: page_url(cfg, s), note=note, posted=posted)
         make_quote_image(quote, out, credit, note=note)
         make_birthday_invite_image(out, credit, note=note)
@@ -8506,7 +8524,7 @@ def main():
         make_quote_feed(cfg, quote, out, credit, birthdays=got["birthdays"], note=note, shoutouts=got["shoutouts"] + got["lives"])
         make_top_story_feed(cfg, stories, out, lambda s: page_url(cfg, s), note=note, posted=posted)
         save_posted(posted, out)
-        make_community_feed(cfg, stories, flyers, got["fundraisers"], businesses, out, lambda s: page_url(cfg, s), UA, credit, note=note)
+        make_community_feed(cfg, stories, own_flyers, got["fundraisers"], businesses, out, lambda s: page_url(cfg, s), UA, credit, note=note)
         make_series_feed(cfg, series, dogs, out, lambda s: page_url(cfg, s), UA, credit, dog_of_the_day, note=note,
                          homes=[{**h, "price_label": home_price_label(h), "facts": home_facts(h), "url": home_url(cfg, h)} for h in got["homes"]],
                          scent=lambda day: scent_for_post(shops, day))

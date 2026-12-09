@@ -45,3 +45,16 @@ it points to someone worth their own story, and a topic.
   reader's browser (localStorage `sm-topics`). Nothing is sent or stored on our side.
 - Not built: a personal newsletter (beehiiv's free plan can't send different content to different readers), and
   scanning Facebook comments or group posts (Facebook doesn't let the Page's token read those).
+
+## Jev + Meta One additions (Dec 9 2026)
+
+| What | Where | Rule |
+|---|---|---|
+| AdSense quality pass | `insights.py` substance score, `build.indexable` | Neighbor pages scoring under 0.8 of 3 stay on the site but are noindex with no ads. Listed on the admin Jev tab. |
+| Events from stories | `insights.story_events`, build main | Neighbor story with event chance 0.7+, a photo and a future date in the text (within 120 days) shows on Events, This Weekend and the front-page events shelf, linking back to the story. Not posted to Facebook again. |
+| Share scores file | `site/share-scores.json` | `{page path: {share, title, community, date}}` for every scored story. |
+| Link-reel pick | `tools/make_reel.py --daily` | Today's reel leads with the highest share score; the admin "Copy story link" uses that story, so Meta One's 8 reel links a month go to the strongest stories. |
+| Invite engagers | `tools/daily_stats.py` | Morning email lists yesterday's Facebook posts of stories scoring 2.0+, with links, to use "invite people who reacted". |
+| Jev vs reads | `tools/robot_report.py` | Sunday report compares 4 weeks of share scores with page reads (top quarter vs rest, rank match). |
+
+Live probe Dec 9: a 5-word holiday post scored substance 0.01; a full toy-drive announcement 1.79 with event 0.97; a toy-drive thank-you (recap) event 0.02.

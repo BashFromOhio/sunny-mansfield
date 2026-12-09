@@ -223,6 +223,22 @@ def live_stories(days=7):
     return out
 
 
+def by_share(stories, site):
+    """Today's reel leads with the story Jev rates most likely to be shared (site/share-scores.json from build.py), then
+    the rest by share score and reads. Its link is the one the admin page offers for a Meta One reel link, so the month's
+    8 links go to the strongest stories. Without scores the order stays most-read first."""
+    try:
+        scores = json.loads((site / "share-scores.json").read_text())
+    except Exception:
+        return stories
+    path = lambda s: "/" + s["url"].split("://", 1)[-1].split("/", 1)[-1] if s.get("url") else ""
+    for s in stories:
+        s["share"] = (scores.get(path(s)) or {}).get("share")
+    if not any(s.get("share") is not None for s in stories):
+        return stories
+    return sorted(stories, key=lambda s: (-(s.get("share") or 0), -s["views"]))
+
+
 def sample_stories():
     names = ["Ocie Hill kids paint a mural on the old corner store", "LADY TYGERS DOMINATE IN DOUBLE WIN!",
              "Neighbors fill the food pantry shelves before Thanksgiving", "A new bakery opens on Main Street",
@@ -379,6 +395,8 @@ def main():
     if len(stories) < least:
         print(f"Reel ({MODE['name']}): only {len(stories)} neighbor stories with a photo, skipped")
         return
+    if MODE["name"] == "today":
+        stories = by_share(stories, site)
     stories = stories[:MODE["slides"]]
     try:
         render(stories, site / "reel")
