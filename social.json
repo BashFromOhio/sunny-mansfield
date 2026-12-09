@@ -1,7 +1,7 @@
 {
   "_how_to": "Written once a night by the GitHub workflow 'Count Facebook posts' (tools/fb_count_posts.py). facebook.days holds how many posts went out on the Sunny Mansfield Facebook Page each day (Eastern time). The admin Reach tab shows the last 30 days. Safe to edit by hand.",
   "facebook": {
-    "updated": "2026-12-08",
+    "updated": "2026-12-09",
     "days": {
       "2026-11-20": 6,
       "2026-11-21": 11,
@@ -21,7 +21,8 @@
       "2026-12-05": 11,
       "2026-12-06": 15,
       "2026-12-07": 16,
-      "2026-12-08": 5
+      "2026-12-08": 14,
+      "2026-12-09": 10
     }
   }
 }
