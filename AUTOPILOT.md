@@ -29,7 +29,8 @@ Everything runs in this repository's GitHub Actions, with the Page access key st
 |---|---|---|
 | Every posting feed (`social.xml`, `community.xml`, `quotes.xml`, `series.xml` as photo posts; `links.xml` and `videos.xml` as link posts) | After every scheduled build (every 15 minutes) | `fb_post.py`, step "Post to Facebook" in `update.yml` |
 | Sunday thank-you to everyone who engaged that week | Sunday from 2 p.m. Eastern | `tools/fb_weekly_thanks.py`, `facebook-weekly-thanks.yml` |
-| Posts-per-day count for the admin Reach tab (`social.json`) | Nightly, about 11:50 p.m. Eastern | `tools/fb_count_posts.py`, `facebook-count-posts.yml` |
+| Posts-per-day count for the admin Reach tab (`social.json`) | Nightly, 11 p.m. to midnight Eastern | `tools/fb_count_posts.py`, step "Count Facebook posts (nightly)" in `update.yml` |
+| Morning stats email to Bash (yesterday's visitors, Facebook followers and posts, newsletter subscribers, submissions) | Daily from 8 a.m. Eastern, once a day | `tools/daily_stats.py`, step "Morning stats email" in `update.yml` |
 
 Both Facebook jobs also run a test on their own whenever their code changes on main (the thank-you test never posts), and every site build re-checks the Sunday thank-you in case GitHub skipped its schedule.
 
