@@ -4,11 +4,16 @@ Replaces the Zapier workflow "Count Facebook posts". Run nightly by .github/work
 which commits social.json when it changes. Reads the Page's posts from the last 4 days through the Graph API
 (secrets FB_PAGE_ID and FB_PAGE_TOKEN) and keeps the higher count for each day, so a late or missed run loses nothing.
 
-Usage: python3 tools/fb_count_posts.py
+Usage: python3 tools/fb_count_posts.py [--save-to-github] [--late-evening-only]
+  --save-to-github     read social.json from main and save the update there through the GitHub API (needs GITHUB_TOKEN
+                       with contents: write, and GITHUB_REPOSITORY). Used by the site build, which can't push.
+  --late-evening-only  do nothing unless it's 11 p.m. to midnight in Mansfield (the site build calls it every 15 minutes)
 """
+import base64
 import json
 import os
 import sys
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -48,7 +53,19 @@ def merge(old_text, counted, today):
     return json.dumps({"_how_to": HOW_TO, "facebook": {"updated": today, "days": kept}}, indent=2, ensure_ascii=False) + "\n"
 
 
-def main():
+def github(method, path, body=None):
+    req = urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}", method=method,
+                                 data=json.dumps(body).encode() if body else None,
+                                 headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                                          "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def main(save_to_github=False, late_evening_only=False):
+    if late_evening_only and datetime.now(EASTERN).hour != 23:
+        print("Post count runs between 11 p.m. and midnight Eastern; not now.")
+        return 0
     page, token = os.environ.get("FB_PAGE_ID", "").strip(), os.environ.get("FB_PAGE_TOKEN", "").strip()
     if not (page and token):
         print("FB_PAGE_ID / FB_PAGE_TOKEN aren't set yet, so nothing can be counted.")
@@ -66,9 +83,23 @@ def main():
         if not (got.get("paging") or {}).get("next") or not after:
             break
     counted = count(times)
-    old = FILE.read_text() if FILE.exists() else None
+    sha = None
+    if save_to_github:
+        cur = github("GET", "contents/social.json?ref=main")
+        sha, old = cur["sha"], base64.b64decode(cur["content"]).decode()
+    else:
+        old = FILE.read_text() if FILE.exists() else None
     new = merge(old, counted, now.astimezone(EASTERN).strftime("%Y-%m-%d"))
     print(f"Counted {len(times)} post(s) in the last 4 days: {counted}")
+    if save_to_github:
+        if new == old:
+            print("No change.")
+            return 0
+        day = now.astimezone(EASTERN).strftime("%Y-%m-%d")
+        github("PUT", "contents/social.json", {"message": f"Facebook post count, {day}", "branch": "main", "sha": sha,
+                                                "content": base64.b64encode(new.encode()).decode()})
+        print(f"::notice::Facebook post count saved to social.json: {counted}")
+        return 0
     if new != old:
         FILE.write_text(new)
         print("social.json updated.")
@@ -78,4 +109,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(save_to_github="--save-to-github" in sys.argv, late_evening_only="--late-evening-only" in sys.argv))
