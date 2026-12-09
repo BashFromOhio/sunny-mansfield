@@ -7488,6 +7488,20 @@ It posts to the Sunny Mansfield Facebook Page every Friday evening on its own. T
 <div class="row"><a class="btn sm solid" href="{e(cfg["site_url"].rstrip("/"))}/reel/this-week.mp4" download="sunny-mansfield-this-week.mp4">Download the Reel</a>
 <button class="btn sm" type="button" id="reel-cap">Copy caption</button></div>
 <p class="hint" id="reel-msg"></p>
+<h2 class="hed" style="margin-top:18px">Today's Reel, with a link</h2>
+<p class="hint">Today's best neighbor stories as a short Reel. Post it from your phone on the Sunny Mansfield Page: download it, tap Reel,
+paste the caption, then use <b>Add link</b> (a Meta One perk, up to 8 Facebook Reels a month) and paste the story link.</p>
+<video id="reel-dv" src="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" controls playsinline preload="metadata" style="width:100%;max-width:300px;border:3px solid #2e1a10;display:block;margin:10px 0"></video>
+<div class="row"><a class="btn sm solid" href="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" download="sunny-mansfield-today.mp4">Download today's Reel</a>
+<button class="btn sm" type="button" id="reel-dcap">Copy caption</button><button class="btn sm" type="button" id="reel-dlink">Copy story link</button></div>
+<p class="hint" id="reel-dmsg"></p>
+<script>(()=>{{const site='{e(cfg["site_url"].rstrip("/"))}',v=document.getElementById('reel-dv'),m=document.getElementById('reel-dmsg');let cap='',link='';
+v.onerror=()=>{{m.textContent='No Reel today yet: it needs at least 3 neighbor stories with photos from the last few days.'}};
+fetch(site+'/reel/today-caption.txt',{{cache:'no-store'}}).then(r=>r.ok?r.text():'').then(t=>{{cap=t}});
+fetch(site+'/reel/today-stories.json',{{cache:'no-store'}}).then(r=>r.ok?r.json():[]).then(a=>{{const u=(a[0]||{{}}).url;
+if(u){{link=u+(u.includes('?')?'&':'?')+'utm_source=facebook&utm_medium=reel_link&utm_campaign=daily_reel';m.textContent='Link: '+(a[0].title||u)}}}}).catch(()=>{{}});
+const cp=(id,get,label)=>{{const b=document.getElementById(id);b.onclick=async()=>{{const t=get();if(!t)return;await navigator.clipboard.writeText(t);b.textContent='Copied';setTimeout(()=>b.textContent=label,1500)}}}};
+cp('reel-dcap',()=>cap,'Copy caption');cp('reel-dlink',()=>link||site+'/','Copy story link')}})()</script>
 <script>(()=>{{const v=document.getElementById('reel-v'),m=document.getElementById('reel-msg'),b=document.getElementById('reel-cap');let cap='';
 v.onerror=()=>{{m.textContent='No Reel this week yet: it needs at least 2 neighbor stories with photos from the last 7 days.'}};
 fetch('{e(cfg["site_url"].rstrip("/"))}/reel/caption.txt',{{cache:'no-store'}}).then(r=>r.ok?r.text():'').then(t=>{{cap=t}});
