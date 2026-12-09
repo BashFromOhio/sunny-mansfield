@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: write   # only for the nightly Facebook post count, which saves social.json
+  contents: write   # only for the nightly Facebook post count (social.json) and morning stats (growth/daily.json)
   pages: write
   id-token: write
 concurrency: { group: pages, cancel-in-progress: true }
@@ -91,6 +91,24 @@ jobs:
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+      # Morning stats email: yesterday's visitors, Facebook followers and posts, newsletter subscribers and new submissions.
+      # Only between 8 a.m. and noon Eastern, once a day (automation_log). Dry run until EMAIL_SENDING is "on".
+      - name: Morning stats email
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: |
+          pip install -q google-auth requests
+          python3 tools/daily_stats.py
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          BEEHIIV_API_KEY: ${{ secrets.BEEHIIV_API_KEY }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_SENDING: ${{ vars.EMAIL_SENDING }}
+          OWNER_EMAIL: ${{ vars.OWNER_EMAIL || secrets.OWNER_EMAIL }}
           GITHUB_TOKEN: ${{ github.token }}
       # "You're featured" emails (growth plan automation 2): tells each person whose story was just approved that it's live,
       # with share buttons. Only posts with a photo, once each. Dry run until the repo variable EMAIL_SENDING is "on".
