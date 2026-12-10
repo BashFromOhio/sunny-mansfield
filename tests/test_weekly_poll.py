@@ -48,7 +48,9 @@ def test_facebook_and_home_and_newsletter():
     last = polls.tally(polls.current(P, date(2026, 12, 8)), [{"choice": "Parks", "votes": 5}])
     m = polls.fb_message(p, last)
     assert m.startswith("📊 This week's Sunny Mansfield poll: Best night out?") and "Top pick: Parks (100%)" in m
-    assert "Vote now" in polls.home_box(CFG, P, [last], date(2026, 12, 15))
+    h = polls.home_box(CFG, P, [last], date(2026, 12, 15))
+    assert "poll.html?pick=Bowling#vote" in h and "Tap an answer to vote" in h
+    assert "Parks</b> won with 100%" in h
     assert polls.home_box(CFG, None, [], date(2026, 12, 15)) == ""
     b = polls.roundup_block(P, [last], date(2026, 12, 20))  # Sunday: shows the question that opens Monday
     assert b["q"] == P["questions"][0]["q"] and b["opens"] == "2026-12-21" and b["last"]["top"] == "Parks"
