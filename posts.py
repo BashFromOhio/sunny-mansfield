@@ -154,12 +154,23 @@ def text_post(s, section, credit, script="Good news!"):
     return im
 
 
+def own_asset(src):
+    """The repo file behind a photo in assets/, given as a path or as our own site's address for it.
+    build.py turns raw GitHub photo links into sunnymansfield.com/assets/... links, but a photo merged minutes ago
+    isn't on the live site until this build deploys, so fetching it gave the Facebook post a text card instead
+    (Bubba Toddie story, Dec 10 2026). Reading the checkout works the moment the photo is merged."""
+    m = re.match(r"(?i)^(?:https?://(?:www\.)?sunnymansfield\.com/)?(assets/[^?#]+)$", src or "")
+    path = (HERE / m.group(1)).resolve() if m else None
+    return path if path and path.is_relative_to(HERE / "assets") and path.is_file() else None
+
+
 def load_photo(src, ua):
     if not src:
         return None
     try:
-        if src.startswith("assets/"):
-            raw = (HERE / src).read_bytes()
+        local = own_asset(src)
+        if local:
+            raw = local.read_bytes()
         else:
             req = urllib.request.Request(src, headers={"User-Agent": ua})
             with urllib.request.urlopen(req, timeout=15) as resp:
