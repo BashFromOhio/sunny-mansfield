@@ -90,7 +90,11 @@ def footer(im, d, credit, center=False):
         spaced(d, (W - 80, y + 78), credit, font("Josefin-700", 13), MUTED, anchor="r")
 
 
-def collage(photos, size=(W - 160, 720)):
+# The photo window on a story card (see photo_post); collages are made at this size so nothing gets cropped twice.
+PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H = 48, 200, W - 96, 600
+
+
+def collage(photos, size=(PHOTO_W, PHOTO_H)):
     """Up to 4 photos in one picture: 2 side by side, 3 as one big and two small, 4 in a grid."""
     w, h, gap = size[0], size[1], 8
     pics = [ImageOps.exif_transpose(p).convert("RGB") for p in photos[:4]]
@@ -109,30 +113,100 @@ def collage(photos, size=(W - 160, 720)):
     return im
 
 
+def franklin(size, weight=500):
+    """Libre Franklin (the site's body face) at a given weight; brand/fonts/Franklin.ttf is the variable font."""
+    f = font("Franklin", size)
+    try:
+        f.set_variation_by_axes([weight])
+    except Exception:  # a FreeType without variable-font support still draws the default weight
+        pass
+    return f
+
+
+def fill_window(photo, box_w, box_h):
+    """The photo sized for the card's photo window. Tall pictures (event flyers, portraits) are shown whole on a
+    soft, darkened copy of themselves instead of being cropped, so the words on a flyer stay readable."""
+    pic = ImageOps.exif_transpose(photo).convert("RGB")
+    if pic.height / pic.width <= 0.85:  # landscape or close to it: fill the window
+        return ImageOps.fit(pic, (box_w, box_h), centering=(0.5, 0.4))
+    from PIL import ImageEnhance, ImageFilter
+    back = ImageOps.fit(pic, (box_w // 4, box_h // 4)).filter(ImageFilter.GaussianBlur(6)).resize((box_w, box_h))
+    back = ImageEnhance.Brightness(back).enhance(0.45)
+    whole = ImageOps.contain(pic, (box_w - 40, box_h))
+    back.paste(whole, ((box_w - whole.width) // 2, (box_h - whole.height) // 2))
+    return back
+
+
+def first_sentence(s):
+    """A short dek under the headline: the story's first sentence that doesn't just repeat the headline."""
+    title = set(_words(s.get("title")))
+    for line in re.split(r"\r?\n+", s.get("summary") or ""):
+        for sent in _sentences(line.strip()):
+            words = _words(sent)
+            if len(words) >= 5 and (not title or len(set(words) - title) > len(words) // 3):
+                return sent
+    return ""
+
+
 def photo_post(s, section, photo, credit, count=0):
-    """count: how many photos the story has, when photo is a collage of the first few ("12 PHOTOS" badge)."""
-    im = stripes()
+    """The story card for Facebook and Instagram (1080x1350): an orange nameplate band with the logo, the story
+    photo big, an orange-and-brown rule, the headline in Caslon, a one-line dek, and the section along the bottom.
+    count: how many photos the story has, when photo is a collage of the first few ("12 PHOTOS" tag)."""
+    im = Image.new("RGB", (W, H), CREAM)
     d = ImageDraw.Draw(im)
-    box = (80, 80, W - 80, 800)
-    pic = ImageOps.fit(ImageOps.exif_transpose(photo).convert("RGB"), (box[2] - box[0], box[3] - box[1]),
-                       centering=(0.5, 0.4))
-    im.paste(pic, box[:2])
-    d.rectangle((box[0] - 4, box[1] - 4, box[2] + 3, box[3] + 3), outline=BROWN, width=5)
+    # Nameplate band: the logo on orange, where the story is from on the right.
+    d.rectangle((0, 0, W, 150), fill=ORANGE)
+    logo = Image.open(HERE / "brand" / "reel-logo-reverse.png").convert("RGBA")
+    logo = logo.resize((470, round(470 * logo.height / logo.width)), Image.LANCZOS)
+    im.paste(logo, (44, (150 - logo.height) // 2 + 4), logo)
+    small = font("Josefin-700", 19)
+    spaced(d, (W - 48, 50), "Good news from", small, CREAM, anchor="r")
+    spaced(d, (W - 48, 80), "Mansfield, Ohio", small, BROWN, anchor="r")
+    # The photo, framed in brown ink.
+    x, y, bw, bh = PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H
+    im.paste(fill_window(photo, bw, bh), (x, y))
+    d.rectangle((x - 3, y - 3, x + bw + 2, y + bh + 2), outline=BROWN, width=3)
     if count > 1:  # a tag on the photo that says there are more on the site
-        tag = f"{count} PHOTOS \u00b7 SEE THEM ALL ON SUNNYMANSFIELD.COM" if count > 4 else f"{count} PHOTOS ON SUNNYMANSFIELD.COM"
-        f = font("Josefin-700", 22)
-        tw = d.textlength(tag, font=f) + len(tag) * 22 * 0.14
-        x1, y1 = box[2] - 20, box[3] - 20
-        d.rectangle((x1 - tw - 36, y1 - 48, x1, y1), fill=ORANGE)
-        spaced(d, (x1 - 18, y1 - 24), tag, f, CREAM, anchor="r")
-    spaced(d, (box[2], box[3] + 16), f"Photo: {s['source']}", font("Josefin-700", 14), MUTED, anchor="r")
-    spaced(d, (80, 850), section, font("Josefin-700", 22), ORANGE)
-    f, lines = headline(d, s["title"], W - 160, (62, 56, 50, 44), 3)
-    y = 892
+        tag = f"{count} photos \u00b7 see them all on sunnymansfield.com" if count > 4 else f"{count} photos on sunnymansfield.com"
+        f = font("Josefin-700", 20)
+        tw = d.textlength(tag.upper(), font=f) + len(tag) * 20 * 0.14
+        x1, y1 = x + bw - 18, y + bh - 18
+        d.rectangle((x1 - tw - 32, y1 - 44, x1, y1), fill=ORANGE)
+        spaced(d, (x1 - 16, y1 - 32), tag, f, CREAM, anchor="r")
+    by = y + bh + 14
+    if s.get("source"):
+        spaced(d, (x + bw, by), f"Photo: {s['source']}", font("Josefin-700", 14), MUTED, anchor="r")
+    # Two-tone rule: a short orange bar sitting on a full brown hairline, like the site's orange underline.
+    ry = by + 40
+    d.rectangle((x, ry, x + bw, ry + 2), fill=BROWN)
+    d.rectangle((x, ry - 8, x + 220, ry - 1), fill=ORANGE)
+    d.ellipse((x + 232, ry - 9, x + 244, ry + 3), fill=ORANGE)  # the sun, setting on the line
+    # Headline and dek.
+    dek = first_sentence(s)
+    f, lines = headline(d, s["title"], bw, (68, 62, 56, 50, 46), 3)
+    ty = ry + 30
+    step = round(f.size * 1.1)
     for line in lines:
-        d.text((80, y), line, font=f, fill=BROWN)
-        y += round(f.size * 1.18)
-    footer(im, d, credit)
+        d.text((x, ty), line, font=f, fill=BROWN)
+        ty += step
+    bottom = H - 80  # the section line
+    if dek:
+        fd = franklin(30, 500)
+        room = max(0, min(2, (bottom - 22 - ty) // 40))
+        if room:
+            got = wrap(d, dek, fd, bw, room) or (wrap(d, dek, fd, bw, 99) or [""])[:room]
+            if got and not dek.endswith(got[-1]):
+                got[-1] = got[-1].rstrip(".,;:") + "\u2026"
+            ty += 16
+            for line in got:
+                d.text((x, ty), line, font=fd, fill=MUTED)
+                ty += 40
+    # Section label and the site along the bottom.
+    lab = font("Josefin-700", 20)
+    d.rectangle((x, bottom - 4, x + 12, bottom + 8), fill=ORANGE)
+    spaced(d, (x + 24, bottom - 2), section, lab, BROWN)
+    spaced(d, (x + bw, bottom - 2), credit, lab, ORANGE, anchor="r")
+    d.rectangle((0, H - 16, W, H), fill=ORANGE)
     return im
 
 
