@@ -242,3 +242,15 @@ def test_quality_standard_needs_photo_and_write_up():
     stories, spots = build.enforce_standard([], [{"name": "Tea", "what": "Tea.", "image": "https://x/p.jpg"},
                                                  {"name": "Diner", "what": long, "image": "https://x/d.jpg"}])
     assert [b["name"] for b in spots] == ["Diner"]
+
+
+def test_own_site_photo_is_read_from_the_checkout(tmp_path):
+    """A just-merged photo isn't on the live site yet during the build, so the Facebook card must not fetch it."""
+    import posts
+    sample = next((posts.HERE / "assets" / "sample").glob("*.jpg"))
+    rel = sample.relative_to(posts.HERE).as_posix()
+    assert posts.own_asset(f"https://sunnymansfield.com/{rel}") == sample.resolve()
+    assert posts.own_asset(rel) == sample.resolve()
+    assert posts.own_asset("https://sunnymansfield.com/assets/../build.py") is None
+    assert posts.own_asset(f"https://example.com/{rel}") is None
+    assert posts.load_photo(f"https://sunnymansfield.com/{rel}", "test") is not None
