@@ -13,6 +13,7 @@ question's choices count as "Something else".
 import json
 from datetime import date, datetime, timedelta
 from html import escape as e
+from urllib.parse import quote
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -178,22 +179,34 @@ def bars(result, limit=None):
 
 
 def home_box(cfg, P, results=(), today=None):
-    """A small card on the front page that points to this week's poll (plain link, no script)."""
+    """The front page's poll spot, laid out like the Donate and Adopt-a-Paw boxes: the question with its answers as
+    one-tap buttons. Each answer is a plain link to poll.html with that answer picked (no script on the front page)."""
     poll = current(P, today)
     if not poll:
         return ""
     site = cfg["site_url"].rstrip("/")
+    url = f"{site}/{PAGE}"
+    picks = "".join(f'<a class="pl-pick" href="{e(url)}?pick={quote(c)}#vote">{e(c)}</a>' for c in poll["choices"])
     last = ""
     if results and (h := headline(results[0])):
-        last = f'<p class="pl-last">Last week: <b>{e(h[0])}</b> won with {h[1]}% of {results[0]["total"]} votes.</p>'
-    return (f'<section class="wrap"><a class="pl-home" href="{e(site)}/{PAGE}"><span class="script">Weekly poll</span>'
-            f'<span class="pl-home-q">{e(poll["q"])}</span><span class="btn solid sm">Vote now</span>{last}</a></section>'
-            f'<style>{HOME_CSS}</style>')
+        last = (f'<p class="pl-last">Last week, &ldquo;{e(results[0]["q"])}&rdquo; <b>{e(h[0])}</b> won with {h[1]}% of '
+                f'{results[0]["total"]} votes. <a class="link" href="{e(url)}#past">See results</a></p>')
+    return (f'<section class="wrap givebox pl-home" id="weekly-poll"><div class="rail-head"><h2 class="label">Weekly poll</h2>'
+            f'<a class="link" href="{e(url)}">Poll page</a></div><div class="give"><div class="give-top"><div>'
+            f'<span class="script">Have your say!</span><h2 class="retro sm">{e(poll["q"])}</h2>'
+            f'<p>Tap an answer to vote. Anonymous, one vote per device, closes Sunday, {e(nice(poll["closes"]))}.</p></div></div>'
+            f'<div class="pl-picks">{picks}</div>{last}</div></section><style>{HOME_CSS}</style>')
 
 
-HOME_CSS = """.pl-home{display:grid;gap:8px;justify-items:start;padding:18px 22px;background:var(--tertiary);border:2px solid var(--border-subtle);
-border-left:6px solid var(--secondary);color:inherit;text-decoration:none;margin:8px 0}
-.pl-home-q{font:700 22px/1.25 var(--serif)}.pl-home .pl-last{margin:0;font-size:14px;color:var(--text-2)}"""
+HOME_CSS = """.pl-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.pl-pick{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border:1px solid var(--border-subtle);color:inherit;
+text-decoration:none;font-size:16px;line-height:1.25}
+.pl-pick::before{content:"";flex:0 0 16px;height:16px;border:2px solid var(--secondary);border-radius:50%;box-sizing:border-box}
+.pl-pick:hover,.pl-pick:focus-visible{border-color:var(--secondary);box-shadow:0 0 0 1px var(--secondary) inset}
+.pl-pick:hover::before{background:radial-gradient(circle,var(--secondary) 0 3px,transparent 4px)}
+.pl-home .pl-last{margin:12px 0 0;font-size:14px;color:var(--text-2)}
+@media (max-width:600px){.pl-picks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pl-pick{padding:10px;font-size:15px;gap:8px}}"""
+
 
 CSS = """
 .pl-form{display:grid;gap:10px;max-width:560px}
@@ -230,7 +243,7 @@ def page(cfg, P, results, today=None):
     inner = f"""<section class="wrap pagehead"><span class="script">Have your say</span><h1 class="retro sm">Weekly Poll</h1>
 <p class="intro">One quick question about life in Mansfield and Richland County, every week. Your answers shape what we cover and
 show local businesses and groups what neighbors want. A new question goes up every Monday.</p></section>
-<section class="wrap"><div class="box"><span class="caps kicker">Poll #{poll['n']} · closes Sunday, {e(nice(poll['closes']))}</span>
+<section class="wrap" id="vote"><div class="box"><span class="caps kicker">Poll #{poll['n']} · closes Sunday, {e(nice(poll['closes']))}</span>
 <h2 class="hed">{e(poll['q'])}</h2>
 <form class="pl-form" id="pl-form">{opts}{other}{note}
 <button class="btn solid" type="submit">Vote</button><p class="pl-msg" role="status"></p></form>
@@ -238,7 +251,7 @@ show local businesses and groups what neighbors want. A new question goes up eve
 <p><button class="link" type="button" id="pl-change">Change my answer</button> ·
 <a class="link" href="https://www.facebook.com/sharer/sharer.php?u={e(site)}/{PAGE}">Share the poll on Facebook</a></p></div>
 <p class="hint">Anonymous: we never ask who you are. One vote per device; you can change it until Sunday.</p></div></section>
-{f'<section class="wrap"><h2 class="sechead">Past results</h2><div class="pl-past">{past}</div></section>' if past else ''}
+{f'<section class="wrap" id="past"><h2 class="sechead">Past results</h2><div class="pl-past">{past}</div></section>' if past else ''}
 <style>{CSS}</style>"""
     script = """<script>(()=>{const C=__CONF__;const sb=supabase.createClient(C.url,C.key);
 const $=s=>document.querySelector(s),form=$('#pl-form'),live=$('#pl-live'),msg=form.querySelector('.pl-msg'),other=form.querySelector('[name=other_text]');
@@ -260,7 +273,9 @@ form.addEventListener('submit',async ev=>{ev.preventDefault();const choice=form.
  if(error){msg.textContent=error.message||'Something went wrong. Try again.';return}
  store(voted,choice);msg.textContent='';show();if(window.gtag)gtag('event','poll_vote',{poll_id:C.id})});
 $('#pl-change').addEventListener('click',()=>{live.hidden=true;form.hidden=false});
-if(store(voted))show()})()</script>""".replace("__CONF__", conf)
+const pick=new URLSearchParams(location.search).get('pick');const r=pick&&[...form.choice].find(x=>x.value===pick);
+if(r){r.checked=true;form.dispatchEvent(new Event('change'))}
+if(store(voted)&&!r)show()})()</script>""".replace("__CONF__", conf)
     return inner, script
 
 
