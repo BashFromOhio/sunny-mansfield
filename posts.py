@@ -123,13 +123,6 @@ def franklin(size, weight=500):
     return f
 
 
-def candy(d, y, h=14):
-    """A strip of the brand's candy stripes across the card."""
-    d.rectangle((0, y, W, y + h), fill=CREAM)
-    for x in range(-h * 2, W + h, 18):
-        d.polygon([(x, y + h), (x + 9, y + h), (x + 9 + h, y), (x + h, y)], fill=ORANGE)
-
-
 def fill_window(photo, box_w, box_h):
     """The photo sized for the card's photo window. Tall pictures (event flyers, portraits) are shown whole on a
     soft, darkened copy of themselves instead of being cropped, so the words on a flyer stay readable."""
@@ -169,7 +162,6 @@ def photo_post(s, section, photo, credit, count=0):
     small = font("Josefin-700", 19)
     spaced(d, (W - 48, 50), "Good news from", small, CREAM, anchor="r")
     spaced(d, (W - 48, 80), "Mansfield, Ohio", small, BROWN, anchor="r")
-    candy(d, 150)
     # The photo, framed in brown ink.
     x, y, bw, bh = PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H
     im.paste(fill_window(photo, bw, bh), (x, y))
@@ -197,7 +189,7 @@ def photo_post(s, section, photo, credit, count=0):
     for line in lines:
         d.text((x, ty), line, font=f, fill=BROWN)
         ty += step
-    bottom = H - 96  # the section line
+    bottom = H - 80  # the section line
     if dek:
         fd = franklin(30, 500)
         room = max(0, min(2, (bottom - 22 - ty) // 40))
@@ -209,12 +201,12 @@ def photo_post(s, section, photo, credit, count=0):
             for line in got:
                 d.text((x, ty), line, font=fd, fill=MUTED)
                 ty += 40
-    # Section label and the site along the bottom, closed with candy stripes.
+    # Section label and the site along the bottom.
     lab = font("Josefin-700", 20)
     d.rectangle((x, bottom - 4, x + 12, bottom + 8), fill=ORANGE)
     spaced(d, (x + 24, bottom - 2), section, lab, BROWN)
     spaced(d, (x + bw, bottom - 2), credit, lab, ORANGE, anchor="r")
-    candy(d, H - 40, 40)
+    d.rectangle((0, H - 16, W, H), fill=ORANGE)
     return im
 
 
