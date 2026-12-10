@@ -74,7 +74,9 @@ def supabase(path, method="GET", body=None, service=True, prefer=None, cfg=None)
     key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() if service else cfg["supabase_anon_key"]
     if not key:
         raise RuntimeError("SUPABASE_SERVICE_KEY isn't set")
-    h = {"apikey": key, "Authorization": f"Bearer {key}"}
+    # Supabase refuses its new secret keys (sb_secret_...) from anything whose User-Agent looks like a browser
+    # ("Forbidden use of secret API key in browser"), so Supabase calls say plainly that they're a server script.
+    h = {"apikey": key, "Authorization": f"Bearer {key}", "User-Agent": "sunny-mansfield-automations/1.0 (python)"}
     if prefer:
         h["Prefer"] = prefer
     return http(method, cfg["supabase_url"].rstrip("/") + "/rest/v1/" + path.lstrip("/"), h, body)
