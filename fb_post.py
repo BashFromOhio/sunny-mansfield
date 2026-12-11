@@ -7,13 +7,17 @@ It reads the posting feeds build.py writes into site/ and posts each item whose 
   links.xml                                          -> link post  (item link = the page,  description = message)
   videos.xml                                         -> link post  (item link = the Facebook reel or YouTube video, so it plays)
 
-No state file: before posting, it reads the Page's recent posts and skips anything already there (same opening
-text), so a missed or repeated run never double-posts, and items Zapier already posted are skipped too.
+Never twice: every post it makes is remembered in the Supabase table automation_log (kind "fb-post"), and before
+posting it also reads the Page's recent posts and skips anything already there (same opening text), which catches
+items Zapier posted before. The log matters for video stories: a link post that shares a Facebook reel never shows up
+when the Page's posts are read back, so the Page check alone missed it and the Myles Bradley story went out 11 times
+on Dec 11 2026 (once every build for the 3 hours it was due). If the log can't be read, video shares wait.
 
 Settings (GitHub > repo Settings > Secrets and variables > Actions):
   secret   FB_PAGE_ID     the Page's numeric ID
   secret   FB_PAGE_TOKEN  a Page access token with pages_manage_posts and pages_read_engagement
   variable FB_POSTING     "on" to really post. Anything else is a dry run that only prints what it would post.
+  secret   SUPABASE_SERVICE_KEY  to read and write automation_log (see tools/auto.py)
 
 Usage: python3 fb_post.py site
 """
@@ -30,12 +34,16 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+import auto  # noqa: E402
+
 GRAPH = "https://graph.facebook.com"
 FEEDS = [("social.xml", "photo"), ("community.xml", "photo"), ("quotes.xml", "photo"),
          ("series.xml", "photo"), ("links.xml", "link"), ("videos.xml", "link")]
 WINDOW = timedelta(hours=3)     # post items that came due in the last 3 hours (GitHub's schedule can run late)
 LOOKBACK = timedelta(days=4)    # how far back to look on the Page for an item that's already posted
 MAX_PER_RUN = 4                 # never flood the Page, even if many items come due at once
+LOG_KIND = "fb-post"            # automation_log rows for posts this script made
 
 
 def key(text):
@@ -66,8 +74,23 @@ def due_items(folder, now):
             link, text = (it.findtext("link") or "").strip(), (it.findtext("description") or "").strip()
             if link and text:
                 items.append({"feed": name, "kind": kind, "at": at, "link": link, "text": text,
-                              "title": (it.findtext("title") or "").strip()})
+                              "title": (it.findtext("title") or "").strip(),
+                              "guid": (it.findtext("guid") or "").strip()})
     return sorted(items, key=lambda i: i["at"])
+
+
+def log_keys(item):
+    """What the log remembers an item by: its feed id (stable even if the caption is edited) and its opening text."""
+    out = [f"text:{key(item['text'])}"]
+    if item.get("guid"):
+        out.insert(0, f"guid:{item['guid']}")
+    return out
+
+
+def invisible_on_page(item):
+    """Link posts that share a Facebook video don't come back when the Page's posts are read, so only the log
+    can tell whether one is already up."""
+    return item["kind"] == "link" and "facebook.com" in urllib.parse.urlsplit(item["link"]).netloc.lower()
 
 
 def graph(method, path, token, **params):
@@ -155,11 +178,18 @@ def main(folder):
             print(f"  would post [{i['feed']}] {i['title'][:80]}")
         return 0
     seen = recent_keys(page, token, now)
+    log = auto.Log().load(LOG_KIND)
+    if not log.ok:
+        print(f"! couldn't read automation_log ({log.error or 'unknown error'}); Facebook video shares wait until it works")
     posted, failed, already, later, would = 0, 0, 0, 0, []
     for i in items:
-        if key(i["text"]) in seen:
+        if key(i["text"]) in seen or any(log.has(k) for k in log_keys(i)):
             print(f"  already on the Page: [{i['feed']}] {i['title'][:80]}")
             already += 1
+            continue
+        if invisible_on_page(i) and not log.ok:
+            print(f"  later (can't check the log for this video share): [{i['feed']}] {i['title'][:80]}")
+            later += 1
             continue
         if posted >= MAX_PER_RUN:
             print(f"  later (limit {MAX_PER_RUN} a run): [{i['feed']}] {i['title'][:80]}")
@@ -169,6 +199,15 @@ def main(folder):
             would.append(f"[{i['feed']}] {i['title'][:50]}")
             posted += 1
             continue
+        if invisible_on_page(i):
+            # Write the log first: if saving failed after posting, nothing could tell the next build it's already up.
+            try:
+                for k in log_keys(i):
+                    log.add(k[:300], LOG_KIND)
+            except Exception as x:
+                print(f"! couldn't save to automation_log, so not posting [{i['feed']}] {i['title'][:80]}: {x}")
+                failed += 1
+                continue
         try:
             if i["kind"] == "photo":
                 r = post_photo(page, token, i["link"], i["text"])
@@ -176,6 +215,11 @@ def main(folder):
                 r = graph("POST", f"{page}/feed", token, link=i["link"], message=i["text"])
             print(f"  posted [{i['feed']}] {i['title'][:80]} -> {r.get('post_id') or r.get('id')}")
             seen.add(key(i["text"]))
+            for k in log_keys(i):
+                try:
+                    log.add(k[:300], LOG_KIND)
+                except Exception as x:  # the post is up; say so loudly, the Page check and the run summary still guard
+                    print(f"! posted but couldn't save to automation_log: {x}")
             posted += 1
             time.sleep(5)
         except RuntimeError as x:

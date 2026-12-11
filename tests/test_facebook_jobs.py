@@ -58,3 +58,63 @@ def test_recent_keys_reads_photo_captions(monkeypatch):
     from datetime import datetime, timezone
     keys = fb_post.recent_keys("p", "t", datetime.now(timezone.utc))
     assert any(k.startswith(fb_post.key(wt.OPENING)[:60]) for k in keys)
+
+
+def _video_feed(tmp_path, when):
+    from email.utils import format_datetime
+    (tmp_path / "videos.xml").write_text(
+        '<?xml version="1.0"?><rss><channel><item><title>Myles Bradley</title>'
+        '<link>https://www.facebook.com/watch/?v=123</link><guid>sunny-video-v-abc</guid>'
+        f'<pubDate>{format_datetime(when)}</pubDate><description>Mansfield\'s Myles Bradley is an All-American</description>'
+        '</item></channel></rss>')
+
+
+def test_video_share_posts_once(monkeypatch, tmp_path):
+    """A shared Facebook reel never comes back from /posts, so only automation_log stops a repeat (Dec 11 2026)."""
+    import fb_post
+    from datetime import datetime, timedelta, timezone
+    _video_feed(tmp_path, datetime.now(timezone.utc) - timedelta(minutes=10))
+    store, posts = set(), []
+
+    class FakeLog:
+        def __init__(self): self.ok, self.error = True, ""
+        def load(self, kind): return self
+        def has(self, k): return k in store
+        def add(self, k, kind): store.add(k)
+
+    def fake_graph(method, path, token, **params):
+        if method == "POST":
+            posts.append(params)
+            return {"id": "p_1"}
+        return {"data": []}  # the Page never shows the shared reel
+
+    monkeypatch.setattr(fb_post, "graph", fake_graph)
+    monkeypatch.setattr(fb_post.auto, "Log", FakeLog)
+    monkeypatch.setattr(fb_post.time, "sleep", lambda s: None)
+    monkeypatch.setenv("FB_POSTING", "on")
+    monkeypatch.setenv("FB_PAGE_ID", "p")
+    monkeypatch.setenv("FB_PAGE_TOKEN", "t")
+    for _ in range(3):
+        assert fb_post.main(str(tmp_path)) == 0
+    assert len(posts) == 1
+
+
+def test_video_share_waits_without_log(monkeypatch, tmp_path):
+    import fb_post
+    from datetime import datetime, timedelta, timezone
+    _video_feed(tmp_path, datetime.now(timezone.utc) - timedelta(minutes=10))
+    posts = []
+
+    class BrokenLog:
+        def __init__(self): self.ok, self.error = False, "no key"
+        def load(self, kind): return self
+        def has(self, k): return False
+        def add(self, k, kind): raise RuntimeError("no key")
+
+    monkeypatch.setattr(fb_post, "graph", lambda m, p, t, **kw: posts.append(kw) if m == "POST" else {"data": []})
+    monkeypatch.setattr(fb_post.auto, "Log", BrokenLog)
+    monkeypatch.setenv("FB_POSTING", "on")
+    monkeypatch.setenv("FB_PAGE_ID", "p")
+    monkeypatch.setenv("FB_PAGE_TOKEN", "t")
+    assert fb_post.main(str(tmp_path)) == 0
+    assert posts == []
