@@ -90,6 +90,16 @@ language sql immutable set search_path = public as $$
   end;
 $$;
 
+-- Section labels that change how a post is handled are stored in their exact spelling, whatever case the sender used,
+-- so "hide" or "fundraiser" can't slip past the checks below (they compare exact labels) and still be read by the build.
+create or replace function public.canonical_section(p text) returns text
+language sql immutable set search_path = public as $$
+  select coalesce((select l from unnest(array['Join the team', 'Advertise', 'Fundraiser', 'Job', 'Home for Rent or Sale',
+                     'Birthday', 'Bracket', 'Headline', 'Link', 'Hide', 'Shout-Out', 'Free Stuff', 'Buy & Sell',
+                     'Event Flyer', 'Celebration Of Life']) l
+                   where lower(l) = lower(btrim(coalesce(p, ''))) limit 1), p);
+$$;
+
 -- New posts always start in review, unless the sender is signed in with a confirmed email on the verified list.
 -- Their posts also wait when they miss the quality standard above (no photo, or under 50 words).
 -- Team applications, ad inquiries, fundraisers, jobs, birthday shout-outs, brackets, headline picks, pasted links
@@ -100,6 +110,7 @@ declare
   signed_in text := lower(auth.jwt() ->> 'email');
   confirmed text := public.confirmed_email();
 begin
+  new.section := public.canonical_section(new.section);
   new.status := 'pending';
   new.reviewed_at := null;
   new.reviewed_by := null;
@@ -320,14 +331,22 @@ create table if not exists public.push_sent (
   delivered int not null default 0,
   removed int not null default 0
 );
+-- Scrambled network address of the reader who signed up (never the address itself), so one script can't fill the list.
+alter table public.push_subscriptions add column if not exists ip_hash text;
+create index if not exists push_subscriptions_ip_idx on public.push_subscriptions (ip_hash, created_at desc);
 alter table public.push_subscriptions enable row level security;
 alter table public.push_sent enable row level security;
 revoke all on public.push_subscriptions, public.push_sent from anon, authenticated;
 
 -- Only the browser push services of Chrome/Android (Google), Firefox (Mozilla), Safari/iPhone (Apple) and Edge (Microsoft).
+-- At most 30 new sign-ups an hour from one network (a busy office or school still fits; a script filling the list doesn't).
 create or replace function public.push_subscribe(sub_endpoint text, sub_p256dh text, sub_auth text) returns void
 language plpgsql security definer set search_path = public as $$
-declare host text := lower(substring(sub_endpoint from '^https://([A-Za-z0-9.-]+)(/|$)'));
+declare
+  host text := lower(substring(sub_endpoint from '^https://([A-Za-z0-9.-]+)(/|$)'));
+  headers json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+  ip text := split_part(coalesce(headers ->> 'cf-connecting-ip', headers ->> 'x-forwarded-for', headers ->> 'x-real-ip', ''), ',', 1);
+  iph text := encode(sha256(convert_to('sunny-push-ip:' || btrim(ip), 'UTF8')), 'hex');
 begin
   if host is null or not (host = 'fcm.googleapis.com' or host = 'updates.push.services.mozilla.com'
       or host = 'web.push.apple.com' or host like '%.push.apple.com' or host like '%.notify.windows.com') then
@@ -336,10 +355,15 @@ begin
   if sub_p256dh !~ '^[A-Za-z0-9_-]{40,200}={0,2}$' or sub_auth !~ '^[A-Za-z0-9_-]{10,100}={0,2}$' then
     raise exception 'bad keys' using errcode = '22023';
   end if;
-  if (select count(*) from push_subscriptions) >= 500000 then
-    raise exception 'list full' using errcode = '53400';
+  if not exists (select 1 from push_subscriptions where endpoint = sub_endpoint) then
+    if (select count(*) from push_subscriptions where ip_hash = iph and created_at > now() - interval '1 hour') >= 30 then
+      raise exception 'too many sign-ups from this network, try again later' using errcode = '53400';
+    end if;
+    if (select count(*) from push_subscriptions) >= 500000 then
+      raise exception 'list full' using errcode = '53400';
+    end if;
   end if;
-  insert into push_subscriptions (endpoint, p256dh, auth) values (sub_endpoint, sub_p256dh, sub_auth)
+  insert into push_subscriptions (endpoint, p256dh, auth, ip_hash) values (sub_endpoint, sub_p256dh, sub_auth, iph)
   on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth, seen_at = now(), fails = 0;
 end $$;
 create or replace function public.push_unsubscribe(sub_endpoint text) returns void

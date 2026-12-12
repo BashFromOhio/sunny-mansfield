@@ -97,6 +97,10 @@ function newCode() {
 const clean = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+// Nominee names are typed by the public, so they're escaped before they go into the HTML email; otherwise anyone
+// could put their own links in an email that comes from our address.
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 async function sendCode(email: string, code: string, what: string) {
   const r = await fetch("https://api.resend.com/emails", {
@@ -107,7 +111,7 @@ async function sendCode(email: string, code: string, what: string) {
       text: `Your code is ${code}. Type it on the Best of Mansfield page to ${what}. It works for ${CODE_MINUTES} minutes.\n\n` +
         `Didn't ask for this? Just ignore this email.\n\nSunny Mansfield`,
       html: `<p>Your code is</p><p style="font:700 32px monospace;letter-spacing:6px">${code}</p><p>Type it on the Best of Mansfield ` +
-        `page to ${what}. It works for ${CODE_MINUTES} minutes.</p><p style="color:#777">Didn't ask for this? Just ignore this email.</p>`,
+        `page to ${esc(what)}. It works for ${CODE_MINUTES} minutes.</p><p style="color:#777">Didn't ask for this? Just ignore this email.</p>`,
     }),
   });
   if (!r.ok) console.error("Resend failed", r.status, await r.text());
@@ -159,6 +163,7 @@ Deno.serve(async (req) => {
       const category = clean(body.category, 80), name = clean(body.name, 80);
       if (!c!.categories.includes(category)) return reply(400, { error: "Please pick a category." });
       if (name.length < 2) return reply(400, { error: "Please type the name you're nominating." });
+      if (/[<>]|https?:|www\./i.test(name)) return reply(400, { error: "Please type just the name, without links or symbols like < >." });
       const link = clean(body.link, 300);
       const ins = await db.from("bom_nominees").insert({
         contest: c!.id, category, name, town: clean(body.town, 60) || null,

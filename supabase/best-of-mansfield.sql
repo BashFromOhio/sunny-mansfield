@@ -21,6 +21,8 @@ create table if not exists public.bom_nominees (
 -- The same name can only be nominated once per category (case and spacing ignored).
 create unique index if not exists bom_nominees_unique on public.bom_nominees (contest, category, lower(regexp_replace(name, '\s+', ' ', 'g')));
 alter table public.bom_nominees enable row level security;  -- no policies: only the bestof function writes here
+-- Names come from the public, so none goes into a Facebook post until an editor ticks "approved" in Table Editor.
+alter table public.bom_nominees add column if not exists approved boolean not null default false;
 
 -- One vote per email, per category, per day (Mansfield time).
 create table if not exists public.bom_votes (
@@ -54,7 +56,7 @@ alter table public.bom_tickets enable row level security;  -- no policies: close
 
 -- What the Best of Mansfield page reads: live nominees with their vote counts.
 create or replace view public.bom_leaderboard as
-  select n.contest, n.category, n.id, n.name, n.town, n.link, count(v.nominee_id)::int as votes
+  select n.contest, n.category, n.id, n.name, n.town, n.link, count(v.nominee_id)::int as votes, n.approved
   from public.bom_nominees n left join public.bom_votes v on v.nominee_id = n.id
   where n.status = 'live'
   group by n.id;

@@ -3,6 +3,8 @@ winners post once it closes. Run by .github/workflows/best-of-mansfield.yml (Fri
 catch the winners). Leaders come from the public bom_leaderboard view; the picture is assets/social/best-of-mansfield.jpg.
 
 Never posts twice (it checks the Page's recent posts first). Dry run until FB_POSTING is "on", like fb_post.py.
+Nominee names are typed by the public, so a name is only posted once an editor has ticked "approved" on it in
+Supabase > Table Editor > bom_nominees, and it has at least MIN_VOTES votes. Categories without one are left out.
 Usage: python3 tools/bestof_post.py [--now]
 """
 import os
@@ -19,13 +21,28 @@ from fb_post import graph, key, recent_keys  # noqa: E402
 
 IMAGE = "https://sunnymansfield.com/assets/social/best-of-mansfield.jpg"
 SHOW = 6   # categories named in a leaders post (the busiest ones)
+MIN_VOTES = 3  # a name with fewer votes is never announced, so one confirmed nomination can't be a "winner"
 
 
 def leaders(c):
-    rows = auto.supabase(f"bom_leaderboard?select=category,name,votes&contest=eq.{c['id']}&order=votes.desc&limit=2000", service=False)
-    by = defaultdict(list)
+    rows = auto.supabase(f"bom_leaderboard?select=category,name,votes,approved&contest=eq.{c['id']}&order=votes.desc&limit=2000",
+                         service=False)
+    every = defaultdict(list)
     for r in rows:
-        by[r["category"]].append(r)
+        every[r["category"]].append(r)
+    by, waiting = defaultdict(list), []
+    for cat, rs in every.items():
+        # Names in vote order, stopping at the first one that isn't approved: an unapproved leader is never skipped
+        # over, or the runner-up would be announced as the winner.
+        for r in rs:
+            if r["votes"] < MIN_VOTES:
+                break
+            if r.get("approved") is not True:
+                waiting.append(f"{cat}: {r['name']}")
+                break
+            by[cat].append(r)
+    if waiting:
+        print("Not posted until an editor approves them (Table Editor > bom_nominees > approved):\n  " + "\n  ".join(waiting[:30]))
     return by
 
 
@@ -70,7 +87,7 @@ def main(force=False):
         print(f"Best of Mansfield: can't read the leaderboard ({x})")
         return 0
     if not any(by.values()):
-        print("Best of Mansfield: no nominees with votes yet.")
+        print("Best of Mansfield: no approved nominees with enough votes yet.")
         return 0
     text = message(c, by, winners)
     print(f"Mode: {'LIVE' if live else 'dry run (set FB_POSTING=on to post)'}\n{text}")

@@ -657,6 +657,9 @@ SECTION_BY_LABEL = {**{n.lower(): k for k, n in SECTIONS}, "cool research": "goo
                     "job": "job", "jobs": "job", "home for rent or sale": "home", "home": "home", "homes": "home",
                     "athlete spotlight": "athlete", "bracket": "bracket", "fundraiser": "fund",
                     "headline": "headline", "link": "link", "birthday": "birthday", "shout-out": "shoutout", "hide": "hide"}
+# Sections that only the admin page writes. The database holds these for an editor only under these exact labels, so
+# load_submissions ignores any other spelling ("hide", "LINK"), which a verified contributor could get auto-approved.
+EDITOR_TOOLS = {"hide": "Hide", "headline": "Headline", "link": "Link", "bracket": "Bracket"}
 LIFE_LABEL = "Celebration Of Life"  # an editor can move a post here from the admin page's "Move to" menu
 LIFE_DAYS = 90  # a Celebration of Life shout-out stays on celebrations.html this long
 FUND_DAYS = 90  # fundraisers without an end date come down after this
@@ -814,6 +817,8 @@ def load_submissions(config, sample):
         section = SECTION_BY_LABEL.get(row["section"].lower())
         if not section or not row["title"]:
             continue  # header row, blank row or unknown section
+        if section in EDITOR_TOOLS and row["section"] != EDITOR_TOOLS[section]:
+            continue  # editor tools only count with the exact label the admin page writes; "hide" from a contributor is ignored
         try:
             date = datetime.strptime(row["when"], "%m/%d/%Y %H:%M:%S").replace(tzinfo=timezone.utc)
         except ValueError:
@@ -2308,6 +2313,13 @@ def logo(name="logo-horizontal.svg"):
     # it made every page heavier and showed up as junk text in text-only readers, so it is dropped here.
     svg = re.sub(r"<metadata>.*?</metadata>", "", (BRAND / name).read_text(), flags=re.S)
     return svg.replace('xmlns="http://www.w3.org/2000/svg" ', "").replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
+
+
+def script_json(data, **kw):
+    """JSON for inside a <script> tag. "<", ">" and "&" are written as \\u escapes, so text such as a story title can't
+    close the tag or start HTML (json.dumps alone leaves "</script>" as it is)."""
+    return (json.dumps(data, **kw).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
 def jsonld(data):
@@ -7052,7 +7064,7 @@ def live_reach(cfg, stories, admin=False):
             names["/" + path] = path.replace(".html", "").replace("-", " ").capitalize()
     for s in stories[:300]:
         names[urllib.parse.urlparse(page_url(cfg, s)).path] = s["title"]
-    conf = json.dumps({"url": cfg["supabase_url"].rstrip("/") + "/rest/v1/", "key": cfg["supabase_anon_key"], "names": names,
+    conf = script_json({"url": cfg["supabase_url"].rstrip("/") + "/rest/v1/", "key": cfg["supabase_anon_key"], "names": names,
                        "m": {k: v for k, v in MARKET.items() if k != "sources"},
                        "spots": [{"code": c, "name": n, "where": w, "price": spot_price(c)} for c, n, w in
                                  [("A1", "Top banner", "all"), ("A4", "Story page banner", "story")] if spot_price(c)]})
@@ -7360,7 +7372,7 @@ def goals_panel(cfg, stories):
             "adsense": bool(cfg.get("adsense_client")), "giveaway": give if give.get("live") else None,
             "today": eastern().strftime("%Y-%m-%d"),
             "url": cfg["supabase_url"].rstrip("/") + "/rest/v1/", "key": cfg["supabase_anon_key"]}
-    js = GOALS_JS.replace("__DATA__", json.dumps(data))
+    js = GOALS_JS.replace("__DATA__", script_json(data))
     return f"""<div id="goals-ed" hidden><style>{GOALS_CSS}</style>
 <div class="box gl-hero"><span class="caps kicker">The big goal</span><h2 class="hed">$75,000 a month from sunnymansfield.com</h2>
 <div id="gl-hero"><p class="hint">Loading…</p></div></div>

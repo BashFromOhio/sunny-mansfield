@@ -5,6 +5,7 @@ so an RSS-to-Facebook service can post the framed picture instead of a bare link
 """
 import io
 import re
+import time
 import urllib.request
 from datetime import date, datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -238,18 +239,41 @@ def own_asset(src):
     return path if path and path.is_relative_to(HERE / "assets") and path.is_file() else None
 
 
+PHOTO_BYTES = 8_000_000      # biggest photo file we download
+PHOTO_SECONDS = 25           # whole download, not per read: a server that sends one byte at a time can't hang the build
+PHOTO_PIXELS = 40_000_000    # biggest photo we decode (a 40-megapixel phone photo); bigger files are skipped
+PHOTO_FORMATS = ["JPEG", "PNG", "WEBP", "GIF", "MPO"]  # only ordinary photo formats (no EPS, which runs Ghostscript)
+
+
+def fetch_limited(src, ua, limit=PHOTO_BYTES, seconds=PHOTO_SECONDS):
+    """Download src in chunks, stopping at `limit` bytes or after `seconds` in total."""
+    start = time.monotonic()
+    req = urllib.request.Request(src, headers={"User-Agent": ua})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        size = resp.headers.get("Content-Length")
+        if size and size.isdigit() and int(size) > limit:
+            raise ValueError("photo too big")
+        chunks, got = [], 0
+        while got < limit:
+            if time.monotonic() - start > seconds:
+                raise TimeoutError("photo download too slow")
+            chunk = resp.read(min(65536, limit - got))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            got += len(chunk)
+        return b"".join(chunks)
+
+
 def load_photo(src, ua):
     if not src:
         return None
     try:
         local = own_asset(src)
-        if local:
-            raw = local.read_bytes()
-        else:
-            req = urllib.request.Request(src, headers={"User-Agent": ua})
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                raw = resp.read(8_000_000)
-        photo = Image.open(io.BytesIO(raw))
+        raw = local.read_bytes() if local else fetch_limited(src, ua)
+        photo = Image.open(io.BytesIO(raw), formats=PHOTO_FORMATS)
+        if photo.width * photo.height > PHOTO_PIXELS:
+            return None
         photo.load()
         return photo
     except Exception:
