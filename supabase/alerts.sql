@@ -42,6 +42,16 @@ language sql immutable set search_path = public as $$
   end;
 $$;
 
+-- Section labels that change how a post is handled are stored in their exact spelling, whatever case the sender used,
+-- so "hide" or "fundraiser" can't slip past the checks below (they compare exact labels) and still be read by the build.
+create or replace function public.canonical_section(p text) returns text
+language sql immutable set search_path = public as $$
+  select coalesce((select l from unnest(array['Join the team', 'Advertise', 'Fundraiser', 'Job', 'Home for Rent or Sale',
+                     'Birthday', 'Bracket', 'Headline', 'Link', 'Hide', 'Shout-Out', 'Free Stuff', 'Buy & Sell',
+                     'Event Flyer', 'Celebration Of Life']) l
+                   where lower(l) = lower(btrim(coalesce(p, ''))) limit 1), p);
+$$;
+
 -- New posts always start in review, unless the sender is signed in with a confirmed email on the verified list.
 -- Their posts also wait when they miss the quality standard (no photo, or under 50 words) or fail the positivity check.
 create or replace function public.on_submit() returns trigger
@@ -50,6 +60,7 @@ declare
   signed_in text := lower(auth.jwt() ->> 'email');
   confirmed text := public.confirmed_email();
 begin
+  new.section := public.canonical_section(new.section);
   new.status := 'pending';
   new.reviewed_at := null;
   new.reviewed_by := null;

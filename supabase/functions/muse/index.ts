@@ -108,14 +108,78 @@ async function savePhoto(bytes: Uint8Array, type: string): Promise<string> {
   return db.storage.from("photos").getPublicUrl(path).data.publicUrl;
 }
 
+// Photo links are fetched from our server, so only public web addresses are allowed: no private, local or cloud
+// metadata addresses, every redirect is checked again, downloads stop at MAX_BYTES, and errors don't say what the
+// far end answered (security audit, Dec 2026).
+function privateIp(ip: string): boolean {
+  const v4 = ip.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  }
+  const v6 = ip.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!v6.includes(":")) return false;
+  const mapped = v6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return privateIp(mapped[1]);
+  return v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6);
+}
+
+async function publicHost(host: string): Promise<boolean> {
+  host = host.toLowerCase().replace(/\.$/, "");
+  if (!host.includes(".") || host === "localhost" || /\.(localhost|local|internal|lan|home|corp)$/.test(host)) return false;
+  if (privateIp(host)) return false;
+  if (/^[\d.]+$/.test(host) || host.includes(":")) return true;  // a public IP literal
+  try {
+    const found = [
+      ...await Deno.resolveDns(host, "A").catch(() => [] as string[]),
+      ...await Deno.resolveDns(host, "AAAA").catch(() => [] as string[]),
+    ];
+    return found.length > 0 && !found.some(privateIp);
+  } catch {
+    return true;  // no DNS lookup in this runtime: the name checks above still apply
+  }
+}
+
 async function fetchPhoto(url: string): Promise<string> {
   let u: URL;
   try { u = new URL(url); } catch { throw new Error(`That photo link isn't a web address: ${url.slice(0, 80)}`); }
-  if (u.protocol !== "https:") throw new Error("Photo links must start with https://");
-  const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`Could not download a photo (${r.status}).`);
+  const fail = () => new Error(`Could not download a photo: ${url.slice(0, 80)}`);
+  let r: Response | null = null;
+  for (let hop = 0; hop < 4; hop++) {
+    if (u.protocol !== "https:") throw new Error("Photo links must start with https://");
+    if (u.port && u.port !== "443") throw fail();
+    if (!await publicHost(u.hostname)) throw fail();
+    try {
+      r = await fetch(u, { redirect: "manual", signal: AbortSignal.timeout(15000) });
+    } catch {
+      throw fail();
+    }
+    const next = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!next) break;
+    await r.body?.cancel();
+    try { u = new URL(next, u); } catch { throw fail(); }
+    r = null;
+  }
+  if (!r || !r.ok || !r.body) throw fail();
   if (Number(r.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error("Each photo must be 6 MB or smaller.");
-  return savePhoto(new Uint8Array(await r.arrayBuffer()), r.headers.get("content-type") ?? "");
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  const reader = r.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.byteLength;
+    if (got > MAX_BYTES) {
+      await reader.cancel();
+      throw new Error("Each photo must be 6 MB or smaller.");
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(got);
+  let at = 0;
+  for (const p of parts) { bytes.set(p, at); at += p.byteLength; }
+  return savePhoto(bytes, r.headers.get("content-type") ?? "");
 }
 
 function fromBase64(b64: string) {

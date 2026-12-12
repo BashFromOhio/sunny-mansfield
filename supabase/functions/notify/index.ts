@@ -59,6 +59,44 @@ function b64(bytes: Uint8Array) {
   return btoa(s);
 }
 
+const PHOTO_MAX = 4_000_000;  // bytes; Jev doesn't take bigger photos
+const BATCH = 25;            // posts handled per run; the rest wait for the next run 5 minutes later
+const JEV_AT_ONCE = 4;       // Jev calls running at the same time
+
+// Read a response body, giving up (null) as soon as it passes `max` bytes. Reading it all first and checking the size
+// after let one giant photo link run the function out of memory on every run (security audit, Dec 2026).
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  if (Number(res.headers.get("content-length") ?? 0) > max || !res.body) {
+    await res.body?.cancel();
+    return null;
+  }
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.byteLength;
+    if (got > max) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(got);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.byteLength; }
+  return out;
+}
+
+// Run fn over items, at most `n` at a time.
+async function eachLimited<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (next < items.length) await fn(items[next++]);
+  }));
+}
+
 // Is the post's first photo a real photo? null when Jev can't look (not a JPG/PNG, too big, or it failed).
 // Photos in our own storage are shrunk to 1024px first (Jev turns down very large images).
 async function photoCheck(key: string, url: string): Promise<number | null> {
@@ -67,10 +105,11 @@ async function photoCheck(key: string, url: string): Promise<number | null> {
       ? url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") + "?width=1024&height=1024&resize=contain&quality=80"
       : url;
     const res = await fetch(small, { signal: AbortSignal.timeout(15000) });
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    const bytes = await readCapped(res, PHOTO_MAX);
+    if (!bytes) return null;
     // Go by the file's first bytes, not its name: a ".jpg" can really be a HEIC or WebP.
     const format = bytes[0] === 0xff && bytes[1] === 0xd8 ? "jpeg" : bytes[0] === 0x89 && bytes[1] === 0x50 ? "png" : null;
-    if (!res.ok || !format || bytes.length > 4_000_000) return null;
+    if (!res.ok || !format) return null;
     const a = await jevCall(key, { photo: "post_photo_1" }, {
       real_photo: { type: "noul",
         instructions: "Is this a real photograph of people, a place, an animal or an event?",
@@ -256,9 +295,11 @@ Deno.serve(async (req) => {
   const { data: secrets } = await db.rpc("push_secrets");
   if (!sameSecret(req.headers.get("x-push-key") ?? "", secrets?.push_cron_key ?? "")) return json({ error: "not allowed" }, 401);
 
-  const { data: rows, error } = await db.rpc("alert_queue");
+  const { data: queue, error } = await db.rpc("alert_queue");
   if (error) return json({ error: error.message }, 500);
-  if (!rows?.length) return json({ sent: 0 });
+  if (!queue?.length) return json({ sent: 0 });
+  // A fixed batch per run, so a flood of posts can't push a run past its time or memory limit (and repeat every run).
+  const rows = (queue as Row[]).slice(0, BATCH);
 
   const key = Deno.env.get("RESEND_API_KEY");
   if (!key) return json({ error: "RESEND_API_KEY isn't set" }, 500);
@@ -266,7 +307,7 @@ Deno.serve(async (req) => {
   // Jev reads each story post; a verified sender's live post it flags goes back to the review queue.
   const jevKey = Deno.env.get("TYPESAFE_API_KEY");
   if (jevKey) {
-    await Promise.all((rows as Row[]).map(async (x) => {
+    await eachLimited(rows, JEV_AT_ONCE, async (x) => {
       x.jev = await jevRead(jevKey, x);
       const why = x.status === "approved" && x.reviewed_by === "verified" ? pullReason(x.jev) : null;
       if (why && x.jev) {
@@ -275,7 +316,7 @@ Deno.serve(async (req) => {
           .eq("id", x.id).eq("status", "approved");
         if (!pullError) x.jev.pulled = why;
       }
-    }));
+    });
   }
   const { subject, html } = email(rows as Row[]);
   const r = await fetch("https://api.resend.com/emails", {
@@ -288,5 +329,5 @@ Deno.serve(async (req) => {
   const { error: logError } = await db.from("submission_alerts")
     .upsert((rows as Row[]).map((x) => ({ submission_id: x.id })), { onConflict: "submission_id", ignoreDuplicates: true });
   if (logError) return json({ error: logError.message, sent: rows.length }, 500);
-  return json({ sent: rows.length });
+  return json({ sent: rows.length, waiting: queue.length - rows.length });
 });

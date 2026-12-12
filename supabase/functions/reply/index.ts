@@ -94,16 +94,27 @@ Deno.serve(async (req) => {
 
   const ipHash = await hash("ip:" + (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim());
   const senderHash = await hash("from:" + email);
-  if (await count("ip_hash", ipHash, since(3600e3)) >= LIMITS.perIpHour ||
-      await count("sender_hash", senderHash, since(86400e3), post) >= LIMITS.perSenderPostDay ||
-      await count("post_id", post, since(86400e3)) >= LIMITS.perPostDay) {
-    return reply(429, { error: "Too many messages. Please try again later." });
-  }
-
   const { data: p } = await db.from("submissions").select("id, section, title, email, status, created_at").eq("id", post).maybeSingle();
   if (!p || p.status !== "approved" || !SECTIONS.includes(p.section) || !p.email ||
       new Date(p.created_at).getTime() < Date.now() - OPEN_DAYS * 86400e3) {
     return reply(404, { error: "That post is no longer taking replies." });
+  }
+
+  // Take this message's place in the log first, then count. Counting first and logging after the send let a burst of
+  // requests all see the same low count and all go through (security audit, Dec 2026). A message that isn't sent
+  // gives its place back.
+  const { data: slot, error: slotErr } = await db.from("relay_log")
+    .insert({ post_id: post, ip_hash: ipHash, sender_hash: senderHash }).select("id").single();
+  if (slotErr || !slot) {
+    console.error("relay_log insert failed", slotErr);
+    return reply(502, { error: "We couldn't send it just now. Please try again in a few minutes." });
+  }
+  const giveBack = () => db.from("relay_log").delete().eq("id", slot.id);
+  if (await count("ip_hash", ipHash, since(3600e3)) > LIMITS.perIpHour ||
+      await count("sender_hash", senderHash, since(86400e3), post) > LIMITS.perSenderPostDay ||
+      await count("post_id", post, since(86400e3)) > LIMITS.perPostDay) {
+    await giveBack();
+    return reply(429, { error: "Too many messages. Please try again later." });
   }
 
   const title = oneLine(p.title).slice(0, 120);
@@ -111,6 +122,7 @@ Deno.serve(async (req) => {
   const jev = await screen(message, `${what.replace("your ", "a ")}: ${title}`);
   if (jev && (jev.spam >= JEV_BLOCK || jev.nasty >= JEV_BLOCK)) {
     console.log("Jev stopped a reply", post, jev);
+    await giveBack();
     return reply(422, { error: `This message looks like spam or isn't kind, so we didn't send it. If we got that wrong, email ${REPORT}.` });
   }
   const text = [
@@ -138,8 +150,8 @@ Deno.serve(async (req) => {
   });
   if (!sent.ok) {
     console.error("Resend failed", sent.status, await sent.text());
+    await giveBack();
     return reply(502, { error: "We couldn't send it just now. Please try again in a few minutes." });
   }
-  await db.from("relay_log").insert({ post_id: post, ip_hash: ipHash, sender_hash: senderHash });
   return reply(200, { ok: true });
 });
