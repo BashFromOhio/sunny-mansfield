@@ -1510,11 +1510,11 @@ h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap
 .adbanner.promo .script{font-size:22px;color:var(--secondary);line-height:1}
 .adbanner.promo .retro{font-size:24px;line-height:1.05}
 .adbanner.promo .adtext{font:500 14px/1.4 var(--sans);color:var(--text-2)}
-.adbanner.promo.hot{background:linear-gradient(135deg,#e5652b 0%,var(--secondary) 55%,var(--secondary-dk) 100%);border:0;border-radius:18px;box-shadow:0 10px 30px -14px rgba(120,52,16,.45)}
+.adbanner.promo.hot{background:linear-gradient(135deg,#e5652b 0%,var(--secondary) 55%,var(--secondary-dk) 100%);border:0;border-radius:18px;corner-shape:squircle;box-shadow:0 10px 30px -14px rgba(120,52,16,.45)}
 .adbanner.promo.hot .script{color:var(--tertiary)}
 .adbanner.promo.hot .retro{color:var(--tertiary);text-shadow:2px 2px 0 var(--primary)}
 .adbanner.promo.hot .adtext{color:var(--tertiary)}
-.adbanner.promo.hot .btn{background:var(--tertiary);color:var(--primary);border-color:var(--tertiary);border-radius:999px}
+.adbanner.promo.hot .btn{background:var(--tertiary);color:var(--primary);border-color:var(--tertiary);border-radius:999px;corner-shape:squircle}
 .adbanner.promo.hot:hover .btn{background:var(--primary);color:var(--tertiary);border-color:var(--primary)}
 .ad.house.promo{border:8px solid transparent;background:linear-gradient(var(--tertiary),var(--tertiary)) padding-box,repeating-linear-gradient(-55deg,var(--secondary) 0 9px,var(--tertiary) 9px 18px) border-box}
 .ad.house.promo .dek{font-size:14px;line-height:1.5;margin:0;color:var(--text-2)}
@@ -1614,7 +1614,7 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .picstep img{width:100%;max-width:390px;height:auto;border:2px solid var(--border-subtle);display:block}.picshare{padding-bottom:48px}
 .guide .steps{font-size:16px}.guide #faq~p{margin-bottom:12px}.guide .share{margin-top:28px}.tmpl{background:var(--tertiary);border:2px solid var(--border-subtle);border-left:4px solid var(--secondary);padding:16px 20px;margin-top:12px;display:grid;gap:8px}
 .tmpl p{font-size:16px}.tmpl.jump ul{margin:0}.checks{list-style:none;padding-left:0}.checks li{padding-left:30px;position:relative}
-.checks li::before{content:"";position:absolute;left:2px;top:5px;width:16px;height:16px;border:2px solid var(--secondary);border-radius:3px}
+.checks li::before{content:"";position:absolute;left:2px;top:5px;width:16px;height:16px;border:2px solid var(--secondary);border-radius:3px;corner-shape:squircle}
 .legaltext{max-width:760px;padding-block:8px 40px}.legaltext .hed{font-size:24px;margin:28px 0 6px}.legaltext p{font-size:17px;line-height:1.65;margin:0}
 
 /* sports: athlete cards and tournament brackets */
@@ -1643,13 +1643,13 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .bday-head .script{margin-bottom:4px}
 .bday-head .muted{margin:8px 0 0}
 .bday-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;width:100%}
-.bday-card{background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);border:0;border-radius:18px;padding:28px 22px 26px;display:grid;gap:10px;justify-items:center;align-content:start;
+.bday-card{background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);border:0;border-radius:18px;corner-shape:squircle;padding:28px 22px 26px;display:grid;gap:10px;justify-items:center;align-content:start;
   box-shadow:0 10px 30px -14px rgba(120,52,16,.35);transition:transform .2s ease,box-shadow .2s ease}
 .bday-card:hover{transform:translateY(-3px);box-shadow:0 16px 36px -14px rgba(120,52,16,.45)}
 .bday-cake{width:56px;height:56px;border-radius:50%;background:var(--secondary);color:var(--tertiary);display:grid;place-items:center;line-height:0}
 .bday-cake svg{width:30px;height:30px}
 .bday-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--secondary);box-shadow:0 6px 18px -8px rgba(120,52,16,.5)}
-.bday-gift{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:9px 16px;border-radius:999px;background:#00b33f;color:#fff;font:700 14px/1 var(--sans);text-decoration:none}
+.bday-gift{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:9px 16px;border-radius:999px;corner-shape:squircle;background:#00b33f;color:#fff;font:700 14px/1 var(--sans);text-decoration:none}
 .bday-gift:hover{filter:brightness(.93)}
 .bday-card .kicker{color:var(--secondary);letter-spacing:.16em}
 .bday-name{font:700 clamp(24px,3vw,30px)/1.15 var(--serif);margin:0;overflow-wrap:anywhere}
@@ -1673,7 +1673,7 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 /* Shout-Outs tab (shoutouts.html) */
 .so-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:8px;margin-bottom:36px}
 @media (max-width:600px){.so-cats{grid-template-columns:1fr 1fr;gap:10px}.so-tile{padding:16px 14px}.so-tile .hed{font-size:18px}}
-.so-tile{display:grid;gap:6px;align-content:start;padding:20px 18px;border-radius:18px;background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);
+.so-tile{display:grid;gap:6px;align-content:start;padding:20px 18px;border-radius:18px;corner-shape:squircle;background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);
   color:var(--text);text-decoration:none;box-shadow:0 10px 30px -14px rgba(120,52,16,.35);transition:transform .2s ease}
 .so-tile:hover{transform:translateY(-3px)}
 .so-tile .so-emoji{font-size:30px;line-height:1}
@@ -1682,7 +1682,7 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .so-tile .more-link{color:var(--secondary)}
 .so-icon{font-size:28px;line-height:1}
 .so-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
-.so-chip{border:2px solid var(--secondary);background:none;color:var(--secondary);border-radius:999px;padding:7px 14px;font:700 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.so-chip{border:2px solid var(--secondary);background:none;color:var(--secondary);border-radius:999px;corner-shape:squircle;padding:7px 14px;font:700 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .so-chip[aria-pressed=true]{background:var(--secondary);color:var(--tertiary)}
 .so-latest{margin-top:36px}.so-latest + .formbox{margin-top:36px}
 .so-latest .bday-grid{margin-top:4px}
@@ -3108,7 +3108,7 @@ SAVE_CSS = """
   margin-left:auto;flex:none;color:var(--text)}
 .navbar .navsaved+.navsearch{margin-left:0}
 .navbar .navsaved:hover,.navbar .navsaved.on{color:var(--secondary)}
-.navsaved .savedn{position:absolute;top:5px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--secondary);
+.navsaved .savedn{position:absolute;top:5px;right:3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;corner-shape:squircle;background:var(--secondary);
   color:#fff;font:700 10px/16px var(--sans);text-align:center}
 .savebtn[aria-pressed="true"]{color:var(--secondary)}
 .mytown .rail-head .link{margin-left:auto}
@@ -3163,6 +3163,11 @@ if(town&&shelves){const slug=town.toLowerCase().replace(/[^a-z0-9]+/g,'-').repla
   shelves.prepend(box);mark()}).catch(()=>{})}
 })();</script>"""
 CSS += SAVE_CSS
+# Smooth (G2, curvature-continuous) corners: corner-shape:squircle sits next to each border-radius. A squircle with the
+# same radius looks tighter than a circular arc, so browsers that draw squircles get a larger radius here to keep the
+# corners looking the same size. Browsers without corner-shape keep the plain rounded corners above.
+CSS += """@supports (corner-shape:squircle){.adbanner.promo.hot,.bday-card,.so-tile{border-radius:26px}.checks li::before{border-radius:4px}}
+"""
 SAVE_JS = SAVE_JS.replace("mark();\nconst shelves=", "mark();\ndocument.addEventListener('click',ev=>{const b=ev.target.closest('[data-mytown]');if(!b)return;"
                           "try{localStorage.setItem('sm-town',b.dataset.mytown)}catch(_){}window.smSay&&smSay(b.dataset.mytown+' good news will come first on the front page.')});\nconst shelves=", 1)
 
@@ -7097,7 +7102,7 @@ A projection is the straight-line trend of recent days carried forward, so it ca
 .reach-plot svg{{display:block;width:100%;height:auto}}.reach-tip{{position:absolute;pointer-events:none;background:#2e1a10;color:#fbf6ec;padding:6px 10px;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%)}}
 .reach-cols{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:22px}}.reach-top{{padding-left:20px}}.reach-top li{{margin:6px 0}}
 .reach-srcrow{{display:grid;grid-template-columns:110px 1fr 70px;gap:10px;align-items:center;margin:6px 0;font-variant-numeric:tabular-nums}}
-.reach-srcbar{{height:14px;background:#f3ead8}}.reach-srcbar i{{display:block;height:100%;background:#d9531e;border-radius:0 4px 4px 0}}
+.reach-srcbar{{height:14px;background:#f3ead8}}.reach-srcbar i{{display:block;height:100%;background:#d9531e;border-radius:0 4px 4px 0;corner-shape:squircle}}
 .reach-spot{{border-left:4px solid #d9531e;background:#fff;padding:10px 14px;margin:8px 0}}
 .reach-table summary{{cursor:pointer;margin:12px 0;font-weight:700}}.reach-table table{{border-collapse:collapse;font-variant-numeric:tabular-nums}}.reach-table td,.reach-table th{{padding:3px 14px 3px 0;text-align:left}}
 </style>

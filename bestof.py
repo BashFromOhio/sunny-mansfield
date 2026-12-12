@@ -54,19 +54,20 @@ CSS = """
 .bom-cats{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .bom-cat h3{font:700 20px/1.25 var(--serif);margin:0 0 8px}
 .bom-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.bom-list li{display:grid;grid-template-columns:28px 1fr auto auto;gap:10px;align-items:center;padding:8px 10px;background:var(--tertiary);border:1px solid var(--border-subtle);border-radius:8px}
+.bom-list li{display:grid;grid-template-columns:28px 1fr auto auto;gap:10px;align-items:center;padding:8px 10px;background:var(--tertiary);border:1px solid var(--border-subtle);border-radius:8px;corner-shape:squircle}
 .bom-list .rank{font:700 16px var(--serif);color:var(--secondary);text-align:center}
 .bom-list .who b{display:block}.bom-list .who small{color:var(--text-2)}
 .bom-list .votes{font:700 14px var(--sans);white-space:nowrap}
 .bom-empty{color:var(--text-2);font-size:14px}
 .bom-form{display:grid;gap:10px;max-width:520px}
-.bom-form input,.bom-form select{font:16px var(--sans);padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px;width:100%;box-sizing:border-box}
+.bom-form input,.bom-form select{font:16px var(--sans);padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px;corner-shape:squircle;width:100%;box-sizing:border-box}
 .bom-form label.check{display:flex;gap:8px;align-items:center;font-size:14px}
 .bom-form label.check input{width:auto}
-dialog.bom-dlg{border:0;border-radius:12px;padding:22px;max-width:420px;width:calc(100% - 32px)}
+dialog.bom-dlg{border:0;border-radius:12px;corner-shape:squircle;padding:22px;max-width:420px;width:calc(100% - 32px)}
 dialog.bom-dlg::backdrop{background:rgba(30,20,10,.55)}
 .bom-msg{min-height:1.4em;font-size:14px}
 .bom-win{font-size:22px}
+@supports (corner-shape:squircle){.bom-list li,.bom-form input,.bom-form select{border-radius:12px}dialog.bom-dlg{border-radius:17px}}
 """
 
 
