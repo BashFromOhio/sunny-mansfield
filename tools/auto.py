@@ -74,7 +74,9 @@ def supabase(path, method="GET", body=None, service=True, prefer=None, cfg=None)
     key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip() if service else cfg["supabase_anon_key"]
     if not key:
         raise RuntimeError("SUPABASE_SERVICE_KEY isn't set")
-    h = {"apikey": key, "Authorization": f"Bearer {key}"}
+    # No browser-looking User-Agent: Supabase refuses secret (sb_secret_) keys from anything that looks like a browser
+    # ("Forbidden use of secret API key in browser"), which silently paused automation_log and everything that uses it.
+    h = {"apikey": key, "Authorization": f"Bearer {key}", "User-Agent": "sunny-mansfield-automations/1.0"}
     if prefer:
         h["Prefer"] = prefer
     return http(method, cfg["supabase_url"].rstrip("/") + "/rest/v1/" + path.lstrip("/"), h, body)
