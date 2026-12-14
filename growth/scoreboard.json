@@ -1,0 +1,23 @@
+{
+ "weeks": [
+  {
+   "date": "2026-12-14",
+   "fb": 413,
+   "email": 55,
+   "sponsors": 0,
+   "views_week": 1511,
+   "views_month": 3518,
+   "visitors_source": "site counter (page views, not people)",
+   "submissions": {
+    "Good News": 29,
+    "Hide": 1,
+    "Sports": 2,
+    "Neighborhoods": 4,
+    "Birthday": 2,
+    "Headline": 1,
+    "Local Business": 1
+   },
+   "approved": 34
+  }
+ ]
+}
