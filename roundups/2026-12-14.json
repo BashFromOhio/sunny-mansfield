@@ -1,0 +1,199 @@
+{
+ "date": "2026-12-14",
+ "total": 55,
+ "neighbors": 31,
+ "counts": {
+  "good": 35,
+  "sports": 11,
+  "hoods": 6,
+  "biz": 3
+ },
+ "items": [
+  {
+   "section": "good",
+   "title": "A New School for Mansfield Kids: Board Picks the Site Tuesday",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/25ae4a88d4.html",
+   "summary": "A brand-new elementary school is coming to Mansfield — and this Tuesday, we find out where it will stand. The Mansfield City Schools board votes Tuesday, December 15 at 5:30 p.m. at the Raemelton…",
+   "image": "https://sunnymansfield.com/photos/c659452a4ad94f83.jpg",
+   "community": true,
+   "date": "2026-12-13"
+  },
+  {
+   "section": "good",
+   "title": "The Green Effect: Giving Our Youth the Mic",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/bfb487076c.html",
+   "summary": "Building the future starts with the work we do today. So here is a question for Mansfield: what is one goal you are focusing on for our community? For Sunny Mansfield, one answer is simple — give our youth the…",
+   "image": "https://sunnymansfield.com/photos/695618a256bdf4ae.jpg",
+   "community": true,
+   "date": "2026-12-13"
+  },
+  {
+   "section": "good",
+   "title": "Last Call to Sign up: Free Meat and Toy Giveaway Signup Ends Tuesday",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/ebe01faa84.html",
+   "summary": "Mansfield families, this is your friendly reminder — the clock is ticking. Signups for the Free Meat and Toy Giveaway close Tuesday, December 15. If your family could use a hand this Christmas, call 211 now to…",
+   "image": "https://sunnymansfield.com/photos/bd7a1fe09f5a9519.jpg",
+   "community": true,
+   "date": "2026-12-13"
+  },
+  {
+   "section": "good",
+   "title": "Jeremiah Smith Wins the Heisman: Ohio State's First Winner in 20 Years",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/6e31407507.html",
+   "summary": "Buckeye Nation, the Heisman is coming home to Columbus. Ohio State wide receiver Jeremiah Smith was named the 2026 Heisman Trophy winner Saturday night in New York City, becoming the eighth Buckeye to win…",
+   "image": "https://sunnymansfield.com/photos/1241a122b12cec76.jpg",
+   "community": true,
+   "date": "2026-12-13"
+  },
+  {
+   "section": "good",
+   "title": "Tyger Pride: Mansfield Senior Welcomes Hall of Fame Class of 2026",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/e7e7429e13.html",
+   "summary": "Friday night at Pete Henry Gymnasium was about more than basketball. Before the Tygers tipped off against Dover, Mansfield Senior introduced the newest members of its Athletic Hall of Fame — the Class of 2026.…",
+   "image": "https://sunnymansfield.com/photos/98cf2d13c56f7585.jpg",
+   "community": true,
+   "date": "2026-12-12"
+  },
+  {
+   "section": "sports",
+   "title": "Mansfield's Myles Bradley Is an All-American — And the Nation's Sack Leader",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/a8507f0def.html",
+   "summary": "Mansfield Senior's own Myles Bradley is an All-American. CBS Sports named the Bowling Green senior to its All-America First Team on Wednesday, December 9 — the only player from the Mid-American Conference on…",
+   "image": "https://sunnymansfield.com/photos/f4eec4ac62748eeb.jpg",
+   "community": true,
+   "date": "2026-12-11"
+  },
+  {
+   "section": "sports",
+   "title": "Tyger Legend Eric \"Bubba\" Toddie Enters the Mansfield Senior Athletic Hall of Fame Friday",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/20eced6a20.html",
+   "summary": "Friday night at Pete Henry Gymnasium belongs to a Tyger legend. Eric \"Bubba\" Toddie, No. 20, goes into the Mansfield Senior High School Athletic Hall of Fame during the Tygers' home game against Dover. Toddie…",
+   "image": "https://sunnymansfield.com/assets/stories/bubba-toddie-hall-of-fame/flyer.jpg",
+   "community": true,
+   "date": "2026-12-10"
+  },
+  {
+   "section": "sports",
+   "title": "Lexington Rallies From 14-Point Deficit in Fourth Quarter to Clip Dalton at Steve Smith Classic",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/13/lexington-rallies-from-14-point-deficit-in-fourth-quarter-to-clip-dalton-at-steve-smith-classic/",
+   "summary": "Lexington erased a 14-point deficit and outscored Dalton 21-11 in the fourth quarter to pull out a 62-59 boys varsity basketball victory Saturday.",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2024/09/Lexington-Minutemen-logo.jpg",
+   "community": false,
+   "date": "2026-12-13"
+  },
+  {
+   "section": "sports",
+   "title": "Mansfield Senior Grad Myles Bradley Chosen to Walter Camp All-America First Team",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/12/mansfield-senior-grad-myles-bradley-chosen-to-walter-camp-all-america-first-team/",
+   "summary": "Bradley led the nation with 17 sacks and tied for third with 19 tackles for loss. He set Bowling Green’s single-game record with five sacks against Kent State.",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/MylesBradley_BGSU_3-scaled.jpg?fit=2560%2C1708&ssl=1",
+   "community": false,
+   "date": "2026-12-12"
+  },
+  {
+   "section": "sports",
+   "title": "Mahek’s 25 Points and 12 Boards Lead Shelby Past River Valley 52-41",
+   "source": "NewsBreak: Local News & Alerts",
+   "url": "https://www.newsbreak.com/newsforce-24-7-411463152/5065696219519-mahek-s-25-points-and-12-boards-lead-shelby-past-river-valley-52-41",
+   "summary": "",
+   "image": "https://img.particlenews.com/img/id/0dC4zx_1I1J3C0J00",
+   "community": false,
+   "date": "2026-12-12"
+  },
+  {
+   "section": "hoods",
+   "title": "No Child Wakes up Without a Toy: Free Meat and Toy Giveaway December 21",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/999cdc4d06.html",
+   "summary": "Mansfield is making sure no child wakes up Christmas morning without a toy. On Monday, December 21, from noon to 3 p.m., Mason's Lodge at 531 McPherson Street will host a Free Meat and Toy Giveaway for…",
+   "image": "https://sunnymansfield.com/photos/ddef43d14dc83f94.jpg",
+   "community": true,
+   "date": "2026-12-11"
+  },
+  {
+   "section": "hoods",
+   "title": "Tygers Host Dover Friday Night — Hall of Fame Inductees Introduced",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/083c76490b.html",
+   "summary": "Friday night is a big one for Mansfield Senior. The Tygers host Dover in their Ohio Cardinal Conference opener — freshman at 4:30, JV at 6, varsity at 7:15 p.m. It is also Hall of Fame night: this year's…",
+   "image": "https://sunnymansfield.com/photos/df5714948d31be77.jpg",
+   "community": true,
+   "date": "2026-12-10"
+  },
+  {
+   "section": "hoods",
+   "title": "Ontario Basketball 2026-27 Schedule Is Out — Warriors Home Tonight",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/5c5141c48b.html",
+   "summary": "Ontario basketball is back, and the full 2026-27 schedule is here. The Warriors are back home tonight, Thursday, December 10, against Clear Fork at 4:45 p.m. — and they open the season ranked No. 1 among the…",
+   "image": "https://sunnymansfield.com/photos/5e20ab66e4558404.jpg",
+   "community": true,
+   "date": "2026-12-10"
+  },
+  {
+   "section": "hoods",
+   "title": "A Christmas Full Circle: Toys for Tots Comes to Mt. Calvary",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/88c525d430.html",
+   "summary": "Some Christmas memories never fade. For Pastor Hans Lang, one of them is the sound of his mother, Poly Lang, leaving the house to pick up the family's Toys for Tots gifts — and the feeling of waiting at home…",
+   "image": "https://sunnymansfield.com/photos/9b0ead5a562fb127.jpg",
+   "community": true,
+   "date": "2026-12-09"
+  },
+  {
+   "section": "hoods",
+   "title": "Mansfield, Ohio, Is an Underrated City Between Cleveland and Columbus Blending Pop Culture and Outdoor Thrills",
+   "source": "Islands on MSN",
+   "url": "https://www.msn.com/en-us/travel/historic-site-and-landmark-tours/mansfield-ohio-is-an-underrated-city-between-cleveland-and-columbus-blending-pop-culture-and-outdoor-thrills/ar-AA2joJpt",
+   "summary": "This tight-knit community's charm is only topped by the fact that it was the primary filming location for one of the greatest movies of all time.",
+   "image": "https://www.bing.com/th?id=ONUT.53vJ8DvMtcq4o1ovsvemIA&pid=News",
+   "community": false,
+   "date": "2026-12-11"
+  },
+  {
+   "section": "biz",
+   "title": "Gorman-Rupp Distributes More Than $5.9 Million in Profit Sharing to Local Employees",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/13/gorman-rupp-distributes-more-than-5-9-million-in-profit-sharing-to-local-employees/",
+   "summary": "The Gorman-Rupp Company on Friday distributed profit-sharing checks totaling more than $5.9 million to roughly 550 employees across its Mansfield and Bellville divisions.",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2018/10/46468075b6f390c553ce750326fa5e89.jpg",
+   "community": false,
+   "date": "2026-12-13"
+  },
+  {
+   "section": "biz",
+   "title": "A Banner Year for Mechanics Bank: Celebrating 140 Years, a Century on South Main Street and Earning Statewide Recognition",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/11/a-banner-year-for-mechanics-bank-celebrating-140-years-a-century-on-south-main-street-and-earning-statewide-recognition/",
+   "summary": "Mechanics was recently named the Ohio Bankers League's 2026 Bank of the Year.",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/OBL-Team-Photo-scaled.jpeg?fit=2560%2C1707&ssl=1",
+   "community": false,
+   "date": "2026-12-11"
+  },
+  {
+   "section": "biz",
+   "title": "Small Business of the Year Awards Promotes Richland County’s Best, Not Biggest",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/09/small-business-of-the-year-awards/",
+   "summary": "",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/SmallBusinessAwards5873-scaled.jpg?fit=2560%2C1707&ssl=1",
+   "community": false,
+   "date": "2026-12-09"
+  }
+ ],
+ "poll": {
+  "q": "What would get you downtown this weekend?",
+  "url": "https://sunnymansfield.com/poll.html",
+  "opens": "2026-12-14",
+  "closes": "2026-12-20"
+ }
+}
