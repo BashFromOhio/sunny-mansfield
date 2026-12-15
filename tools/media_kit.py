@@ -22,10 +22,10 @@ year = date.today().year
 css = (HERE / "tools" / "social_guide.css").read_text() + """
 .tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:10pt;margin:8pt 0 14pt}
 .tier{border:2px solid #012438;padding:10pt 9pt;position:relative;break-inside:avoid}
-.tier.pick{border:3px solid #F16F1B;background:#F5FCFE}
-.tier .picked{position:absolute;top:-9pt;left:8pt;background:#F16F1B;color:#F5FCFE;font:700 7pt/1 "Josefin Sans";letter-spacing:.1em;text-transform:uppercase;padding:3pt 5pt}
+.tier.pick{border:3px solid #D9531E;background:#F5FCFE}
+.tier .picked{position:absolute;top:-9pt;left:8pt;background:#D9531E;color:#F5FCFE;font:700 7pt/1 "Josefin Sans";letter-spacing:.1em;text-transform:uppercase;padding:3pt 5pt}
 .tier h3{margin:0 0 4pt;font-size:13pt}
-.tier .cost{font:700 24pt/1 "Libre Caslon Text",serif;color:#F16F1B;margin:0}
+.tier .cost{font:700 24pt/1 "Libre Caslon Text",serif;color:#D9531E;margin:0}
 .tier .per{font-size:8.5pt;color:#3E5A6B}
 .tier .best{font-size:8.5pt;color:#3E5A6B;margin:6pt 0}
 .tier ul{padding-left:12pt;margin:0;font-size:8.4pt;line-height:1.38}
@@ -33,11 +33,11 @@ css = (HERE / "tools" / "social_guide.css").read_text() + """
 .shot{border:1px solid #B4CFDB;width:100%;display:block}
 .spotrow{display:grid;grid-template-columns:2.6in 1fr;gap:14pt;align-items:start;margin-bottom:14pt;break-inside:avoid}
 .spotrow h3{margin-top:0}
-.code{font:700 9pt/1 "Josefin Sans";letter-spacing:.12em;color:#F16F1B;text-transform:uppercase}
-.price{display:inline-block;background:#F16F1B;color:#F5FCFE;font:700 9pt/1 "Libre Franklin";padding:4pt 6pt;margin-top:4pt}
+.code{font:700 9pt/1 "Josefin Sans";letter-spacing:.12em;color:#D9531E;text-transform:uppercase}
+.price{display:inline-block;background:#D9531E;color:#F5FCFE;font:700 9pt/1 "Libre Franklin";padding:4pt 6pt;margin-top:4pt}
 .big{font-size:11.5pt;line-height:1.55}
 table td{padding:4pt 6pt}
-.pill{display:inline-block;border:1px solid #F16F1B;color:#F16F1B;font:700 8pt/1 "Josefin Sans";letter-spacing:.1em;text-transform:uppercase;padding:4pt 6pt;margin:0 4pt 4pt 0}
+.pill{display:inline-block;border:1px solid #D9531E;color:#D9531E;font:700 8pt/1 "Josefin Sans";letter-spacing:.1em;text-transform:uppercase;padding:4pt 6pt;margin:0 4pt 4pt 0}
 """
 
 parts = [f"""<section class="cover"><div class="stripes"></div><div class="covin">

@@ -55,7 +55,7 @@ def message(cfg, row, url, kind):
     pic = f'<p><a href="{escape(url)}"><img src="{escape(photo)}" alt="" width="552" style="max-width:100%;border-radius:8px"></a></p>' if photo else ""
     html = (f"<p>{'Hi ' + escape(who) + ',' if who else 'Hi there,'}</p>"
             f"<p>Good news: your {kind} <b>“{escape(title)}”</b> is now live on Sunny Mansfield.</p>{pic}"
-            f'<p><a href="{escape(url)}" style="{btn}#f16f1b">See it on the site</a></p>'
+            f'<p><a href="{escape(url)}" style="{btn}#d9531e">See it on the site</a></p>'
             f"<p><b>Share it with your people.</b> Stories like yours are how neighbors find out about the good going on around town.</p>"
             f'<p><a href="{escape(fb)}" style="{btn}#1877f2">Share on Facebook</a>'
             f'<a href="{escape(sms)}" style="{btn}#012438">Text it to a friend</a></p>'
