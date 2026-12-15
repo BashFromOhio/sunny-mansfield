@@ -110,7 +110,7 @@ ELSE = [
     ("Your own email address", "Must have", "hello@sunnymansfield.com, set up on GoDaddy email. Looks trustworthy to sponsors."),
     ("TikTok and Instagram Reels", "Recommended", "15-second videos: walking through a new shop, a festival, a 100th birthday parade. Video gets the most reach on every platform today."),
     ("Threads", "Easy add", "Sign in with your Instagram account. Use the same bio and picture."),
-    ("Canva (free) with a brand kit", "Recommended", "Upload the logo, the colors (#F16F1B, #012438, #F5FCFE) and the see-through frames so anyone on the team can make posts that match."),
+    ("Canva (free) with a brand kit", "Recommended", "Upload the logo, the colors (#D9531E, #012438, #F5FCFE) and the see-through frames so anyone on the team can make posts that match."),
     ("Meta Business Suite", "Recommended", "Free. Schedules Facebook and Instagram posts a week ahead from one screen."),
     ("Printed QR flyers and window stickers", "Recommended", "The flyer in 08-print goes in shop windows, libraries, churches and coffee shops. Stickers with \"Featured on Sunny Mansfield\" are a nice thank-you for spotlight businesses."),
     ("One-page sponsor sheet", "Later", "A one-page PDF with your reach numbers and ad packages. Make it after 1 to 2 months of numbers."),
@@ -236,7 +236,7 @@ els = "".join(f"<tr><td><b>{e(a)}</b></td><td><span class='tag {b.split()[0].low
 parts.append(f'<section><h2>What else you should have</h2><table><tr><th>Channel or tool</th><th>Priority</th><th>Why</th></tr>{els}</table></section>')
 
 parts.append("""<section><h2>Brand quick reference</h2><div class="sw">
-<div style="background:#F16F1B;color:#F5FCFE">Orange<br>#F16F1B</div><div style="background:#012438;color:#F5FCFE">Brown ink<br>#012438</div>
+<div style="background:#D9531E;color:#F5FCFE">Orange<br>#D9531E</div><div style="background:#012438;color:#F5FCFE">Brown ink<br>#012438</div>
 <div style="background:#F5FCFE;color:#012438;border:1px solid #B4CFDB">Cream<br>#F5FCFE</div><div style="background:#DBF4FC;color:#012438">Tan<br>#DBF4FC</div></div>
 <table class="kv"><tr><td>Headlines</td><td><b>Libre Caslon Text</b> Bold (free on Google Fonts and in Canva)</td></tr>
 <tr><td>Big retro titles</td><td><b>Josefin Sans</b> Bold, all caps, with a brown offset shadow</td></tr>

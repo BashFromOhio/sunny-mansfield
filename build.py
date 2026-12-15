@@ -1182,7 +1182,7 @@ CSS = """
    Layout: a flat paper sheet with 2px rules over the photo collage. Nameplate, sticky section bar,
    lead story with "Also today", bordered story cards, then memories, civic and submit blocks. Radius 0, no shadows. */
 :root{
-  --primary:#012438; --secondary:#f16f1b; --secondary-dk:#d65a0c; --secondary-xdk:#a94608; --tertiary:#f5fcfe;
+  --primary:#012438; --secondary:#d9531e; --secondary-dk:#b8431a; --secondary-xdk:#963614; --tertiary:#f5fcfe;
   --surface:#dbf4fc; --surface-raised:#c4e7f4;
   --text:#012438; --text-2:#3e5a6b; --text-3:#8aa2b0;
   --border-subtle:#d5e7ee; --border-medium:#b4cfdb; --border-strong:#012438;
@@ -1527,7 +1527,7 @@ h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap
 .adbanner.promo .script{font-size:22px;color:var(--secondary);line-height:1}
 .adbanner.promo .retro{font-size:24px;line-height:1.05}
 .adbanner.promo .adtext{font:500 14px/1.4 var(--sans);color:var(--text-2)}
-.adbanner.promo.hot{background:linear-gradient(135deg,#f16f1b 0%,var(--secondary) 55%,var(--secondary-dk) 100%);border:0;border-radius:18px;corner-shape:squircle;box-shadow:0 10px 30px -14px rgba(1,36,56,.45)}
+.adbanner.promo.hot{background:linear-gradient(135deg,#d9531e 0%,var(--secondary) 55%,var(--secondary-dk) 100%);border:0;border-radius:18px;corner-shape:squircle;box-shadow:0 10px 30px -14px rgba(1,36,56,.45)}
 .adbanner.promo.hot .script{color:var(--tertiary)}
 .adbanner.promo.hot .retro{color:var(--tertiary);text-shadow:2px 2px 0 var(--primary)}
 .adbanner.promo.hot .adtext{color:var(--tertiary)}
@@ -1921,7 +1921,7 @@ html{background:#fff}html::before{display:none}
 .nf-side .side-list .thumb{grid-template-columns:84px minmax(0,1fr)}
 .watch{background:#141414}
 .w-slide{position:absolute;inset:0}
-.w-media{position:absolute;inset:0;background:radial-gradient(circle at 75% 25%,rgba(241,111,27,.55),transparent 55%),linear-gradient(135deg,#2a2a2a,#0d0d0d)}
+.w-media{position:absolute;inset:0;background:radial-gradient(circle at 75% 25%,rgba(217,83,30,.55),transparent 55%),linear-gradient(135deg,#2a2a2a,#0d0d0d)}
 .w-media img,.w-media iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
 .ov.watch:hover .w-media img{transform:scale(1.04)}.w-media img{transition:transform .6s ease}
 .w-play{position:absolute;inset:0;width:100%;border:0;padding:0 0 18%;background:none;cursor:pointer;display:grid;place-items:center}
@@ -2180,12 +2180,16 @@ body{margin:0}
 
 /* ===== Deep Sea theme (Dec 2026): deep sea blue ink, foam white panels, sunset orange accent. No brown.
    Modern touches: rounded corners, soft shadows, pill buttons and labels, navy bands. ===== */
-:root{--primary:#012438;--secondary:#f16f1b;--secondary-dk:#d65a0c;--secondary-xdk:#a94608;--tertiary:#fff;
+:root{--primary:#012438;--secondary:#d9531e;--secondary-dk:#b8431a;--secondary-xdk:#963614;--tertiary:#fff;
   --surface:#f5fcfe;--surface-raised:#dbf4fc;--foam:#dbf4fc;
   --text:#0b2233;--text-2:#3e5a6b;--text-3:#6b8393;
   --border-subtle:#e3eff4;--border-medium:#c4dce6;--border-strong:#012438;
   --radius:14px;--radius-sm:8px;--shadow:0 1px 2px rgba(1,36,56,.06),0 10px 28px rgba(1,36,56,.10)}
 .caps.kicker,.kicker{color:var(--secondary-dk)}
+/* richer orange (Bash, Dec 15): the original #d9531e with a warm gradient on the big orange areas */
+:root{--orange-grad:linear-gradient(135deg,#ee6d2f 0%,#d9531e 48%,#b8431a 100%)}
+.so-banner,.btn.solid,.navbar .navgroup a.on,.navbar .navdrop.on,.tick-label,.ov .kicker,.bday-cake,.w-play span,.bday-card.add,.sl-badge{background:var(--orange-grad)}
+.btn.solid:hover{background:var(--secondary-dk)}
 .ov .kicker,.w-slide .kicker,.watch .kicker{color:#fff}
 .topbar,footer,.watch{background:var(--primary)}
 /* photos and cards: rounded corners */
@@ -2495,7 +2499,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{robots}"><link rel="canonical" href="{e(url)}">
-<meta name="theme-color" content="#F16F1B">
+<meta name="theme-color" content="#D9531E">
 {fb_pages_meta(cfg)}<meta property="og:type" content="{kind}"><meta property="og:site_name" content="{e(cfg['site_name'])}"><meta property="og:locale" content="en_US">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}">{'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if "/og/" in image else ""}
@@ -2767,7 +2771,7 @@ def newsletter_inline(cfg):
             '<button class="btn solid" type="button" data-nl>Get the free email</button></aside>')
 
 
-NL_ORANGE, NL_INK, NL_CREAM, NL_MUTED = "#F16F1B", "#012438", "#F5FCFE", "#3E5A6B"
+NL_ORANGE, NL_INK, NL_CREAM, NL_MUTED = "#D9531E", "#012438", "#F5FCFE", "#3E5A6B"
 
 
 def make_newsletter_issue(cfg, out, stories, flyers=(), funds=(), listings=(), jobs=(), birthdays=(), dogs=()):
@@ -7164,8 +7168,8 @@ A projection is the straight-line trend of recent days carried forward, so it ca
 .reach-plot svg{{display:block;width:100%;height:auto}}.reach-tip{{position:absolute;pointer-events:none;background:#012438;color:#f5fcfe;padding:6px 10px;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%)}}
 .reach-cols{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:22px}}.reach-top{{padding-left:20px}}.reach-top li{{margin:6px 0}}
 .reach-srcrow{{display:grid;grid-template-columns:110px 1fr 70px;gap:10px;align-items:center;margin:6px 0;font-variant-numeric:tabular-nums}}
-.reach-srcbar{{height:14px;background:#dbf4fc}}.reach-srcbar i{{display:block;height:100%;background:#f16f1b;border-radius:0 4px 4px 0;corner-shape:squircle}}
-.reach-spot{{border-left:4px solid #f16f1b;background:#fff;padding:10px 14px;margin:8px 0}}
+.reach-srcbar{{height:14px;background:#dbf4fc}}.reach-srcbar i{{display:block;height:100%;background:#d9531e;border-radius:0 4px 4px 0;corner-shape:squircle}}
+.reach-spot{{border-left:4px solid #d9531e;background:#fff;padding:10px 14px;margin:8px 0}}
 .reach-table summary{{cursor:pointer;margin:12px 0;font-weight:700}}.reach-table table{{border-collapse:collapse;font-variant-numeric:tabular-nums}}.reach-table td,.reach-table th{{padding:3px 14px 3px 0;text-align:left}}
 </style>
 <script>(()=>{{const C={conf};const H={{apikey:C.key,Authorization:'Bearer '+C.key}};const $=id=>document.getElementById(id);
@@ -7196,8 +7200,8 @@ function chart(){{const p=$('reach-plot'),tip=$('reach-tip');const d=range?days.
  const lab=[0,Math.floor((d.length-1)/2),d.length-1].map(i=>`<text x="${{x(i)}}" y="${{Hh-6}}" text-anchor="${{i?i===d.length-1?'end':'middle':'start'}}" font-size="11" fill="#6b8393">${{nice(d[i].day)}}</text>`).join('');
  const pts=d.map((r,i)=>`${{x(i).toFixed(1)}},${{y(r.views).toFixed(1)}}`).join(' ');
  p.innerHTML=`<svg viewBox="0 0 ${{W}} ${{Hh}}" role="img" aria-label="Page views per day, ${{nice(d[0].day)}} to ${{nice(d[d.length-1].day)}}">${{g}}${{lab}}
- <polygon points="${{L}},${{y(0)}} ${{pts}} ${{x(d.length-1)}},${{y(0)}}" fill="#f16f1b" opacity=".08"/><polyline points="${{pts}}" fill="none" stroke="#f16f1b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
- <line id="rx" y1="${{T}}" y2="${{y(0)}}" stroke="#012438" stroke-width="1" visibility="hidden"/><circle id="rd" r="5" fill="#f16f1b" stroke="#fff" stroke-width="2" visibility="hidden"/>
+ <polygon points="${{L}},${{y(0)}} ${{pts}} ${{x(d.length-1)}},${{y(0)}}" fill="#d9531e" opacity=".08"/><polyline points="${{pts}}" fill="none" stroke="#d9531e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+ <line id="rx" y1="${{T}}" y2="${{y(0)}}" stroke="#012438" stroke-width="1" visibility="hidden"/><circle id="rd" r="5" fill="#d9531e" stroke="#fff" stroke-width="2" visibility="hidden"/>
  <rect x="${{L}}" y="0" width="${{W-L-R}}" height="${{Hh}}" fill="transparent" id="rh"/></svg>`;
  const svg=p.querySelector('svg'),rx=svg.querySelector('#rx'),rd=svg.querySelector('#rd');
  const move=ev=>{{const b=svg.getBoundingClientRect();const cx=((ev.touches?ev.touches[0].clientX:ev.clientX)-b.left)*W/b.width;
@@ -7445,7 +7449,7 @@ and newsletter sponsor value (${GOALS["sponsor_per_sub"][0]} to ${GOALS["sponsor
 
 GOALS_CSS = """
 .gl-h{margin:28px 0 6px}.gl-hero .big{font-size:40px;font-weight:700;color:#012438;font-variant-numeric:tabular-nums}
-.gl-bar{height:14px;border:3px solid #012438;background:#fff;margin:8px 0;position:relative}.gl-bar i{display:block;height:100%;background:#f16f1b;min-width:2px}
+.gl-bar{height:14px;border:3px solid #012438;background:#fff;margin:8px 0;position:relative}.gl-bar i{display:block;height:100%;background:#d9531e;min-width:2px}
 .gl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .gl-card{background:#fff;border:3px solid #012438;padding:14px 16px}.gl-card h4{margin:0 0 4px;font-size:18px}
 .gl-card .now{font-size:26px;font-weight:700;color:#012438;font-variant-numeric:tabular-nums}.gl-card p{margin:6px 0;font-size:15px;color:#3e5a6b}
@@ -7857,7 +7861,7 @@ GALLERY_VIEWER = """<style>
 @media (prefers-reduced-motion:reduce){.gal-acc .gal-tile{transition:none}}
 .gal-view{position:fixed;inset:0;z-index:99;background:rgba(1,20,32,.94);display:flex;align-items:center;justify-content:center}
 .gal-view[hidden]{display:none}.gal-view img{max-width:94vw;max-height:84vh;object-fit:contain;border:4px solid #f5fcfe}
-.gal-view button{position:absolute;background:#f16f1b;color:#fff;border:0;font:700 26px/1 sans-serif;width:48px;height:48px;border-radius:50%;cursor:pointer}
+.gal-view button{position:absolute;background:#d9531e;color:#fff;border:0;font:700 26px/1 sans-serif;width:48px;height:48px;border-radius:50%;cursor:pointer}
 .gal-x{top:14px;right:14px}.gal-prev{left:10px;top:50%}.gal-next{right:10px;top:50%}
 .gal-n{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#f5fcfe;font:700 14px/1 sans-serif;letter-spacing:.1em}
 </style><div class="gal-view" id="gal-view" hidden role="dialog" aria-label="Photo viewer"><img alt="">

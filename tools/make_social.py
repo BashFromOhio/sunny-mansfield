@@ -19,7 +19,7 @@ FONTS, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 SITE = "SunnyMansfield.com"
 QR_URL = "https://bashfromohio.github.io/sunny-mansfield/"  # switch to https://sunnymansfield.com/ once the domain is live
 
-INK, ORANGE, CREAM, SURFACE = "#012438", "#F16F1B", "#F5FCFE", "#DBF4FC"
+INK, ORANGE, CREAM, SURFACE = "#012438", "#D9531E", "#F5FCFE", "#DBF4FC"
 
 
 def svg(name):
