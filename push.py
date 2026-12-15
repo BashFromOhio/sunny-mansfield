@@ -190,7 +190,7 @@ def write_files(cfg, stories, out, page_url):
     (out / "sw.js").write_text(SW_JS % {"sb": json.dumps(sb), "k": json.dumps(k), "key": json.dumps(cfg["push_public_key"])})
     (out / "manifest.webmanifest").write_text(json.dumps({
         "id": "/", "name": cfg["site_name"], "short_name": cfg["site_name"], "description": cfg.get("tagline", ""),
-        "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#fbf6ec", "theme_color": "#D9531E",
+        "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f5fcfe", "theme_color": "#F16F1B",
         "icons": [{"src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png"}]}, indent=1))
     (out / "push.json").write_text(json.dumps({"built": datetime.now(timezone.utc).isoformat(timespec="seconds"),

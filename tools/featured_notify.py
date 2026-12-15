@@ -55,11 +55,11 @@ def message(cfg, row, url, kind):
     pic = f'<p><a href="{escape(url)}"><img src="{escape(photo)}" alt="" width="552" style="max-width:100%;border-radius:8px"></a></p>' if photo else ""
     html = (f"<p>{'Hi ' + escape(who) + ',' if who else 'Hi there,'}</p>"
             f"<p>Good news: your {kind} <b>“{escape(title)}”</b> is now live on Sunny Mansfield.</p>{pic}"
-            f'<p><a href="{escape(url)}" style="{btn}#e8732a">See it on the site</a></p>'
+            f'<p><a href="{escape(url)}" style="{btn}#f16f1b">See it on the site</a></p>'
             f"<p><b>Share it with your people.</b> Stories like yours are how neighbors find out about the good going on around town.</p>"
             f'<p><a href="{escape(fb)}" style="{btn}#1877f2">Share on Facebook</a>'
-            f'<a href="{escape(sms)}" style="{btn}#2e1a10">Text it to a friend</a></p>'
-            f'<p style="font-size:14px;color:#7a6a5c">Or copy this link: <a href="{escape(url)}">{escape(url)}</a></p>'
+            f'<a href="{escape(sms)}" style="{btn}#012438">Text it to a friend</a></p>'
+            f'<p style="font-size:14px;color:#6b8393">Or copy this link: <a href="{escape(url)}">{escape(url)}</a></p>'
             f'<p>Know someone else doing great things? <a href="{escape(cfg["site_url"].rstrip("/"))}/submit.html">Tell us about them</a>.</p>'
             "<p>Thank you for sending it in!<br>Sunny Mansfield</p>")
     text = (f"{'Hi ' + who if who else 'Hi there'},\n\nGood news: your {kind} \"{title}\" is now live on Sunny Mansfield:\n{url}\n\n"

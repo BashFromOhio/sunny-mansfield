@@ -134,7 +134,7 @@ def build_email(cfg, snap, prev):
                  + escape(", ".join(f"{r} ({n:,})" for r, n in snap["refs"])) + "</p>")
     if snap.get("waiting"):
         html += f"<p><a href='{escape(site)}/admin.html' style='color:#c45a14'>Review waiting posts</a></p>"
-    html += "<p style='font-size:12px;color:#7a6a5c'>Changes are since yesterday's email. Admin page views are left out.</p>"
+    html += "<p style='font-size:12px;color:#6b8393'>Changes are since yesterday's email. Admin page views are left out.</p>"
     return f"Sunny Mansfield yesterday ({snap['date']})", auto.email_shell("Yesterday at Sunny Mansfield", html, cfg)
 
 

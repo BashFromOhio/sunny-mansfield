@@ -51,7 +51,7 @@ def build_email(cfg, posts):
             "inviting from. For each one: open it, tap the reaction count, and press <b>Invite</b> next to everyone who doesn't "
             "follow the Page yet. About 1 in 4 people accept.</p>"
             + auto.table(rows, ("Post", "Date", "Reactions", "Comments", "Shares"))
-            + "<p style='font-size:13px;color:#7a6a5c'>Facebook doesn't let outside tools see who reacted, so the invites "
+            + "<p style='font-size:13px;color:#6b8393'>Facebook doesn't let outside tools see who reacted, so the invites "
               "themselves have to be tapped in the Facebook app.</p>")
     return "This week's follow invites: top posts to invite from", auto.email_shell("Invite this week's engagers", html, cfg)
 

@@ -75,7 +75,7 @@ def message(cfg, stories):
         giveaway = (f"<p>🎁 <b>You're entered</b> in our drawing for {escape(give.get('prize', 'a gift card'))}. "
                     f"We pick a winner after {escape(ends)} (<a href=\"{site}/giveaway.html\">rules</a>).</p>")
     cards = "".join(
-        f'<tr><td style="padding:10px 0;border-top:1px solid #eee"><a href="{escape(s["url"] + utm)}" style="color:#2e1a10;text-decoration:none">'
+        f'<tr><td style="padding:10px 0;border-top:1px solid #eee"><a href="{escape(s["url"] + utm)}" style="color:#012438;text-decoration:none">'
         f'<img src="{escape(s["image"])}" alt="" width="120" style="float:left;width:120px;margin:0 12px 6px 0;border-radius:6px">'
         f'<b style="font:700 17px/1.3 Georgia,serif">{escape(s["title"])}</b></a></td></tr>'
         for s in stories)
