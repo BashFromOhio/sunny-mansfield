@@ -1,0 +1,23 @@
+{
+ "id": "2026-12-07",
+ "q": "What should Mansfield have more of?",
+ "choices": [
+  "Places to eat",
+  "Things for kids and teens",
+  "Live music and events",
+  "Good jobs",
+  "Parks and trails",
+  "Something else"
+ ],
+ "counts": {
+  "Places to eat": 0,
+  "Things for kids and teens": 0,
+  "Live music and events": 0,
+  "Good jobs": 1,
+  "Parks and trails": 0,
+  "Something else": 0
+ },
+ "total": 1,
+ "closes": "2026-12-13",
+ "saved": "2026-12-15T10:40:25+00:00"
+}
