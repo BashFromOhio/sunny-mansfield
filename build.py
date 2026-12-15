@@ -2492,12 +2492,12 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{robots}"><link rel="canonical" href="{e(url)}">
-<meta name="theme-color" content="#D9531E">
+<meta name="theme-color" content="#012438">
 {fb_pages_meta(cfg)}<meta property="og:type" content="{kind}"><meta property="og:site_name" content="{e(cfg['site_name'])}"><meta property="og:locale" content="en_US">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">
-<meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}">{'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if "/og/" in image else ""}
+<meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}"><meta property="og:image:alt" content="{e(title)}">{'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if "/og/" in image else ""}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}">
-<meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{e(image)}">
+<meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{e(image)}"><meta name="twitter:image:alt" content="{e(title)}">
 {jsonld(data) if data else ""}
 <link rel="icon" type="image/svg+xml" href="/brand/mark.svg"><link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">{push.head_tags(cfg)}{google_head(cfg, ads_allowed(url, index))}
@@ -3215,6 +3215,69 @@ CSS += SAVE_CSS
 # corners looking the same size. Browsers without corner-shape keep the plain rounded corners above.
 CSS += """@supports (corner-shape:squircle){.adbanner.promo.hot,.bday-card,.so-tile{border-radius:26px}.checks li::before{border-radius:4px}}
 """
+
+
+def eased_scrim(rgb="1,18,28", top=0.0, bottom=0.85, angle="to bottom"):
+    """A photo scrim that eases in (ease-in-out curve) instead of a straight two-stop fade, so there is no hard band
+    where the darkening starts. Stops from the classic "scrim gradient" curve."""
+    curve = ((0, 0), (8.1, .013), (15.5, .049), (22.5, .104), (29, .175), (35.3, .259), (41.2, .352), (47.1, .45),
+             (52.9, .55), (58.8, .648), (64.7, .741), (71, .825), (77.5, .896), (84.5, .951), (91.9, .987), (100, 1))
+    stops = ",".join(f"rgba({rgb},{top + (bottom - top) * a:.3f}) {p}%" for p, a in curve)
+    return f"linear-gradient({angle},{stops})"
+
+
+# Design polish (Bash, Dec 15 2026, from the "17 design polish tips" list). Each rule names the tip it serves.
+CSS += f"""
+/* 4 + 10: one hue for every neutral. Small grey text is a navy tint, dark enough to read (5:1 on the paper) */
+:root{{--text-3:#52707f;--scrim:{eased_scrim()};--scrim-deep:{eased_scrim(bottom=.92)};
+  --shadow-sm:0 4px 18px rgba(1,24,38,.4);--shadow-pop:0 14px 30px -12px rgba(1,36,56,.3)}}
+.ov{{background:#0a2232}}.w-media{{background:radial-gradient(circle at 75% 25%,rgba(217,83,30,.55),transparent 55%),linear-gradient(135deg,#0a3d5c,#011a29)}}
+.so-tile{{background:linear-gradient(160deg,var(--tertiary) 0%,#fee8d8 100%)}}
+/* 16: shadows tinted with the navy, never plain black */
+.navbar{{box-shadow:0 2px 0 rgba(1,36,56,.04)}}.navmenu{{box-shadow:var(--shadow-pop)}}.w-play span{{box-shadow:var(--shadow-sm)}}
+.lc-nav{{background:rgba(1,24,38,.55)}}
+/* 6: eased gradients over photos (no visible band where the dark starts) */
+.ov-text{{background:var(--scrim)}}.watch .ov-text{{background:var(--scrim-deep)}}
+/* 7: slashed zeros in code (addresses, keys), and long addresses wrap instead of pushing the page sideways */
+code,kbd,pre,samp{{font-variant-numeric:slashed-zero;font-feature-settings:"zero" 1;overflow-wrap:anywhere}}
+/* 9: highlights stick out: selected text and search matches in the brand orange */
+::selection{{background:var(--secondary);color:#fff}}
+.search-results mark,mark{{background:#fde0cc;color:var(--primary);font-weight:700;border-radius:3px;box-shadow:0 0 0 2px #fde0cc}}
+/* 11: keep the focus ring. On navy areas it flips to a white ring so it still shows, and scroll rails keep theirs */
+.topbar :focus-visible,footer :focus-visible,.nl-inline :focus-visible,.watch :focus-visible,.ov :focus-visible,.so-banner:focus-visible{{box-shadow:0 0 0 2px var(--primary),0 0 0 4px #fff}}
+.bdays .rail:focus-visible{{box-shadow:var(--ring)}}
+/* 12: nothing scrolls sideways on a phone */
+body{{overflow-wrap:break-word}}input[type=file]{{max-width:100%;box-sizing:border-box}}.fld{{grid-template-columns:minmax(0,1fr)}}.box{{min-width:0}}.admin .box{{box-sizing:border-box}}
+@media (max-width:600px){{.so-cats{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+/* 13: no thin, tiny text: nothing under 11px */
+@media (max-width:700px){{.so-kinds,.so-sub{{font-size:11px;letter-spacing:.08em}}}}
+@media (max-width:600px){{.navbar .navgroup a,.navbar .navdrop{{font-size:11px}}}}
+.flabel,.ftag,.goal-k,.fund .tagline,.tick-tag,.w-share,.thumb .kicker,.story-facts dt,.give .fund .cause,.sl-shop,.sl-tag{{font-size:11px}}
+@media (max-width:600px){{.flabel,.ftag{{font-size:11px}}}}
+/* 1: fewer alignment lines: the Share button lines up with the headline instead of starting its own edge */
+.w-share{{margin-left:0;margin-top:6px}}.watch .ov-meta{{display:grid;justify-items:start}}
+/* 3: the Watch timer bar moves with transform, so it runs at full frame rate instead of stepping */
+.w-bar{{width:100%;transform:scaleX(0);transform-origin:left}}.w-bar.run{{animation:wbar2 10s linear forwards}}
+@keyframes wbar2{{to{{transform:scaleX(1)}}}}
+/* 5: button labels stay on one line */
+.btn,.navcta,.so-chip,.bday-gift{{white-space:nowrap}}
+.readfull .btn{{white-space:normal;text-wrap:balance}}
+.watch-main{{grid-template-columns:minmax(0,1fr)}}.fc-text{{min-width:0}}@media (max-width:480px){{.follow-card{{flex-wrap:wrap;padding:16px}}}}  /* "Read the full story at ..." names the source; it may wrap on a phone */
+.box{{grid-template-columns:minmax(0,1fr)}}
+/* 15: full-height panels use the small viewport height, so phone toolbars never cover them */
+.about{{max-height:calc(100svh - 48px)}}.nlpop{{max-height:calc(100svh - 32px)}}
+/* 17: hang the quote marks: an opening quote sits in the margin so the letters line up with the text below */
+.wu-body .hq,.dek.body .hq,.ov .hed .hq,.tcard .hed .hq,.thumb .hed .hq,.card .hed .hq,.midcard .hed .hq,.watch-main h1.hed .hq,.legaltext .hq{{margin-left:-.42em}}
+"""
+
+HANG_RE = re.compile(r'(<(?:p|h[1-4]|blockquote|figcaption|q)\b[^>]*>(?:<a\b[^>]*>)?)(“|‘|&quot;|&#x27;)')
+
+
+def hang_quotes(html):
+    """Wrap an opening quote mark at the start of a paragraph or headline in <span class="hq"> so CSS can hang it in
+    the margin. Scripts are left alone."""
+    parts = re.split(r"(<script\b.*?</script>)", html, flags=re.S | re.I)
+    return "".join(p if p[:7].lower() == "<script" else HANG_RE.sub(r'\1<span class="hq">\2</span>', p) for p in parts)
 SAVE_JS = SAVE_JS.replace("mark();\nconst shelves=", "mark();\ndocument.addEventListener('click',ev=>{const b=ev.target.closest('[data-mytown]');if(!b)return;"
                           "try{localStorage.setItem('sm-town',b.dataset.mytown)}catch(_){}window.smSay&&smSay(b.dataset.mytown+' good news will come first on the front page.')});\nconst shelves=", 1)
 
@@ -8530,7 +8593,7 @@ def main():
     polls.add_to_menu(cfg["polls"], NAV)  # "Weekly Poll" in the Community menu
     # Sites served from a sub-folder (like user.github.io/sunny-mansfield) need it on local file paths.
     base = urllib.parse.urlparse(cfg["site_url"]).path.rstrip("/")
-    rebase = lambda text: re.sub(r'(["(])/(assets|brand)/', rf"\1{base}/\2/", text)
+    rebase = lambda text: hang_quotes(re.sub(r'(["(])/(assets|brand)/', rf"\1{base}/\2/", text))
     businesses = json.loads((HERE / "businesses.json").read_text())
     stories = collect(cfg, args.sample)
     got = load_submissions(cfg, args.sample)
