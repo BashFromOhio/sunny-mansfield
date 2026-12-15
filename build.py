@@ -1257,6 +1257,18 @@ a{color:inherit}
 .photo{display:block;position:relative;overflow:hidden;aspect-ratio:3/2;max-width:100%;background:var(--surface);border-radius:0}
 .photo img{width:100%;height:100%;object-fit:cover;display:block;filter:sepia(.18) contrast(1.04)}
 .photo .art{position:absolute;inset:0;display:grid;place-items:center}
+/* Web effects, kept quiet and on-brand (all switched off for readers who ask for less motion):
+   - Ink-in: a story photo prints onto the page as newspaper halftone dots that grow until the picture is solid,
+     the first time it scrolls into view. Photos already on screen when the page opens are left alone.
+   - Drift: the old-photo collage behind the paper moves a little slower than the page (scroll-driven, no JS). */
+@property --ink{syntax:'<length>';inherits:false;initial-value:6px}
+.ink img{--ink:0px;-webkit-mask:radial-gradient(circle,#000 var(--ink),transparent calc(var(--ink) + .7px)) 0 0/7px 7px;
+  mask:radial-gradient(circle,#000 var(--ink),transparent calc(var(--ink) + .7px)) 0 0/7px 7px;filter:grayscale(1) contrast(1.25)}
+.ink.inked img{animation:ink-in 1.3s cubic-bezier(.45,.05,.55,1) forwards;transition:filter 1.4s ease-out;filter:sepia(.18) contrast(1.04)}
+@keyframes ink-in{from{--ink:0px}to{--ink:5.2px}}
+@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){
+  html::before{inset:-5vh 0;animation:drift linear both;animation-timeline:scroll(root)}
+  @keyframes drift{from{transform:translateY(4vh)}to{transform:translateY(-4vh)}}}}
 .photo .art svg{width:40%;max-height:62%;stroke:var(--primary);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap:balance}
 .hed a{text-decoration:none}.hed a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
@@ -3399,6 +3411,13 @@ if(nlpop&&nlpop.showModal){const box=nlpop.querySelector('.nl-form');const DAY=8
   if(t0)setTimeout(go,20000);
   document.addEventListener('mouseout',ev=>{if(!ev.relatedTarget&&ev.clientY<=0&&!done&&!document.querySelector('dialog[open]')&&!(about&&!about.hidden)){done=true;open()}});
   addEventListener('scroll',()=>{if(t0&&Date.now()-t0>2000&&scrollY>(document.documentElement.scrollHeight-innerHeight)*.5)go()},{passive:true})}}
+// Ink-in for story photos below the fold (see the .ink CSS). Waits for a lazy photo to load before printing it.
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver' in window&&CSS.supports('mask','none')){
+ const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;const p=en.target,im=p.querySelector('img');io.unobserve(p);
+  const go=()=>{p.classList.add('inked');im.addEventListener('animationend',()=>p.classList.remove('ink','inked'),{once:true})};
+  im.complete&&im.naturalWidth?requestAnimationFrame(go):(im.addEventListener('load',go,{once:true}),im.addEventListener('error',()=>p.classList.remove('ink'),{once:true}))}),{rootMargin:'0px 0px -12% 0px'});
+ document.querySelectorAll('.photo:not(.video)').forEach(p=>{const im=p.querySelector(':scope>img');if(!im||p.closest('.hero,.carousel'))return;
+  if(p.getBoundingClientRect().top<innerHeight)return;p.classList.add('ink');io.observe(p)})}
 const toast=document.getElementById('toast');let timer;
 function say(msg){if(!toast)return;toast.textContent=msg;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,3600)}window.smSay=say;
 function shared(){const now=new Date();const week=now.getFullYear()+'-'+Math.floor((now-new Date(now.getFullYear(),0,1))/6048e5);
@@ -3586,7 +3605,7 @@ def render_free_page(cfg, x, stories):
         tiles = "".join(f'<a class="gal-tile" href="{e(p)}" data-gal="{i}" aria-label="Photo {i + 1} of {len(pics)}">'
                         f'<img src="{e(p)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
         gallery = (f'<section class="wrap gallery" aria-labelledby="gal-h"><h2 class="label" id="gal-h">Photos ({len(pics)})</h2>'
-                   f'<div class="gal-grid">{tiles}</div></section>{GALLERY_VIEWER}')
+                   f'<div class="gal-grid{" gal-acc" if 3 <= len(pics) <= 7 else ""}">{tiles}</div></section>{GALLERY_VIEWER}')
     given = bool(x.get("given"))
     banner = ('<section class="wrap"><p class="note"><b>Given away.</b> This found a new home. Thanks for passing it on!</p></section>' if given else "")
     how = '<span class="muted">Found a new home</span>' if given else reply_button(cfg, x, "Message the giver")
@@ -7798,6 +7817,13 @@ GALLERY_VIEWER = """<style>
 .gallery{margin-top:18px}.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .gal-tile{display:block;aspect-ratio:1;overflow:hidden;border:3px solid #2e1a10;background:#f3ead8}
 .gal-tile img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}.gal-tile:hover img{transform:scale(1.04)}
+/* Image accordion: on a wide screen, a gallery of 3 to 7 photos is a row of strips; the one under the mouse (or keyboard focus) opens up. */
+@media (min-width:760px) and (hover:hover){.gal-acc{display:flex;height:clamp(280px,34vw,400px)}
+ .gal-acc .gal-tile{flex:1 1 0;min-width:0;aspect-ratio:auto;transition:flex-grow .55s cubic-bezier(.3,.7,.3,1)}
+ .gal-acc .gal-tile:hover img{transform:none}
+ .gal-acc .gal-tile:first-child,.gal-acc:hover .gal-tile:hover,.gal-acc .gal-tile:focus-visible{flex-grow:4}
+ .gal-acc:hover .gal-tile:first-child:not(:hover),.gal-acc:focus-within .gal-tile:first-child:not(:focus-visible){flex-grow:1}}
+@media (prefers-reduced-motion:reduce){.gal-acc .gal-tile{transition:none}}
 .gal-view{position:fixed;inset:0;z-index:99;background:rgba(20,12,6,.94);display:flex;align-items:center;justify-content:center}
 .gal-view[hidden]{display:none}.gal-view img{max-width:94vw;max-height:84vh;object-fit:contain;border:4px solid #fbf6ec}
 .gal-view button{position:absolute;background:#d9531e;color:#fff;border:0;font:700 26px/1 sans-serif;width:48px;height:48px;border-radius:50%;cursor:pointer}
@@ -7828,6 +7854,40 @@ def watch_page_for(cfg, s):
         if (v.get("url") or "").split("?")[0].rstrip("/").lower() == key and v.get("page"):
             return cfg["site_url"].rstrip("/") + "/" + v["page"]
     return more if re.search(r"(?i)^https?://((www|m|web)\.)?(facebook\.com|fb\.watch)/(share/[rv]/|reel/|watch|.+/videos/)", more) else ""
+
+
+BEFORE_AFTER = """<style>
+.ba{margin:0 0 18px}.ba-box{position:relative;overflow:hidden;aspect-ratio:3/2;border:3px solid var(--primary,#2e1a10);background:var(--surface,#f3e6cf);--pos:50%;touch-action:pan-y}
+.ba-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:sepia(.18) contrast(1.04)}
+.ba-box .ba-after{clip-path:inset(0 0 0 var(--pos))}
+.ba-line{position:absolute;top:0;bottom:0;left:var(--pos);width:3px;margin-left:-1.5px;background:var(--tertiary,#fbf6ec);pointer-events:none}
+.ba-line::after{content:"‹ ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;
+ display:grid;place-items:center;background:var(--primary,#2e1a10);color:var(--tertiary,#fbf6ec);border:3px solid var(--tertiary,#fbf6ec);font:700 22px/1 Georgia,serif}
+.ba-tag{position:absolute;top:12px;background:var(--primary,#2e1a10);color:var(--tertiary,#fbf6ec);font:700 11px/1 "Josefin Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:7px 9px;pointer-events:none}
+.ba-tag.b{left:12px}.ba-tag.a{right:12px}
+.ba-box input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.ba-box:has(input:focus-visible){box-shadow:0 0 0 2px var(--tertiary,#fbf6ec),0 0 0 4px var(--primary,#2e1a10)}
+.ba figcaption{font:500 12px/1.5 "Libre Franklin",sans-serif;color:var(--text-2,#6f5443);margin-top:6px}
+</style><script>document.addEventListener('input',ev=>{const r=ev.target.closest('.ba-box input');if(r)r.parentNode.style.setProperty('--pos',r.value+'%')})</script>"""
+
+
+def before_after(cfg, s):
+    """A Before / After slider for a story, when config.json lists one under "before_after" with this story's id
+    (the part of its page address after /s/), e.g. {"story": "abc123", "before": "https://...", "after": "https://...",
+    "caption": "Park Avenue West, 1955 and today"}. Drag (or use the arrow keys) to compare. Both photos must be real."""
+    out = ""
+    for b in cfg.get("before_after") or []:
+        if str(b.get("story") or "") != str(s["id"]) or not b.get("before") or not b.get("after"):
+            continue
+        src = lambda u: u if u.startswith("https://") else "/" + u.lstrip("/")
+        lb, la = b.get("before_label") or "Before", b.get("after_label") or "After"
+        cap = f'<figcaption>{e(b["caption"])}</figcaption>' if b.get("caption") else ""
+        out += (f'<figure class="ba"><div class="ba-box"><img src="{e(src(b["before"]))}" alt="{e(lb)}: {e(b.get("caption") or s["title"])}" '
+                f'loading="lazy" decoding="async" referrerpolicy="no-referrer"><img class="ba-after" src="{e(src(b["after"]))}" '
+                f'alt="{e(la)}: {e(b.get("caption") or s["title"])}" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+                f'<span class="ba-line"></span><span class="ba-tag b">{e(lb)}</span><span class="ba-tag a">{e(la)}</span>'
+                f'<input type="range" min="0" max="100" value="50" aria-label="Slide to compare {e(lb).lower()} and {e(la).lower()}"></div>{cap}</figure>')
+    return out + BEFORE_AFTER if out else ""
 
 
 def render_story_page(cfg, s, stories):
@@ -7888,7 +7948,7 @@ def render_story_page(cfg, s, stories):
         tiles = "".join(f'<a class="gal-tile" href="{e(p)}" data-gal="{i}" aria-label="Photo {i + 1} of {len(pics)}">'
                         f'<img src="{e(p)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>' for i, p in enumerate(pics))
         gallery = (f'<section class="wu-card open gallery" aria-labelledby="gal-h"><h2 class="wu-head" id="gal-h">Photos ({len(pics)})</h2>'
-                   f'<div class="gal-grid">{tiles}</div></section>{GALLERY_VIEWER}')
+                   f'<div class="gal-grid{" gal-acc" if 3 <= len(pics) <= 7 else ""}">{tiles}</div></section>{GALLERY_VIEWER}')
         extra = f'<a class="btn" href="#gal-h">See all {len(pics)} photos</a>' + extra
     url = page_url(cfg, s)
     rows = "".join(thumb(o) for o in same[:6])
@@ -7904,7 +7964,7 @@ def render_story_page(cfg, s, stories):
 <div class="share"><a class="btn fb" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share on Facebook</a>{extra}
 <button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button>
 <button class="textbtn savebtn" type="button" data-save="{e(s["id"])}" data-u="{e(url)}" aria-pressed="false">Save</button></div></header>
-{facts_html}
+{facts_html}{before_after(cfg, s)}
 <section class="wu-card open" aria-labelledby="st-h"><h2 class="wu-head" id="st-h">{card_head}</h2><div class="wu-body">{story}</div></section>
 {follow_card(cfg)}{newsletter_inline(cfg)}{gallery}{towns}<p class="note story-note report">Spot a mistake, or are you in this post and want it changed or taken down? <a class="link" href="{e(report_link(cfg, s))}">Tell an editor</a> and we'll fix it fast.</p>
 </article>{aside}</section>

@@ -37,6 +37,15 @@ To use real ones, put image files in a `postcards/` folder and list them in `con
 Use postcards published before 1929 (public domain in the U.S.), ones you own the rights to, or library
 images that allow reuse. Avoid images from eBay sellers, Alamy and similar sites, which are sold or licensed.
 
+## Web effects
+Four quiet effects, all off for readers who set their phone or computer to reduce motion:
+- **Ink-in photos**: story photos below the fold print in as newspaper halftone dots the first time they scroll into view.
+- **Drifting collage**: the old-photo collage behind the paper moves a little slower than the page (pure CSS, newer browsers only).
+- **Photo accordion**: on a computer, a story gallery of 3 to 7 photos is a row of strips that opens up under the mouse. Phones keep the grid.
+- **Before / After slider**: drag to compare two photos on a story page. Add one in `config.json`:
+  `"before_after": [{"story": "<id from the story's /s/<id>.html address>", "before": "https://...jpg", "after": "https://...jpg", "caption": "Park Avenue West, 1955 and today"}]`.
+  Optional `before_label` / `after_label` (for example "1955" and "Today"). Both photos must be real.
+
 ## Google
 How the site shows up in Google search, plus Search Console, Business Profile and Google Ads setup: [GOOGLE.md](GOOGLE.md). Paste the Search Console code into `google_site_verification` and the Google Ads/Analytics ID into `google_tag` in `config.json`. Both are blank by default (no tag, no cookies).
 
