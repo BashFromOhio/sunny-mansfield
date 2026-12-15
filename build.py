@@ -1945,6 +1945,9 @@ html{background:#fff}html::before{display:none}
 .w-share svg{width:11px;height:11px;fill:currentColor}.w-share:hover{background:var(--secondary);border-color:var(--secondary)}
 .watch-page{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:start;padding-block:28px}
 .watch.solo{aspect-ratio:16/9}
+.watch.solo.tall{aspect-ratio:9/16;width:100%;max-width:400px;justify-self:center}
+.w-slide.tall .w-media img{object-fit:contain}
+.w-slide.tall .w-media iframe{left:50%;right:auto;width:auto;height:100%;aspect-ratio:9/16;transform:translateX(-50%)}
 .watch-body{display:grid;gap:10px;align-content:start}
 .watch-body h1.hed{margin:0;font-size:clamp(26px,3vw,36px);line-height:1.12}
 .watch-body .host{margin:0;color:var(--text-2)}
@@ -4156,7 +4159,12 @@ def watch_entries(videos):
             still = video_still(url) if "facebook" in url + src else ""
             thumb = x.get("image") or (thumb.replace("/hqdefault.jpg", "/maxresdefault.jpg") if thumb else "")
             vid = youtube_id(url) or slug(x.get("title") or url)[:48].strip("-") or f"video-{len(out) + 1}"
-            out.append({**x, "kind": kind, "src": src, "thumb": thumb, "still": still, "href": x.get("link") or (url if url.startswith("http") else ""),
+            # A Facebook reel is a tall, phone-shaped video: a wide frame zoomed it in and cut off most of the picture
+            # (Nikki Thorpe, December 2026), so reels get a tall player and Facebook is asked for the tall size.
+            tall = kind == "video" and "facebook" in src and bool(x.get("tall") or is_reel(url))
+            if tall:
+                src = src.replace("show_text=false&", "show_text=false&width=360&height=640&", 1)
+            out.append({**x, "kind": kind, "src": src, "tall": tall, "thumb": thumb, "still": still, "href": x.get("link") or (url if url.startswith("http") else ""),
                         "id": vid, "page": f"watch/{vid}.html"})
     return out
 
@@ -4452,7 +4460,7 @@ def watch_card(cfg, videos, solo=False):
         play = (f'<a class="w-play" href="{e(v["src"])}" target="_blank" rel="noopener" aria-label="Watch {title} on Facebook"><span></span></a>'
                 if v.get("kind") == "fblink" else  # a video we can't embed opens on Facebook instead
                 f'<button class="w-play" type="button" data-tv="{e(v["src"])}" aria-label="Play {title}"><span></span></button>')
-        slides.append(f'<div class="w-slide"{"" if i == 0 else " hidden"}><div class="w-media">{img}{play}</div>'
+        slides.append(f'<div class="w-slide{" tall" if v.get("tall") else ""}"{"" if i == 0 else " hidden"}><div class="w-media">{img}{play}</div>'
                       f'<div class="ov-text"><span class="caps kicker">Watch Mansfield</span><h3 class="hed">{hed_link}</h3>{host}</div></div>')
     n = len(videos)
     CUR = ' aria-current="true"'
@@ -4460,7 +4468,7 @@ def watch_card(cfg, videos, solo=False):
                     for i in range(n)) if n > 1 else "")
     extra = f'<div class="w-dots">{dots}</div><span class="w-bar" aria-hidden="true"></span>' if n > 1 else ""
     if solo:
-        return f'<div class="ov watch solo">{"".join(slides)}</div>'
+        return f'<div class="ov watch solo{" tall" if videos[0].get("tall") else ""}">{"".join(slides)}</div>'
     return (f'<article class="ov watch" id="watch" role="region" aria-roledescription="carousel" aria-label="Watch Mansfield videos">'
             f'{"".join(slides)}{extra}</article>')
 
@@ -8289,7 +8297,8 @@ def video_story_watch(cfg, community, watch_json):
     for s in sorted(community, key=lambda s: s["date"]):
         if s.get("fb_video") and s["fb_video"] not in have:
             text = (s.get("summary") or "").split("\n")[0]
-            picks.insert(min(spot, len(picks)), {"url": s["fb_video"], "title": s["title"], "image": s["image"], "writeup": text})
+            picks.insert(min(spot, len(picks)), {"url": s["fb_video"], "title": s["title"], "image": s["image"], "writeup": text,
+                                                 "tall": s.get("fb_tall")})
             have.add(s["fb_video"])
     return covers
 
