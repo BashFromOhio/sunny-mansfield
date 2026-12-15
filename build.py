@@ -7857,17 +7857,17 @@ def watch_page_for(cfg, s):
 
 
 BEFORE_AFTER = """<style>
-.ba{margin:0 0 18px}.ba-box{position:relative;overflow:hidden;aspect-ratio:3/2;border:3px solid #2e1a10;background:#f3e6cf;--pos:50%;touch-action:pan-y}
+.ba{margin:0 0 18px}.ba-box{position:relative;overflow:hidden;aspect-ratio:3/2;border:3px solid var(--primary,#2e1a10);background:var(--surface,#f3e6cf);--pos:50%;touch-action:pan-y}
 .ba-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:sepia(.18) contrast(1.04)}
 .ba-box .ba-after{clip-path:inset(0 0 0 var(--pos))}
-.ba-line{position:absolute;top:0;bottom:0;left:var(--pos);width:3px;margin-left:-1.5px;background:#fbf6ec;pointer-events:none}
+.ba-line{position:absolute;top:0;bottom:0;left:var(--pos);width:3px;margin-left:-1.5px;background:var(--tertiary,#fbf6ec);pointer-events:none}
 .ba-line::after{content:"‹ ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;
- display:grid;place-items:center;background:#2e1a10;color:#fbf6ec;border:3px solid #fbf6ec;font:700 22px/1 Georgia,serif}
-.ba-tag{position:absolute;top:12px;background:#2e1a10;color:#fbf6ec;font:700 11px/1 "Josefin Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:7px 9px;pointer-events:none}
+ display:grid;place-items:center;background:var(--primary,#2e1a10);color:var(--tertiary,#fbf6ec);border:3px solid var(--tertiary,#fbf6ec);font:700 22px/1 Georgia,serif}
+.ba-tag{position:absolute;top:12px;background:var(--primary,#2e1a10);color:var(--tertiary,#fbf6ec);font:700 11px/1 "Josefin Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:7px 9px;pointer-events:none}
 .ba-tag.b{left:12px}.ba-tag.a{right:12px}
 .ba-box input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
-.ba-box:has(input:focus-visible){box-shadow:0 0 0 2px #fbf6ec,0 0 0 4px #2e1a10}
-.ba figcaption{font:500 12px/1.5 "Libre Franklin",sans-serif;color:#6f5443;margin-top:6px}
+.ba-box:has(input:focus-visible){box-shadow:0 0 0 2px var(--tertiary,#fbf6ec),0 0 0 4px var(--primary,#2e1a10)}
+.ba figcaption{font:500 12px/1.5 "Libre Franklin",sans-serif;color:var(--text-2,#6f5443);margin-top:6px}
 </style><script>document.addEventListener('input',ev=>{const r=ev.target.closest('.ba-box input');if(r)r.parentNode.style.setProperty('--pos',r.value+'%')})</script>"""
 
 
