@@ -1257,15 +1257,8 @@ a{color:inherit}
 .photo{display:block;position:relative;overflow:hidden;aspect-ratio:3/2;max-width:100%;background:var(--surface);border-radius:0}
 .photo img{width:100%;height:100%;object-fit:cover;display:block;filter:sepia(.18) contrast(1.04)}
 .photo .art{position:absolute;inset:0;display:grid;place-items:center}
-/* Web effects, kept quiet and on-brand (all switched off for readers who ask for less motion):
-   - Ink-in: a story photo prints onto the page as newspaper halftone dots that grow until the picture is solid,
-     the first time it scrolls into view. Photos already on screen when the page opens are left alone.
-   - Drift: the old-photo collage behind the paper moves a little slower than the page (scroll-driven, no JS). */
-@property --ink{syntax:'<length>';inherits:false;initial-value:6px}
-.ink img{--ink:0px;-webkit-mask:radial-gradient(circle,#000 var(--ink),transparent calc(var(--ink) + .7px)) 0 0/7px 7px;
-  mask:radial-gradient(circle,#000 var(--ink),transparent calc(var(--ink) + .7px)) 0 0/7px 7px;filter:grayscale(1) contrast(1.25)}
-.ink.inked img{animation:ink-in 1.3s cubic-bezier(.45,.05,.55,1) forwards;transition:filter 1.4s ease-out;filter:sepia(.18) contrast(1.04)}
-@keyframes ink-in{from{--ink:0px}to{--ink:5.2px}}
+/* Drift: the old-photo collage behind the paper moves a little slower than the page (scroll-driven, no JS;
+   off for readers who ask for less motion). */
 @media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){
   html::before{inset:-5vh 0;animation:drift linear both;animation-timeline:scroll(root)}
   @keyframes drift{from{transform:translateY(4vh)}to{transform:translateY(-4vh)}}}}
@@ -3441,13 +3434,6 @@ if(nlpop&&nlpop.showModal){const box=nlpop.querySelector('.nl-form');const DAY=8
   if(t0)setTimeout(go,20000);
   document.addEventListener('mouseout',ev=>{if(!ev.relatedTarget&&ev.clientY<=0&&!done&&!document.querySelector('dialog[open]')&&!(about&&!about.hidden)){done=true;open()}});
   addEventListener('scroll',()=>{if(t0&&Date.now()-t0>2000&&scrollY>(document.documentElement.scrollHeight-innerHeight)*.5)go()},{passive:true})}}
-// Ink-in for story photos below the fold (see the .ink CSS). Waits for a lazy photo to load before printing it.
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver' in window&&CSS.supports('mask','none')){
- const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;const p=en.target,im=p.querySelector('img');io.unobserve(p);
-  const go=()=>{p.classList.add('inked');im.addEventListener('animationend',()=>p.classList.remove('ink','inked'),{once:true})};
-  im.complete&&im.naturalWidth?requestAnimationFrame(go):(im.addEventListener('load',go,{once:true}),im.addEventListener('error',()=>p.classList.remove('ink'),{once:true}))}),{rootMargin:'0px 0px -12% 0px'});
- document.querySelectorAll('.photo:not(.video)').forEach(p=>{const im=p.querySelector(':scope>img');if(!im||p.closest('.hero,.carousel'))return;
-  if(p.getBoundingClientRect().top<innerHeight)return;p.classList.add('ink');io.observe(p)})}
 const toast=document.getElementById('toast');let timer;
 function say(msg){if(!toast)return;toast.textContent=msg;toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,3600)}window.smSay=say;
 function shared(){const now=new Date();const week=now.getFullYear()+'-'+Math.floor((now-new Date(now.getFullYear(),0,1))/6048e5);

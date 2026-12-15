@@ -38,8 +38,7 @@ Use postcards published before 1929 (public domain in the U.S.), ones you own th
 images that allow reuse. Avoid images from eBay sellers, Alamy and similar sites, which are sold or licensed.
 
 ## Web effects
-Four quiet effects, all off for readers who set their phone or computer to reduce motion:
-- **Ink-in photos**: story photos below the fold print in as newspaper halftone dots the first time they scroll into view.
+Three quiet effects, all off for readers who set their phone or computer to reduce motion:
 - **Drifting collage**: the old-photo collage behind the paper moves a little slower than the page (pure CSS, newer browsers only).
 - **Photo accordion**: on a computer, a story gallery of 3 to 7 photos is a row of strips that opens up under the mouse. Phones keep the grid.
 - **Before / After slider**: drag to compare two photos on a story page. Add one in `config.json`:
