@@ -139,7 +139,7 @@ def build_email(cfg, snap, prev, target):
     html = (f"<p>Here's where Sunny Mansfield stands against the {escape(month)} targets from the 2027 growth plan.</p>"
             + auto.table(rows, ("", "Now", "Week", "Month target", "Pace"))
             + ("<h2 style='font:700 18px Georgia,serif;margin:22px 0 8px'>This week</h2>" + auto.table(extra) if extra else "")
-            + "<p style='font-size:13px;color:#7a6a5c'>✅ at or above target · 🟡 within 25% · 🔴 more than 25% behind. "
+            + "<p style='font-size:13px;color:#6b8393'>✅ at or above target · 🟡 within 25% · 🔴 more than 25% behind. "
               "Targets are where each number should be by the end of the month. "
             + (f"Visitors come from {escape(snap.get('visitors_source', ''))}." if snap.get("visitors_source") else "")
             + "</p>")

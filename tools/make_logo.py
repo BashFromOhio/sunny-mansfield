@@ -7,7 +7,7 @@ from fontTools.pens.transformPen import TransformPen
 
 FONTS = Path(sys.argv[1])
 OUT = Path(sys.argv[2])
-BROWN, ORANGE, CREAM = "#3b2014", "#d9531e", "#fbf3e4"
+BROWN, ORANGE, CREAM = "#012438", "#f16f1b", "#f5fcfe"
 
 
 def num(v):

@@ -19,7 +19,7 @@ FONTS, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 SITE = "SunnyMansfield.com"
 QR_URL = "https://bashfromohio.github.io/sunny-mansfield/"  # switch to https://sunnymansfield.com/ once the domain is live
 
-INK, ORANGE, CREAM, SURFACE = "#2E1A10", "#D9531E", "#FBF6EC", "#F3E6CF"
+INK, ORANGE, CREAM, SURFACE = "#012438", "#F16F1B", "#F5FCFE", "#DBF4FC"
 
 
 def svg(name):
@@ -220,7 +220,7 @@ add("05-post-templates", "event-this-weekend", 1080, 1350,
 add("05-post-templates", "five-good-things", 1080, 1350,
     frame_bg() + f'<div style="position:absolute;left:70px;right:70px;top:80px"><div class="script" style="font-size:80px;line-height:1">This week in Mansfield</div>'
     f'<div class="retro" style="font-size:104px;margin-top:8px">5 good things</div><ol style="list-style:none;margin-top:48px">'
-    + "".join(f'<li style="display:grid;grid-template-columns:76px 1fr;gap:18px;padding:22px 0;border-bottom:3px solid #E6D6BD">'
+    + "".join(f'<li style="display:grid;grid-template-columns:76px 1fr;gap:18px;padding:22px 0;border-bottom:3px solid #D5E7EE">'
               f'<span class="serif" style="font-size:60px;color:{ORANGE};line-height:1">{i}</span>'
               f'<span class="serif" style="font-size:40px;line-height:1.18">{t}</span></li>'
               for i, t in enumerate(["Ocie Hill kids paint a sunrise mural", "Madison band raises $3,000 at a car wash",
@@ -232,7 +232,7 @@ add("05-post-templates", "celebration-of-life", 1080, 1350,
     f'<div style="position:absolute;inset:0;background:{CREAM}"></div><div style="position:absolute;inset:40px;border:3px solid {INK}"></div>'
     f'<div style="position:absolute;inset:52px;border:1px solid {INK}"></div>'
     f'<div style="position:absolute;left:0;right:0;top:140px;text-align:center"><div style="width:110px;height:110px;margin:0 auto">{icon("life", INK, 4)}</div>'
-    f'<div class="caps" style="font-size:26px;margin-top:30px;color:#6F5443">Celebrating the life of</div>'
+    f'<div class="caps" style="font-size:26px;margin-top:30px;color:#3E5A6B">Celebrating the life of</div>'
     f'<div class="serif" style="font-size:96px;margin-top:22px;line-height:1.05">Full Name</div>'
     f'<div class="caps" style="font-size:30px;margin-top:24px">1941 – 2026</div>'
     + photo_box("assets/sample/9.jpg", 330, 0, 420, 420, 4).replace("position:absolute;left:330px;top:0px", "position:relative;margin:50px auto 0") +
@@ -285,7 +285,7 @@ add("08-print", "qr-flyer-letter", 1275, 1650,
     f'<div class="serif" style="font-size:74px;line-height:1.1;margin-top:60px">Scan for good news from your neighbors</div>'
     f'<div style="width:520px;height:520px;margin:50px auto 0;padding:24px;background:#fff;border:6px solid {INK}">{qr_svg}</div>'
     f'<div style="font-size:32px;line-height:1.45;margin-top:44px;color:#4a3426">Local stories, events, shops and Buy &amp; Sell. Free, and updated all day.</div>'
-    f'<div style="font-size:20px;margin-top:36px;color:#8a6f5c">Made in Mansfield by Ofgeneration LLC &middot; &copy; 2026 Ofgeneration LLC</div></div>',
+    f'<div style="font-size:20px;margin-top:36px;color:#6b8393">Made in Mansfield by Ofgeneration LLC &middot; &copy; 2026 Ofgeneration LLC</div></div>',
     css="svg{width:100%;height:100%;display:block}.logo svg{height:auto}",
     note="Print on letter paper for shop windows and bulletin boards. QR opens the site.")
 

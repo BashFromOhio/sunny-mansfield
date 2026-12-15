@@ -158,13 +158,13 @@ def email_shell(title, body_html, cfg=None):
     """A simple branded email: cream page, orange bar, the body, the mailing address."""
     cfg = cfg or config()
     addr = escape(", ".join(cfg.get("mailing_address") or []))
-    return f"""<!doctype html><html><body style="margin:0;background:#fbf6ec;font-family:Arial,Helvetica,sans-serif;color:#2e1a10">
+    return f"""<!doctype html><html><body style="margin:0;background:#f5fcfe;font-family:Arial,Helvetica,sans-serif;color:#012438">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border-radius:10px;overflow:hidden">
-<tr><td style="background:#e8732a;color:#fff;padding:18px 24px;font:700 20px Georgia,serif">☀️ Sunny Mansfield</td></tr>
+<tr><td style="background:#f16f1b;color:#fff;padding:18px 24px;font:700 20px Georgia,serif">☀️ Sunny Mansfield</td></tr>
 <tr><td style="padding:24px;font-size:16px;line-height:1.55"><h1 style="font:700 24px/1.25 Georgia,serif;margin:0 0 14px">{escape(title)}</h1>
 {body_html}</td></tr>
-<tr><td style="padding:16px 24px;font-size:12px;color:#7a6a5c;border-top:1px solid #eee">{escape(cfg.get('site_name', 'Sunny Mansfield'))} · {addr}</td></tr>
+<tr><td style="padding:16px 24px;font-size:12px;color:#6b8393;border-top:1px solid #eee">{escape(cfg.get('site_name', 'Sunny Mansfield'))} · {addr}</td></tr>
 </table></td></tr></table></body></html>"""
 
 

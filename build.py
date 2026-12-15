@@ -1182,10 +1182,10 @@ CSS = """
    Layout: a flat paper sheet with 2px rules over the photo collage. Nameplate, sticky section bar,
    lead story with "Also today", bordered story cards, then memories, civic and submit blocks. Radius 0, no shadows. */
 :root{
-  --primary:#2e1a10; --secondary:#d9531e; --secondary-dk:#b8431a; --secondary-xdk:#963614; --tertiary:#fbf6ec;
-  --surface:#f3e6cf; --surface-raised:#ead8b8;
-  --text:#2e1a10; --text-2:#6f5443; --text-3:#a8927f;
-  --border-subtle:#e6d6bd; --border-medium:#d8c2a0; --border-strong:#2e1a10;
+  --primary:#012438; --secondary:#f16f1b; --secondary-dk:#d65a0c; --secondary-xdk:#a94608; --tertiary:#f5fcfe;
+  --surface:#dbf4fc; --surface-raised:#c4e7f4;
+  --text:#012438; --text-2:#3e5a6b; --text-3:#8aa2b0;
+  --border-subtle:#d5e7ee; --border-medium:#b4cfdb; --border-strong:#012438;
   --serif:"Libre Caslon Text",Georgia,"Times New Roman",serif;
   --sans:"Libre Franklin",-apple-system,"Segoe UI",Helvetica,sans-serif;
   --caps:"Josefin Sans","Futura","Century Gothic",sans-serif;
@@ -1197,14 +1197,14 @@ body{color:var(--text);font:400 16px/1.7 var(--sans);
 /* The collage sits on a fixed layer, which phones (iOS especially) handle better than background-attachment:fixed. */
 html{background:var(--surface)}
 html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(rgba(243,230,207,.74),rgba(243,230,207,.74)),url(/assets/collage.jpg) center/cover no-repeat}
+  background:linear-gradient(rgba(219,244,252,.74),rgba(219,244,252,.74)),url(/assets/collage.jpg) center/cover no-repeat}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--tertiary)}
 a{color:inherit}
 [hidden]{display:none!important}
 :focus-visible{outline:none;box-shadow:var(--ring)}
-.sheet{max-width:1200px;margin:32px auto;background:rgba(251,246,236,.86);border:2px solid var(--border-strong)}
+.sheet{max-width:1200px;margin:32px auto;background:rgba(245,252,254,.86);border:2px solid var(--border-strong)}
 @media (max-width:1264px){.sheet{margin:24px}}
-@media (max-width:600px){.sheet{margin:10px;background:rgba(251,246,236,.9)}}
+@media (max-width:600px){.sheet{margin:10px;background:rgba(245,252,254,.9)}}
 .wrap{padding-left:max(clamp(16px,4vw,48px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,4vw,48px),env(safe-area-inset-right,0px))}
 .caps,.overline{font:700 11px/1.4 var(--caps);letter-spacing:.12em;text-transform:uppercase}
 .muted{color:var(--text-2)}
@@ -1242,7 +1242,7 @@ a{color:inherit}
 @media (max-width:600px){.about{right:16px;left:16px;bottom:16px;width:auto}}
 
 /* section bar: active item gets the 3px accent underline */
-.sections{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(251,246,236,.97);border-bottom:2px solid var(--border-subtle)}
+.sections{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(245,252,254,.97);border-bottom:2px solid var(--border-subtle)}
 .sections .wrap{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .tab{font:700 11px/1 var(--caps);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;background:none;border:0;border-radius:0;
   border-bottom:3px solid transparent;color:var(--text-2);padding:18px 8px 13px;min-height:48px;cursor:pointer}
@@ -1315,7 +1315,7 @@ h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap
 .give-note svg.paw{fill:var(--secondary);stroke:none}
 /* the newsletter pop-up: opens once for returning readers, and from the footer link. Same look as the welcome email. */
 .nlpop{padding:0;border:0;background:transparent;width:min(460px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto}
-.nlpop::backdrop{background:rgba(46,26,16,.6)}
+.nlpop::backdrop{background:rgba(1,36,56,.6)}
 .nl2{position:relative;background:var(--tertiary);border:2px solid var(--border-strong);border-top:6px solid var(--secondary);text-align:center}
 .nl2 .close{position:absolute;top:6px;right:8px;z-index:2;font:400 30px/1 var(--sans);background:none;border:0;cursor:pointer;color:var(--text-2);padding:4px 8px}
 .nl-top{padding:30px 24px 0}
@@ -1493,7 +1493,7 @@ h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap
 .jobpage .box{display:grid;gap:14px}
 @media (max-width:800px){.jobpage{grid-template-columns:minmax(0,1fr);gap:20px}}
 .replybox{max-width:560px;width:calc(100% - 32px);border:2px solid var(--primary);background:var(--tertiary);color:var(--primary);padding:24px;border-radius:0}
-.replybox::backdrop{background:rgba(46,26,16,.55)}
+.replybox::backdrop{background:rgba(1,36,56,.55)}
 .replybox .close{position:absolute;top:8px;right:12px;background:none;border:0;font-size:28px;line-height:1;cursor:pointer;color:inherit}
 .replybox form{position:relative;align-items:start}
 .safenote{display:flex;gap:10px;align-items:flex-start}
@@ -1515,7 +1515,7 @@ h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap
 .adbanner.promo .script{font-size:22px;color:var(--secondary);line-height:1}
 .adbanner.promo .retro{font-size:24px;line-height:1.05}
 .adbanner.promo .adtext{font:500 14px/1.4 var(--sans);color:var(--text-2)}
-.adbanner.promo.hot{background:linear-gradient(135deg,#e5652b 0%,var(--secondary) 55%,var(--secondary-dk) 100%);border:0;border-radius:18px;corner-shape:squircle;box-shadow:0 10px 30px -14px rgba(120,52,16,.45)}
+.adbanner.promo.hot{background:linear-gradient(135deg,#f16f1b 0%,var(--secondary) 55%,var(--secondary-dk) 100%);border:0;border-radius:18px;corner-shape:squircle;box-shadow:0 10px 30px -14px rgba(1,36,56,.45)}
 .adbanner.promo.hot .script{color:var(--tertiary)}
 .adbanner.promo.hot .retro{color:var(--tertiary);text-shadow:2px 2px 0 var(--primary)}
 .adbanner.promo.hot .adtext{color:var(--tertiary)}
@@ -1531,7 +1531,7 @@ h1.hed,h2.hed,h3.hed{font-family:var(--serif);font-weight:700;margin:0;text-wrap
 @media (max-width:600px){.sponsortag.house{display:none}}
 .evad .flyer-img .script{font-size:40px;line-height:1.1;color:var(--secondary);text-align:center}
 .evad .sponsor{color:var(--text-3)}
-footer .wrap.sponsors{justify-content:center;gap:6px 14px;padding-block:14px;border-top:1px solid rgba(251,246,236,.18);font-size:14px}
+footer .wrap.sponsors{justify-content:center;gap:6px 14px;padding-block:14px;border-top:1px solid rgba(245,252,254,.18);font-size:14px}
 footer .sponsors .caps{color:var(--secondary)}
 footer .sponsors a{color:inherit}
 .spots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
@@ -1549,7 +1549,7 @@ footer .sponsors a{color:inherit}
 .goal-k{font:700 10px/1 var(--caps);letter-spacing:.16em;text-transform:uppercase;opacity:.9}
 .goal-v{font:700 24px/1.05 var(--serif);margin:3px 0 2px;white-space:nowrap}.goal-v.long{font-size:19px}
 .fund .photo{overflow:visible}.fund .photo>img,.fund .photo>.art{overflow:hidden}
-.play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(46,26,16,.78);border:3px solid var(--tertiary)}
+.play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(1,36,56,.78);border:3px solid var(--tertiary)}
 .play::after{content:"";position:absolute;left:24px;top:17px;border-style:solid;border-width:12px 0 12px 19px;border-color:transparent transparent transparent var(--tertiary)}
 .photo.video{aspect-ratio:16/9;background:#000}.photo.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .photo.video.fb.tall{aspect-ratio:9/16;width:100%;max-width:360px;margin-left:auto;margin-right:auto}
@@ -1588,7 +1588,7 @@ footer .sponsors a{color:inherit}
 .work h3{font:700 20px/1.25 var(--serif);margin:8px 16px 0}.work p{margin:0 16px;font-size:14px;line-height:1.55;color:var(--text-2)}.work .link{margin:4px 16px 0;justify-self:start}
 .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;align-items:stretch}
 .tier{position:relative;background:var(--tertiary);border:2px solid var(--border-strong);padding:24px 20px;display:grid;gap:8px;align-content:start}
-.tier.pick{border:3px solid var(--secondary);background:#fffdf8}
+.tier.pick{border:3px solid var(--secondary);background:#ffffff}
 .tier .picked{position:absolute;top:-13px;left:16px;background:var(--secondary);color:var(--tertiary);font-size:11px;padding:5px 8px}
 .tier h3{font:700 22px/1.2 var(--serif);margin:0}
 .tier .cost{margin:0;font-size:15px;color:var(--text-2)}.tier .cost b{font:700 36px/1 var(--serif);color:var(--secondary)}
@@ -1598,14 +1598,14 @@ footer .sponsors a{color:inherit}
 .reqs{columns:2 320px;column-gap:40px}
 .reqs li{break-inside:avoid;margin-bottom:10px;font-size:15px;line-height:1.6}
 footer .wrap.credit{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px 10px;text-align:center;
-  padding-top:18px;padding-bottom:22px;border-top:1px solid rgba(251,246,236,.18);font:600 14px/1.4 var(--sans)}
+  padding-top:18px;padding-bottom:22px;border-top:1px solid rgba(245,252,254,.18);font:600 14px/1.4 var(--sans)}
 footer .credit .script{font-size:26px;color:var(--secondary);line-height:1}
 footer .credit small{flex-basis:100%;font:400 12px/1.6 var(--sans);opacity:.7}
 footer .credit .legal{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font:600 13px/1.6 var(--sans)}
 footer .credit .legal a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .note.report{font-size:14px;opacity:.85;margin-bottom:32px}
 footer .credit .legal.towns{font-weight:400;opacity:.85}
-footer .credit .legal.joinin{align-items:baseline;padding:10px 0 4px;border-top:1px dashed rgba(251,246,236,.25)}
+footer .credit .legal.joinin{align-items:baseline;padding:10px 0 4px;border-top:1px dashed rgba(245,252,254,.25)}
 footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-right:4px}
 .note.towns{font-size:15px;margin-top:8px}
 .grid.events .slide.flyer{width:auto}
@@ -1633,7 +1633,7 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .round:first-child{border-left:0}
 .round h4{margin:0 0 12px;font-size:12px;letter-spacing:.12em;color:var(--text-2)}
 .games{display:flex;flex-direction:column;justify-content:space-around;gap:16px}
-.game{border:2px solid var(--border-strong);background:#fffdf8}
+.game{border:2px solid var(--border-strong);background:#ffffff}
 .team{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;font:400 15px/1.3 var(--sans)}
 .team+.team{border-top:1px solid var(--border-subtle)}
 .team b{font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
@@ -1648,12 +1648,12 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .bday-head .script{margin-bottom:4px}
 .bday-head .muted{margin:8px 0 0}
 .bday-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;width:100%}
-.bday-card{background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);border:0;border-radius:18px;corner-shape:squircle;padding:28px 22px 26px;display:grid;gap:10px;justify-items:center;align-content:start;
-  box-shadow:0 10px 30px -14px rgba(120,52,16,.35);transition:transform .2s ease,box-shadow .2s ease}
-.bday-card:hover{transform:translateY(-3px);box-shadow:0 16px 36px -14px rgba(120,52,16,.45)}
+.bday-card{background:linear-gradient(160deg,#ffffff 0%,#dbf4fc 100%);border:0;border-radius:18px;corner-shape:squircle;padding:28px 22px 26px;display:grid;gap:10px;justify-items:center;align-content:start;
+  box-shadow:0 10px 30px -14px rgba(1,36,56,.35);transition:transform .2s ease,box-shadow .2s ease}
+.bday-card:hover{transform:translateY(-3px);box-shadow:0 16px 36px -14px rgba(1,36,56,.45)}
 .bday-cake{width:56px;height:56px;border-radius:50%;background:var(--secondary);color:var(--tertiary);display:grid;place-items:center;line-height:0}
 .bday-cake svg{width:30px;height:30px}
-.bday-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--secondary);box-shadow:0 6px 18px -8px rgba(120,52,16,.5)}
+.bday-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--secondary);box-shadow:0 6px 18px -8px rgba(1,36,56,.5)}
 .bday-gift{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:9px 16px;border-radius:999px;corner-shape:squircle;background:#00b33f;color:#fff;font:700 14px/1 var(--sans);text-decoration:none}
 .bday-gift:hover{filter:brightness(.93)}
 .bday-card .kicker{color:var(--secondary);letter-spacing:.16em}
@@ -1678,8 +1678,8 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 /* Shout-Outs tab (shoutouts.html) */
 .so-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:8px;margin-bottom:36px}
 @media (max-width:600px){.so-cats{grid-template-columns:1fr 1fr;gap:10px}.so-tile{padding:16px 14px}.so-tile .hed{font-size:18px}}
-.so-tile{display:grid;gap:6px;align-content:start;padding:20px 18px;border-radius:18px;corner-shape:squircle;background:linear-gradient(160deg,#fffaf2 0%,#fde9d6 100%);
-  color:var(--text);text-decoration:none;box-shadow:0 10px 30px -14px rgba(120,52,16,.35);transition:transform .2s ease}
+.so-tile{display:grid;gap:6px;align-content:start;padding:20px 18px;border-radius:18px;corner-shape:squircle;background:linear-gradient(160deg,#f5fcfe 0%,#fee8d8 100%);
+  color:var(--text);text-decoration:none;box-shadow:0 10px 30px -14px rgba(1,36,56,.35);transition:transform .2s ease}
 .so-tile:hover{transform:translateY(-3px)}
 .so-tile .so-emoji{font-size:30px;line-height:1}
 .so-tile .hed{font:700 20px/1.2 var(--serif)}
@@ -1691,7 +1691,7 @@ footer .credit .legal.joinin .script{font-size:24px;text-decoration:none;margin-
 .so-chip[aria-pressed=true]{background:var(--secondary);color:var(--tertiary)}
 .so-latest{margin-top:36px}.so-latest + .formbox{margin-top:36px}
 .so-latest .bday-grid{margin-top:4px}
-.so-memory{background:linear-gradient(160deg,#f7f5f2 0%,#e9e4dd 100%)}.so-memory .kicker{color:var(--text-2)}.so-memory .bday-cake{background:var(--text-2)}
+.so-memory{background:linear-gradient(160deg,#f5fcfe 0%,#e6f2f7 100%)}.so-memory .kicker{color:var(--text-2)}.so-memory .bday-cake{background:var(--text-2)}
 .bday-date{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
 .bday-extra{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:16px;background:var(--surface)}
 
@@ -1707,7 +1707,7 @@ form.sunny{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 2
 .fld{display:grid;gap:6px;min-width:0}.fld.wide,.wide{grid-column:1/-1}
 .fld>.caps{color:var(--text)}
 .hint{font:400 13px/1.5 var(--sans);color:var(--text-2);margin:0}
-input:not([type=checkbox]):not([type=file]),select,textarea{font:400 16px/1.4 var(--sans);color:var(--text);background:#fffdf8;border:2px solid var(--border-medium);border-radius:0;padding:10px 12px;min-height:44px;width:100%;box-sizing:border-box}
+input:not([type=checkbox]):not([type=file]),select,textarea{font:400 16px/1.4 var(--sans);color:var(--text);background:#ffffff;border:2px solid var(--border-medium);border-radius:0;padding:10px 12px;min-height:44px;width:100%;box-sizing:border-box}
 textarea{resize:vertical;min-height:120px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:var(--ring)}
 input[type=file]{font:400 14px/1.4 var(--sans)}
@@ -1909,7 +1909,7 @@ html{background:#fff}html::before{display:none}
 .nf-side .side-list .thumb{grid-template-columns:84px minmax(0,1fr)}
 .watch{background:#141414}
 .w-slide{position:absolute;inset:0}
-.w-media{position:absolute;inset:0;background:radial-gradient(circle at 75% 25%,rgba(217,83,30,.55),transparent 55%),linear-gradient(135deg,#2a2a2a,#0d0d0d)}
+.w-media{position:absolute;inset:0;background:radial-gradient(circle at 75% 25%,rgba(241,111,27,.55),transparent 55%),linear-gradient(135deg,#2a2a2a,#0d0d0d)}
 .w-media img,.w-media iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
 .ov.watch:hover .w-media img{transform:scale(1.04)}.w-media img{transition:transform .6s ease}
 .w-play{position:absolute;inset:0;width:100%;border:0;padding:0 0 18%;background:none;cursor:pointer;display:grid;place-items:center}
@@ -1946,8 +1946,8 @@ html{background:#fff}html::before{display:none}
 .watch-tile .hed{font-size:17px;line-height:1.25}.watch-tile:hover .hed{color:var(--secondary)}
 @media (max-width:860px){.watch-page,.watch-grid{grid-template-columns:1fr}}
 .first{display:grid;justify-items:center;align-content:center;text-align:center;gap:8px;padding:26px 20px;box-sizing:border-box;
-  border:2px dashed var(--secondary);background:#fff7f2;color:var(--text);text-decoration:none}
-.first:hover{background:#ffefe5}
+  border:2px dashed var(--secondary);background:#fff4ec;color:var(--text);text-decoration:none}
+.first:hover{background:#ffeee2}
 .first-logo img{display:block;width:min(200px,80%);height:auto;margin-inline:auto}
 .first .kicker{margin-top:4px}
 .first .hed{font-family:var(--serif);font-weight:700;font-size:22px;line-height:1.15}
@@ -1971,7 +1971,7 @@ html{background:#fff}html::before{display:none}
 .watch-meta{margin:0;color:var(--text-2)}
 .watch-head .share{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:6px}
 .watch-head .share .btn{padding:10px 16px 9px}.watch-head .share .textbtn{padding:0}
-.badgecode{display:block;width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#2E1A10);background:#fff;border:1px solid #D8C2A0;padding:10px;resize:vertical;margin:4px 0 12px}
+.badgecode{display:block;width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#012438);background:#fff;border:1px solid #B4CFDB;padding:10px;resize:vertical;margin:4px 0 12px}
 .badgebox img{max-width:100%;height:auto}
 .follow-card{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border-left:4px solid #1877F2;padding:18px 22px;margin:18px 0}
 .follow-card .fc-logo{border-radius:50%;flex:none}
@@ -2089,7 +2089,7 @@ body{margin:0}
 .sl-sync{display:flex;gap:8px;align-items:center;margin:6px 0;padding:10px 12px;background:var(--surface);border-left:4px solid #5e8e3e;font-size:13px;color:var(--text-2)}
 .sl-sync svg{width:16px;height:18px;flex:none}
 .sl-body .share{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
-.sl-event{display:flex;align-items:center;gap:20px;margin-top:20px;border:2px solid var(--border-subtle);background:#fbf6ec;padding:18px 22px}
+.sl-event{display:flex;align-items:center;gap:20px;margin-top:20px;border:2px solid var(--border-subtle);background:#f5fcfe;padding:18px 22px}
 .sl-date{border:2px solid var(--border-strong);background:#fff;text-align:center;width:64px;flex:none;display:grid}
 .sl-date span{background:var(--secondary);color:#fff;font-size:11px;letter-spacing:.12em;padding:3px 0}
 .sl-date b{font:700 28px/1.3 var(--serif)}
@@ -2162,6 +2162,29 @@ body{margin:0}
   .sl-row{flex-direction:column;align-items:stretch}.sl-row .btn{justify-content:center;text-align:center}
   .sl-chips{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px}.sl-chips button{white-space:nowrap}
   .sl-join-in{grid-template-columns:minmax(0,1fr);padding:24px 20px;gap:22px}.sl-body .share .btn{flex:1;justify-content:center;white-space:nowrap;padding-inline:12px}}
+
+/* ===== Deep Sea theme (Dec 2026): deep sea blue ink, foam white panels, sunset orange accent. No brown.
+   Modern touches: rounded corners, soft shadows, pill buttons and labels, navy bands. ===== */
+:root{--primary:#012438;--secondary:#f16f1b;--secondary-dk:#d65a0c;--secondary-xdk:#a94608;--tertiary:#fff;
+  --surface:#f5fcfe;--surface-raised:#dbf4fc;--foam:#dbf4fc;
+  --text:#0b2233;--text-2:#3e5a6b;--text-3:#6b8393;
+  --border-subtle:#e3eff4;--border-medium:#c4dce6;--border-strong:#012438;
+  --radius:14px;--radius-sm:8px;--shadow:0 1px 2px rgba(1,36,56,.06),0 10px 28px rgba(1,36,56,.10)}
+.caps.kicker,.kicker{color:var(--secondary-dk)}
+.ov .kicker,.w-slide .kicker,.watch .kicker{color:#fff}
+.topbar,footer,.watch{background:var(--primary)}
+/* photos and cards: rounded corners */
+.photo,.card,.slide,.lead-car,.ov,.w-slide,.give,.goal,.thumb,.bday-card,.nlpop,.about{border-radius:var(--radius);overflow:hidden}
+.photo img,.thumb img{border-radius:inherit}
+.card,.slide{box-shadow:var(--shadow);border-color:transparent}
+/* pills */
+.btn,.navcta,.strip .navcta,.tag,.tick-tag,.tab,.ov .kicker,.ov-text .kicker,.w-slide .kicker{border-radius:999px}
+input,select,textarea{border-radius:var(--radius-sm)}
+.nl-inline,.nl2{border-radius:var(--radius);overflow:hidden}
+.nl-inline{border:0;background:linear-gradient(135deg,#012438 0%,#0a3d5c 100%);color:#fff;box-shadow:var(--shadow)}
+.nl-inline :is(h2,h3,p,strong,b){color:#fff}.nl-inline a:not(.btn){color:#dbf4fc}
+.adbanner,.promo{border-radius:var(--radius);overflow:hidden}
+.give{border-radius:var(--radius);border-width:1px;border-color:var(--border-medium);background:var(--surface)}
 """
 
 SEPIA = {"sky": "#ead6ae", "light": "#d8b98a", "mid": "#a97b4f", "dark": "#5b3a22", "paper": "#f6ead2"}
@@ -2457,7 +2480,7 @@ def head(cfg, title, desc, url, image=None, kind="website", data=None, index=Tru
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{robots}"><link rel="canonical" href="{e(url)}">
-<meta name="theme-color" content="#D9531E">
+<meta name="theme-color" content="#F16F1B">
 {fb_pages_meta(cfg)}<meta property="og:type" content="{kind}"><meta property="og:site_name" content="{e(cfg['site_name'])}"><meta property="og:locale" content="en_US">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(url)}"><meta property="og:image" content="{e(image)}">{'<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' if "/og/" in image else ""}
@@ -2729,7 +2752,7 @@ def newsletter_inline(cfg):
             '<button class="btn solid" type="button" data-nl>Get the free email</button></aside>')
 
 
-NL_ORANGE, NL_INK, NL_CREAM, NL_MUTED = "#D9531E", "#2E1A10", "#FBF6EC", "#6B5A4E"
+NL_ORANGE, NL_INK, NL_CREAM, NL_MUTED = "#F16F1B", "#012438", "#F5FCFE", "#3E5A6B"
 
 
 def make_newsletter_issue(cfg, out, stories, flyers=(), funds=(), listings=(), jobs=(), birthdays=(), dogs=()):
@@ -2821,7 +2844,7 @@ def make_newsletter_issue(cfg, out, stories, flyers=(), funds=(), listings=(), j
     body = "\n".join(rows) or f'<p style="{S}">No new posts this week yet.</p>'
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{e(cfg["site_name"])} weekly · Week of {e(week_of)}</title></head>
-<body style="margin:0;background:#efe7da"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<body style="margin:0;background:#e6f2f7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:{NL_CREAM};border:2px solid {NL_INK}">
 <tr><td><a href="{e(utm(canon + '/'))}"><img src="{e(header)}" alt="{e(cfg['site_name'])}: good news, every week" width="600" style="display:block;width:100%;height:auto;border:0"></a></td></tr>
 <tr><td style="padding:8px 24px 28px">
@@ -3040,7 +3063,7 @@ SEARCH_CSS = """
 .searchbox{display:flex;gap:8px;max-width:680px;margin:0 auto 8px}
 .searchbox input{flex:1;min-width:0;min-height:48px;padding:0 14px;border:2px solid var(--text);border-radius:0;font:500 17px/1.3 var(--sans);background:#fff}
 .searchbox input:focus{outline:3px solid var(--secondary);outline-offset:1px}
-.search-count{max-width:680px;margin:6px auto 18px;color:var(--muted,#6b625a);font:600 13px/1.4 var(--sans)}
+.search-count{max-width:680px;margin:6px auto 18px;color:var(--muted,#3e5a6b);font:600 13px/1.4 var(--sans)}
 .search-results{list-style:none;margin:0 auto;padding:0;max-width:680px}
 .search-results li{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--border-subtle)}
 .search-results li.noimg{grid-template-columns:1fr}
@@ -3048,7 +3071,7 @@ SEARCH_CSS = """
 .search-results .hed{font-size:18px;margin:2px 0 4px}.search-results .hed a{color:inherit;text-decoration:none}
 .search-results .hed a:hover{text-decoration:underline}
 .search-results p{margin:0;font-size:14px;line-height:1.5}
-.search-results mark{background:#ffe2b8;color:inherit}
+.search-results mark{background:#ffe1c9;color:inherit}
 """
 SEARCH_JS = r"""<script>(()=>{const box=document.getElementById('q'),list=document.getElementById('results'),count=document.getElementById('count');
 let all=[];const norm=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -3596,7 +3619,7 @@ def render_free_page(cfg, x, stories):
     inner = f"""{banner}<section class="wrap pagehead"><span class="script">{"Given away" if given else "Free to a good home"}</span><h1 class="retro sm">{e(x["title"])}</h1>
 <p class="intro">{"Posted by " + e(x["by"]) + " · " if x.get("by") else ""}{e(cat)} · {e(x.get("town") or "Richland County")} · {ago(x["date"])}</p></section>
 <style>.freebody{{max-width:680px}}.freebody p{{font-size:17px;line-height:1.7;margin:0 0 16px}}
-.freebody .photo{{display:block;margin:0 0 20px}}.freebody .photo img{{width:100%;max-height:460px;object-fit:cover;border:3px solid #2e1a10;display:block}}</style>
+.freebody .photo{{display:block;margin:0 0 20px}}.freebody .photo img{{width:100%;max-height:460px;object-fit:cover;border:3px solid #012438;display:block}}</style>
 <section class="wrap jobpage"><div class="freebody">{photo_html}{body}</div>
 <aside class="box"><dl class="facts">{facts}</dl><div class="share">{how}
 <a class="btn fb sm" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share</a>
@@ -7108,14 +7131,14 @@ and can share those reports with any advertiser who asks.<br><b>Market prices</b
 A projection is the straight-line trend of recent days carried forward, so it can be wrong in either direction.</p></section>
 <style>
 .reach-lede{{max-width:62ch}}.reach-pending{{margin:0 0 22px}}.reach-pending li{{margin:8px 0}}.reach-tiles{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}}
-.reach-tile{{background:#fff;border:3px solid #2e1a10;padding:14px 16px}}.reach-tile b{{display:block;font-size:34px;line-height:1.1;color:#2e1a10;font-variant-numeric:tabular-nums}}
-.reach-tile span{{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8a6f5c}}.reach-tile small{{display:block;margin-top:4px;color:#5c4636}}
-.reach-bar{{display:flex;gap:8px;margin:8px 0}}.reach-chart{{position:relative;margin:0;background:#fff;border:3px solid #2e1a10;padding:14px 12px 6px}}
-.reach-plot svg{{display:block;width:100%;height:auto}}.reach-tip{{position:absolute;pointer-events:none;background:#2e1a10;color:#fbf6ec;padding:6px 10px;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%)}}
+.reach-tile{{background:#fff;border:3px solid #012438;padding:14px 16px}}.reach-tile b{{display:block;font-size:34px;line-height:1.1;color:#012438;font-variant-numeric:tabular-nums}}
+.reach-tile span{{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6b8393}}.reach-tile small{{display:block;margin-top:4px;color:#3e5a6b}}
+.reach-bar{{display:flex;gap:8px;margin:8px 0}}.reach-chart{{position:relative;margin:0;background:#fff;border:3px solid #012438;padding:14px 12px 6px}}
+.reach-plot svg{{display:block;width:100%;height:auto}}.reach-tip{{position:absolute;pointer-events:none;background:#012438;color:#f5fcfe;padding:6px 10px;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%)}}
 .reach-cols{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:22px}}.reach-top{{padding-left:20px}}.reach-top li{{margin:6px 0}}
 .reach-srcrow{{display:grid;grid-template-columns:110px 1fr 70px;gap:10px;align-items:center;margin:6px 0;font-variant-numeric:tabular-nums}}
-.reach-srcbar{{height:14px;background:#f3ead8}}.reach-srcbar i{{display:block;height:100%;background:#d9531e;border-radius:0 4px 4px 0;corner-shape:squircle}}
-.reach-spot{{border-left:4px solid #d9531e;background:#fff;padding:10px 14px;margin:8px 0}}
+.reach-srcbar{{height:14px;background:#dbf4fc}}.reach-srcbar i{{display:block;height:100%;background:#f16f1b;border-radius:0 4px 4px 0;corner-shape:squircle}}
+.reach-spot{{border-left:4px solid #f16f1b;background:#fff;padding:10px 14px;margin:8px 0}}
 .reach-table summary{{cursor:pointer;margin:12px 0;font-weight:700}}.reach-table table{{border-collapse:collapse;font-variant-numeric:tabular-nums}}.reach-table td,.reach-table th{{padding:3px 14px 3px 0;text-align:left}}
 </style>
 <script>(()=>{{const C={conf};const H={{apikey:C.key,Authorization:'Bearer '+C.key}};const $=id=>document.getElementById(id);
@@ -7142,12 +7165,12 @@ function chart(){{const p=$('reach-plot'),tip=$('reach-tip');const d=range?days.
  if(d.length<2){{p.innerHTML='<p class="hint">The chart appears after the first two days of counting.</p>';$('reach-rows').innerHTML='';return}}
  const W=640,Hh=220,L=44,R=12,T=10,B=26;const max=Math.max(4,...d.map(r=>r.views));const step=Math.pow(10,Math.floor(Math.log10(max)));
  const top=Math.ceil(max/step)*step;const x=i=>L+(W-L-R)*i/(d.length-1),y=v=>T+(Hh-T-B)*(1-v/top);
- let g='';for(let k=0;k<=2;k++){{const v=Math.round(top*k/2);g+=`<line x1="${{L}}" x2="${{W-R}}" y1="${{y(v)}}" y2="${{y(v)}}" stroke="#e8dcc8" stroke-width="1"/><text x="${{L-6}}" y="${{y(v)+4}}" text-anchor="end" font-size="11" fill="#8a6f5c">${{n(v)}}</text>`}}
- const lab=[0,Math.floor((d.length-1)/2),d.length-1].map(i=>`<text x="${{x(i)}}" y="${{Hh-6}}" text-anchor="${{i?i===d.length-1?'end':'middle':'start'}}" font-size="11" fill="#8a6f5c">${{nice(d[i].day)}}</text>`).join('');
+ let g='';for(let k=0;k<=2;k++){{const v=Math.round(top*k/2);g+=`<line x1="${{L}}" x2="${{W-R}}" y1="${{y(v)}}" y2="${{y(v)}}" stroke="#d5e7ee" stroke-width="1"/><text x="${{L-6}}" y="${{y(v)+4}}" text-anchor="end" font-size="11" fill="#6b8393">${{n(v)}}</text>`}}
+ const lab=[0,Math.floor((d.length-1)/2),d.length-1].map(i=>`<text x="${{x(i)}}" y="${{Hh-6}}" text-anchor="${{i?i===d.length-1?'end':'middle':'start'}}" font-size="11" fill="#6b8393">${{nice(d[i].day)}}</text>`).join('');
  const pts=d.map((r,i)=>`${{x(i).toFixed(1)}},${{y(r.views).toFixed(1)}}`).join(' ');
  p.innerHTML=`<svg viewBox="0 0 ${{W}} ${{Hh}}" role="img" aria-label="Page views per day, ${{nice(d[0].day)}} to ${{nice(d[d.length-1].day)}}">${{g}}${{lab}}
- <polygon points="${{L}},${{y(0)}} ${{pts}} ${{x(d.length-1)}},${{y(0)}}" fill="#d9531e" opacity=".08"/><polyline points="${{pts}}" fill="none" stroke="#d9531e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
- <line id="rx" y1="${{T}}" y2="${{y(0)}}" stroke="#2e1a10" stroke-width="1" visibility="hidden"/><circle id="rd" r="5" fill="#d9531e" stroke="#fff" stroke-width="2" visibility="hidden"/>
+ <polygon points="${{L}},${{y(0)}} ${{pts}} ${{x(d.length-1)}},${{y(0)}}" fill="#f16f1b" opacity=".08"/><polyline points="${{pts}}" fill="none" stroke="#f16f1b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+ <line id="rx" y1="${{T}}" y2="${{y(0)}}" stroke="#012438" stroke-width="1" visibility="hidden"/><circle id="rd" r="5" fill="#f16f1b" stroke="#fff" stroke-width="2" visibility="hidden"/>
  <rect x="${{L}}" y="0" width="${{W-L-R}}" height="${{Hh}}" fill="transparent" id="rh"/></svg>`;
  const svg=p.querySelector('svg'),rx=svg.querySelector('#rx'),rd=svg.querySelector('#rd');
  const move=ev=>{{const b=svg.getBoundingClientRect();const cx=((ev.touches?ev.touches[0].clientX:ev.clientX)-b.left)*W/b.width;
@@ -7394,13 +7417,13 @@ and newsletter sponsor value (${GOALS["sponsor_per_sub"][0]} to ${GOALS["sponsor
 
 
 GOALS_CSS = """
-.gl-h{margin:28px 0 6px}.gl-hero .big{font-size:40px;font-weight:700;color:#2e1a10;font-variant-numeric:tabular-nums}
-.gl-bar{height:14px;border:3px solid #2e1a10;background:#fff;margin:8px 0;position:relative}.gl-bar i{display:block;height:100%;background:#e8732a;min-width:2px}
+.gl-h{margin:28px 0 6px}.gl-hero .big{font-size:40px;font-weight:700;color:#012438;font-variant-numeric:tabular-nums}
+.gl-bar{height:14px;border:3px solid #012438;background:#fff;margin:8px 0;position:relative}.gl-bar i{display:block;height:100%;background:#f16f1b;min-width:2px}
 .gl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
-.gl-card{background:#fff;border:3px solid #2e1a10;padding:14px 16px}.gl-card h4{margin:0 0 4px;font-size:18px}
-.gl-card .now{font-size:26px;font-weight:700;color:#2e1a10;font-variant-numeric:tabular-nums}.gl-card p{margin:6px 0;font-size:15px;color:#5c4636}
-.gl-tag{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border:2px solid #2e1a10;margin-left:6px;vertical-align:middle}
-.gl-mile{margin:12px 0}.gl-mile .row1{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.gl-mile small{color:#5c4636}
+.gl-card{background:#fff;border:3px solid #012438;padding:14px 16px}.gl-card h4{margin:0 0 4px;font-size:18px}
+.gl-card .now{font-size:26px;font-weight:700;color:#012438;font-variant-numeric:tabular-nums}.gl-card p{margin:6px 0;font-size:15px;color:#3e5a6b}
+.gl-tag{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border:2px solid #012438;margin-left:6px;vertical-align:middle}
+.gl-mile{margin:12px 0}.gl-mile .row1{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.gl-mile small{color:#3e5a6b}
 .gl-focus li{margin:8px 0;max-width:70ch}.gl-note{margin-top:26px}.gl-reasons li{margin:4px 0}
 """
 
@@ -7501,14 +7524,14 @@ def newsletter_panel(cfg, stories):
     reel = f"""<div class="box" style="margin-bottom:16px"><span class="caps kicker">Facebook Reel</span><h2 class="hed">This week's Reel</h2>
 <p class="hint">About 30 seconds, made automatically from the week's 7 most-read neighbor stories and their real photos. It refreshes with the site.
 It posts to the Sunny Mansfield Facebook Page every Friday evening on its own. To post it yourself, download it and paste the caption.</p>
-<video id="reel-v" src="{e(cfg["site_url"].rstrip("/"))}/reel/this-week.mp4" controls playsinline preload="metadata" style="width:100%;max-width:300px;border:3px solid #2e1a10;display:block;margin:10px 0"></video>
+<video id="reel-v" src="{e(cfg["site_url"].rstrip("/"))}/reel/this-week.mp4" controls playsinline preload="metadata" style="width:100%;max-width:300px;border:3px solid #012438;display:block;margin:10px 0"></video>
 <div class="row"><a class="btn sm solid" href="{e(cfg["site_url"].rstrip("/"))}/reel/this-week.mp4" download="sunny-mansfield-this-week.mp4">Download the Reel</a>
 <button class="btn sm" type="button" id="reel-cap">Copy caption</button></div>
 <p class="hint" id="reel-msg"></p>
 <h2 class="hed" style="margin-top:18px">Today's Reel, with a link</h2>
 <p class="hint">Today's best neighbor stories as a short Reel. Post it from your phone on the Sunny Mansfield Page: download it, tap Reel,
 paste the caption, then use <b>Add link</b> (a Meta One perk, up to 8 Facebook Reels a month) and paste the story link.</p>
-<video id="reel-dv" src="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" controls playsinline preload="metadata" style="width:100%;max-width:300px;border:3px solid #2e1a10;display:block;margin:10px 0"></video>
+<video id="reel-dv" src="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" controls playsinline preload="metadata" style="width:100%;max-width:300px;border:3px solid #012438;display:block;margin:10px 0"></video>
 <div class="row"><a class="btn sm solid" href="{e(cfg["site_url"].rstrip("/"))}/reel/today.mp4" download="sunny-mansfield-today.mp4">Download today's Reel</a>
 <button class="btn sm" type="button" id="reel-dcap">Copy caption</button><button class="btn sm" type="button" id="reel-dlink">Copy story link</button></div>
 <p class="hint" id="reel-dmsg"></p>
@@ -7528,7 +7551,7 @@ b.onclick=async()=>{{if(!cap)return;await navigator.clipboard.writeText(cap);b.t
 It refreshes every 15 minutes. Originals go first because they bring readers back to the site.</p>
 <p><b>Subject:</b> <span id="nl-subject">{e(subject)}</span></p>
 <div class="row"><button class="btn sm solid" type="button" id="nl-copy">Copy newsletter</button><button class="btn sm" type="button" id="nl-copy-subj">Copy subject</button></div>
-<div id="nl-body" class="nl-body" style="background:#fff;border:3px solid #2e1a10;padding:16px;margin-top:12px;max-width:640px">{body if picks else '<p class="hint">No stories in the last 7 days yet.</p>'}</div>
+<div id="nl-body" class="nl-body" style="background:#fff;border:3px solid #012438;padding:16px;margin-top:12px;max-width:640px">{body if picks else '<p class="hint">No stories in the last 7 days yet.</p>'}</div>
 <script>(()=>{{const cp=async(html,text,b)=>{{try{{await navigator.clipboard.write([new ClipboardItem({{'text/html':new Blob([html],{{type:'text/html'}}),'text/plain':new Blob([text],{{type:'text/plain'}})}})])}}catch(x){{await navigator.clipboard.writeText(text)}}b.textContent='Copied';setTimeout(()=>b.textContent=b.id==='nl-copy'?'Copy newsletter':'Copy subject',1500)}};
 document.getElementById('nl-copy').onclick=e=>{{const n=document.getElementById('nl-body');cp(n.innerHTML,n.innerText,e.target)}};
 document.getElementById('nl-copy-subj').onclick=e=>{{const t=document.getElementById('nl-subject').textContent;cp(t,t,e.target)}}}})()</script></div></div>"""
@@ -7796,13 +7819,13 @@ $('v-add').onclick=async()=>{{const em=$('v-email').value.trim().toLowerCase();i
 # Tap a gallery photo to see it big; swipe or use the arrows for the next one. Works without a library.
 GALLERY_VIEWER = """<style>
 .gallery{margin-top:18px}.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.gal-tile{display:block;aspect-ratio:1;overflow:hidden;border:3px solid #2e1a10;background:#f3ead8}
+.gal-tile{display:block;aspect-ratio:1;overflow:hidden;border:3px solid #012438;background:#dbf4fc}
 .gal-tile img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}.gal-tile:hover img{transform:scale(1.04)}
-.gal-view{position:fixed;inset:0;z-index:99;background:rgba(20,12,6,.94);display:flex;align-items:center;justify-content:center}
-.gal-view[hidden]{display:none}.gal-view img{max-width:94vw;max-height:84vh;object-fit:contain;border:4px solid #fbf6ec}
-.gal-view button{position:absolute;background:#d9531e;color:#fff;border:0;font:700 26px/1 sans-serif;width:48px;height:48px;border-radius:50%;cursor:pointer}
+.gal-view{position:fixed;inset:0;z-index:99;background:rgba(1,20,32,.94);display:flex;align-items:center;justify-content:center}
+.gal-view[hidden]{display:none}.gal-view img{max-width:94vw;max-height:84vh;object-fit:contain;border:4px solid #f5fcfe}
+.gal-view button{position:absolute;background:#f16f1b;color:#fff;border:0;font:700 26px/1 sans-serif;width:48px;height:48px;border-radius:50%;cursor:pointer}
 .gal-x{top:14px;right:14px}.gal-prev{left:10px;top:50%}.gal-next{right:10px;top:50%}
-.gal-n{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fbf6ec;font:700 14px/1 sans-serif;letter-spacing:.1em}
+.gal-n{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#f5fcfe;font:700 14px/1 sans-serif;letter-spacing:.1em}
 </style><div class="gal-view" id="gal-view" hidden role="dialog" aria-label="Photo viewer"><img alt="">
 <button class="gal-x" type="button" aria-label="Close">&times;</button><button class="gal-prev" type="button" aria-label="Previous photo">&lsaquo;</button>
 <button class="gal-next" type="button" aria-label="Next photo">&rsaquo;</button><p class="gal-n"></p></div>
