@@ -1,3 +1,4 @@
 site/
 __pycache__/
 .jev-cache.json
+.posted-cache.json

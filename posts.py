@@ -970,12 +970,28 @@ def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print, shoutouts
 # reads it back, adds today's picks and publishes it again. {"link:2026-11-29": "b614e4d539", ...}
 REPEAT_DAYS = 7      # a story featured in any slot isn't picked again for this many days
 KEEP_DAYS = 30
+DAILY_FRESH_DAYS = 4  # the morning post only features stories this new; never the same story twice (old ones kept coming back)
+POSTED_CACHE = Path(__file__).resolve().parent / ".posted-cache.json"   # kept between GitHub runs by actions/cache
 GENERIC_NAMES = {"", "community", "a neighbor", "neighbor", "anonymous", "anon", "admin", "sunny mansfield", "n/a", "none"}
 
 
 def posted_history(cfg, sample=False, note=print):
     if sample:
         return {}
+    import json
+    # A copy kept between runs (actions/cache), so the history survives a run that can't read the live posted.json.
+    # Before this, one bad read wiped the record and old stories came back as if never posted.
+    cached = {}
+    try:
+        got = json.loads(POSTED_CACHE.read_text())
+        cached = {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(got, dict) else {}
+    except Exception:
+        pass
+    live = _posted_live(cfg, note)
+    return {**live, **cached} if cached else live
+
+
+def _posted_live(cfg, note=print):
     import json
     site = cfg["site_url"].rstrip("/")
     get = lambda name: urllib.request.urlopen(urllib.request.Request(f"{site}/{name}", headers={"User-Agent": "SunnyMansfieldBuild"}),
@@ -1036,6 +1052,10 @@ def save_posted(posted, out):
         except (IndexError, ValueError):
             pass
     (Path(out) / "posted.json").write_text(json.dumps(keep, indent=0))
+    try:
+        POSTED_CACHE.write_text(json.dumps(keep, indent=0))
+    except Exception:
+        pass
 
 
 def pick(stories, *sections, athletes=False):
@@ -1082,7 +1102,7 @@ def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, sect
             text = (f"\U0001F4F0 What Mansfield read most this week:\n" + "\n".join(f"{i}. {s['title']}" for i, s in enumerate(read, 1))
                     + "\n\nMissed one? They're all on the site.")
         else:
-            top = [s for s in stories if s["section"] != "life"][:5]
+            top = [s for s in stories if s["section"] != "life" and s.get("date") and s["date"] >= day - timedelta(days=7)][:5]
             if top:
                 im = roundup_post([s["title"] for s in top], credit)
                 link, title = f"{site}/", "5 good things this week in Mansfield"
@@ -1097,11 +1117,14 @@ def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, sect
     shout = None
     posted = {} if posted is None else posted
     today_pick = pinned(posted, "daily", day.date(), stories)
-    recent = recent_ids(posted, day.date())
-    pool = [x for x in stories if x["id"] not in recent] or stories   # skip stories already featured this week
+    # Only new stories, and never one the morning post (or any slot) already featured: no fallback to old ones.
+    # If nothing new fits, the general picker below takes any fresh story; with none at all, there's no post today.
+    featured = {sid for k, sid in posted.items() if k != f"daily:{day:%Y-%m-%d}"}
+    age = lambda x, days: x.get("date") is not None and day - timedelta(days=days) <= x["date"] <= now
+    pool = [x for x in stories if x["id"] not in featured and age(x, DAILY_FRESH_DAYS)]
     if im is None and wd == 0:
         # Neighbor shout-out: the most-read story a neighbor posted through the site this week, thanking them by name.
-        mine = [x for x in pool if x.get("community") and x.get("views_week") and x["section"] != "life"]
+        mine = [x for x in stories if x["id"] not in featured and age(x, 7) and x.get("community") and x.get("views_week") and x["section"] != "life"]
         shout = max(mine, key=lambda x: x["views_week"]) if mine else None
         if today_pick:
             shout = today_pick if today_pick.get("community") else None
@@ -1109,7 +1132,7 @@ def make_daily_post(cfg, stories, businesses, flyers, funds, listings, out, sect
         s = today_pick or shout or {0: pick(pool, "hoods", "good"), 3: pick(pool, "sports", athletes=True) or pick(pool, "sports"),
              6: pick(pool, "good", "biz", "seniors")}.get(wd) or pick(pool, "good", "hoods", "biz", "seniors", "sports") or next((x for x in pool if x["section"] != "life"), None)
         if s is None:
-            note("Daily post: nothing to post")
+            note(f"Daily post: no new story from the last {DAILY_FRESH_DAYS} days that hasn't been posted, so no post today")
             return
         remember(posted, "daily", day.date(), s)
         photo = story_photo(s)

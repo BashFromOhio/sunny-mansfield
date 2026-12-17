@@ -27,6 +27,13 @@ jobs:
           path: .jev-cache.json
           key: jev-${{ github.run_id }}
           restore-keys: jev-
+      # Which story each Facebook slot featured (posts.py), kept between runs so old stories aren't reposted
+      # even when the live posted.json can't be read.
+      - uses: actions/cache@v4
+        with:
+          path: .posted-cache.json
+          key: posted-${{ github.run_id }}
+          restore-keys: posted-
       - run: python3 build.py --out site
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
