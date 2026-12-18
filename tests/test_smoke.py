@@ -254,3 +254,25 @@ def test_own_site_photo_is_read_from_the_checkout(tmp_path):
     assert posts.own_asset("https://sunnymansfield.com/assets/../build.py") is None
     assert posts.own_asset(f"https://example.com/{rel}") is None
     assert posts.load_photo(f"https://sunnymansfield.com/{rel}", "test") is not None
+
+
+def test_someone_you_should_know_feature():
+    """The profile series has its own page, a front page shelf, a link back from each profile and a Nominate path."""
+    page = (SITE / "someone-you-should-know.html").read_text()
+    assert "Someone You Should Know" in page and "submit.html#nominate" in page
+    front = (SITE / "index.html").read_text()
+    assert 'id="sysk"' in front and "someone-you-should-know.html" in front
+    assert 'id="nominate"' in (SITE / "submit.html").read_text()
+    profiles = [p for p in (SITE / "s").glob("*.html") if "Part of our" in p.read_text()]
+    assert profiles, "no profile page links back to the series"
+
+
+def test_sysk_matching():
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import build as b
+    ok = {"community": True, "section": "good", "title": "Someone You Should Know: Stan Jefferson"}
+    assert b.is_sysk(ok) and b.sysk_who(ok) == "Stan Jefferson"
+    assert b.is_sysk({**ok, "title": "SOMEONE YOU SHOULD KNOW \u2014 Dan Lew"})
+    assert not b.is_sysk({**ok, "community": False})  # a news-feed headline never joins the series
+    assert not b.is_sysk({**ok, "title": "Five Local Teachers Win Classroom Grants"})

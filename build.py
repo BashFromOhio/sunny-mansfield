@@ -2583,7 +2583,8 @@ NAV = [("front", "Front page"),
        ("shoutouts.html", "Shout-Outs"),
        ("Marketplace", [("businesses.html", "Businesses"), ("shop.html", "Shop Local"), ("jobs.html", "Jobs"), ("homes.html", "Homes"),
                         ("free.html", "Free Stuff"), ("design.html", "Design Services")]),
-       ("Community", [("celebrations.html", "Celebrations of Life"), ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
+       ("Community", [("someone-you-should-know.html", "Someone You Should Know"), ("celebrations.html", "Celebrations of Life"),
+                      ("pets.html", "Adopt-a-Paw"), ("fundraisers.html", "Donate")])]
 NAV_ALIAS = {"roundup": "roundup/", "index.html": "front", "birthdays.html": "shoutouts.html", "write.html": "students.html", "send-a-story.html": "students.html"}
 
 
@@ -3535,6 +3536,7 @@ FIRST_POST = {  # what an empty spot asks for: label, where the form is, button,
     "students": ("Student Voices", "submit.html#student", "Write for Student Voices", "A CTE program spotlight, a yearbook throwback, a game from an athlete's eyes."),
     "pets": ("Adopt-a-Paw", "submit.html", "Send your adoption story", "Adopted a dog from the Richland County shelter? Send us your adoption story and a photo."),
     "watch": ("Watch Mansfield", "submit.html", "Send us your video", "A podcast, a local show, a highlight reel. Mansfield made, Mansfield watched."),
+    "sysk": ("Someone You Should Know", "submit.html#nominate", "Nominate someone", "A coach, a pastor, a teacher, a volunteer: a neighbor Mansfield should know."),
 }
 
 
@@ -4697,6 +4699,13 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
                 slides.insert(min(3, len(slides)), ad)  # one sponsor spot every few shelves
         see = f'{sponsor_tag(cfg, k, site)}<button class="link" type="button" data-show="{k}">See all {counts[k]}</button>'
         rails.append((k, rail(e(name), "".join(slides), see, kind="sec")))
+        if k == "good" and (people := [s for s in stories if is_sysk(s)]):  # Someone You Should Know right under Good News
+            ask = (f'<a class="slide first" href="{e(site)}/submit.html#nominate"><span class="first-logo"><img src="/brand/logo-retro.svg" '
+                   f'alt="" width="220" height="80" loading="lazy"></span><span class="caps kicker">{e(SYSK_NAME)}</span>'
+                   f'<span class="hed">Know someone?</span><span class="dek">{e(FIRST_POST["sysk"][3])}</span>'
+                   f'<span class="btn solid sm">Nominate someone</span></a>')
+            rails.append(("sysk", rail(e(SYSK_NAME), "".join(slide(cfg, s) for s in people[:12]) + ask,
+                                       f'<a class="link" href="{e(site)}/{SYSK_PAGE}">See all {len(people)}</a>', rid="sysk", kind="sec sysk")))
         if k == "good" and lives:  # Celebrations of Life right under Good News
             rails.append(("life", rail("Celebrations of Life", "".join(slide(cfg, s) for s in lives[:12]),
                                        f'<a class="link" href="{e(site)}/celebrations.html">See all</a>', kind="sec life")))
@@ -4981,9 +4990,9 @@ document.querySelectorAll('form.sunny').forEach(f=>{{showFor(f);f.addEventListen
   catch(err){{msg.textContent='Something went wrong: '+(err.message||err)+'. Please try again.'}}
   finally{{btn.disabled=false}}}});}});
 /*VERIFY*/
-document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>{{const f=document.getElementById('send');if(!f)return;f.section.value=b.dataset.pick;showFor(f)}}));
+document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>{{const f=document.getElementById('send');if(!f)return;f.section.value=b.dataset.pick;if(b.dataset.title&&f.elements.title&&!f.elements.title.value)f.elements.title.value=b.dataset.title;showFor(f)}}));
 {{const f=document.getElementById('send'),id=location.hash.slice(1),b=id&&/^[\w-]+$/.test(id)&&document.querySelector('#'+id+' [data-pick]');
- if(f&&b){{f.section.value=b.dataset.pick;showFor(f)}}}}  // submit.html#student arrives with Student Voices already picked
+ if(f&&b){{f.section.value=b.dataset.pick;if(b.dataset.title&&f.elements.title&&!f.elements.title.value)f.elements.title.value=b.dataset.title;showFor(f)}}}}  // submit.html#student arrives with Student Voices already picked
 }})();
 </script>""".replace("/*VERIFY*/", VERIFY_JS).replace("/*OAUTH*/", OAUTH_JS)
 
@@ -5228,6 +5237,9 @@ def render_submit(cfg, stories):
         ("students", "Write for Student Voices", "Students: spotlight a CTE program, share a yearbook throwback or tell us about "
          "the game from the field. Your story gets your byline and its own page. New here? Read the "
          f'<a class="link" href="{site}/write.html">student writer guide</a>.', "#form:Student Voices", "Write a story", "student"),
+        ("good", "Nominate someone you should know", "A coach, a pastor, a teacher, a volunteer, the neighbor who keeps the block "
+         f'together. Tell us who they are and why Mansfield should meet them, and they could be our next <a class="link" href="{site}/{SYSK_PAGE}">'
+         "Someone You Should Know</a> profile.", "#form:Good News|Nomination: ", "Nominate someone", "nominate"),
         ("sales", "Give away free stuff", "Clearing out the garage? Give it to a neighbor. Free only: no prices or trades. "
          "People message you through the site, so your phone and email stay private. Up for 30 days.", "#form:Free Stuff", "Give something away", "free"),
         ("biz", "Post a job", "Hiring in Richland County? Post it free for 30 days. Applicants reply through Sunny Mansfield, "
@@ -5244,7 +5256,9 @@ def render_submit(cfg, stories):
     def go(href, cta):
         if href.startswith("#form"):
             pick = href.split(":", 1)[1] if ":" in href else "Good News"
-            return f'<a class="btn solid" href="#form" data-pick="{e(pick)}">{cta}</a>'
+            pick, _, title = pick.partition("|")  # "#form:Good News|Nomination: " also starts the headline
+            starts = f' data-title="{e(title)}"' if title else ""
+            return f'<a class="btn solid" href="#form" data-pick="{e(pick)}"{starts}>{cta}</a>'
         return f'<a class="btn solid" href="{e(href)}">{cta}</a>'
     cards = "".join(f"""<article class="card path" id="{anchor}"><span class="art sm"><svg viewBox="0 0 100 100" aria-hidden="true">{ART[art]}</svg></span>
 <h2 class="hed">{title}</h2><p class="dek">{text}</p><div class="share">{go(href, cta)}</div></article>"""
@@ -6581,6 +6595,62 @@ and pick <b>Celebration of Life</b>. An editor reviews every one.</p></section>"
     data = [breadcrumbs([("Sunny Mansfield", f"{site}/"), ("Celebrations of Life", f"{site}/celebrations.html")])]
     return shell(cfg, f"Celebrations of Life · {cfg['site_name']}", "Remembering Mansfield and Richland County neighbors.",
                  f"{site}/celebrations.html", inner, stories, data=data)
+
+
+# ---- Someone You Should Know: weekly profiles of neighbors (Dec 2026). The best-read posts of their first week, so
+# they get their own page, a front page shelf and a Nominate button. A post joins the series by its headline.
+SYSK_NAME, SYSK_PAGE = "Someone You Should Know", "someone-you-should-know.html"
+SYSK_RX = re.compile(r"^\s*someone you should know\b", re.I)
+SYSK_ABOUT = ("The neighbors who make Mansfield and Richland County better: pastors, coaches, teachers, volunteers "
+              "and the people quietly holding it all together.")
+
+
+def is_sysk(s):
+    return bool(s.get("community") and s["section"] != "life" and SYSK_RX.match(s.get("title") or ""))
+
+
+def sysk_who(s):
+    """'Someone You Should Know: Stan Jefferson' -> 'Stan Jefferson' (the headline itself if there's no name after it)."""
+    rest = SYSK_RX.sub("", s["title"]).lstrip(" :\u2014\u2013-").strip()
+    return rest or s["title"]
+
+
+def sysk_nominate(cfg, cls="btn solid"):
+    site = cfg["site_url"].rstrip("/")
+    return f'<a class="{cls}" href="{e(site)}/submit.html#nominate">Nominate someone</a>'
+
+
+def render_sysk(cfg, stories):
+    """someone-you-should-know.html: every profile, newest first, the latest one large, and a Nominate button."""
+    site = cfg["site_url"].rstrip("/")
+    people = [s for s in stories if is_sysk(s)]
+    lead = ""
+    if people:
+        p = people[0]
+        img = (f'<a class="photo" href="{e(p["link"])}" tabindex="-1" aria-hidden="true"><img src="{e(img_src(p["image"]))}" alt="" '
+               f'referrerpolicy="no-referrer"></a>') if p.get("image") else ""
+        lead = (f'<section class="wrap latest"><h2 class="label">Meet this week\'s neighbor</h2><article class="dogday sysk-lead">{img}'
+                f'<div><span class="caps kicker">{e(SYSK_NAME)}</span><h3 class="hed"><a href="{e(p["link"])}">{e(sysk_who(p))}</a></h3>'
+                f'<p class="dek">{e(p["summary"])}</p>'
+                f'<div class="share"><a class="btn solid" href="{e(p["link"])}">Read the profile</a>'
+                f'<a class="btn fb" href="{e(fb_share(p["link"]))}" target="_blank" rel="noopener">{FB_ICON}Share</a></div></div></article></section>')
+    grid = (f'<section class="wrap latest"><h2 class="label">Everyone we\'ve met ({len(people)})</h2>'
+            f'<div class="grid">{"".join(card(cfg, s) for s in people)}</div></section>') if len(people) > 1 else ""
+    empty = "" if people else f'<section class="wrap latest">{first_post(cfg, "sysk", block=True)}</section>'
+    inner = f"""{page_title("Neighbors worth knowing", e(SYSK_NAME), e(SYSK_ABOUT))}
+<section class="wrap"><div class="more-row" style="margin:0 0 8px">{sysk_nominate(cfg)}</div></section>
+{lead}{grid}{empty}
+<section class="wrap civic"><div class="box"><span class="caps kicker">Know someone?</span><h2 class="hed">Nominate a neighbor</h2>
+<ol class="steps">
+<li><span class="n">1</span><span>Tell us who they are and why Mansfield should know them, in a few lines.</span></li>
+<li><span class="n">2</span><span>Add a photo if you have one (ask them first).</span></li>
+<li><span class="n">3</span><span>An editor reaches out, and they could be our next profile.</span></li>
+</ol><div class="share">{sysk_nominate(cfg)}</div></div></section>"""
+    data = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": SYSK_NAME, "url": f"{site}/{SYSK_PAGE}",
+             "description": SYSK_ABOUT, "isPartOf": {"@id": f"{site}/#site"}},
+            breadcrumbs([("Sunny Mansfield", f"{site}/"), (SYSK_NAME, f"{site}/{SYSK_PAGE}")])]
+    image = next((p["image"] for p in people if (p.get("image") or "").startswith("https://")), None)
+    return shell(cfg, f"{SYSK_NAME} · {cfg['site_name']}", SYSK_ABOUT, f"{site}/{SYSK_PAGE}", inner, stories, image=image, data=data)
 
 
 def town_items(name, stories, businesses, funds):
@@ -8035,22 +8105,32 @@ def render_story_page(cfg, s, stories):
                    f'<div class="gal-grid{" gal-acc" if 3 <= len(pics) <= 7 else ""}">{tiles}</div></section>{GALLERY_VIEWER}')
         extra = f'<a class="btn" href="#gal-h">See all {len(pics)} photos</a>' + extra
     url = page_url(cfg, s)
+    sysk = is_sysk(s)
+    if sysk:  # a profile sits beside the other profiles, then the rest of the good news
+        same = [o for o in same if is_sysk(o)] + [o for o in same if not is_sysk(o)]
     rows = "".join(thumb(o) for o in same[:6])
-    aside = (f'<aside class="watch-aside">{section_head("More Celebrations of Life" if life else "More good news")}<div class="side-list">{rows}</div>'
-             f'<a class="explore" href="{e(site)}/{"celebrations.html" if life else ""}">{"All Celebrations of Life" if life else "All stories"} '
+    more_head, more_page, more_all = (("More people you should know", SYSK_PAGE, f"All of {SYSK_NAME}") if sysk else
+                                      ("More Celebrations of Life", "celebrations.html", "All Celebrations of Life") if life else
+                                      ("More good news", "", "All stories"))
+    aside = (f'<aside class="watch-aside">{section_head(more_head)}<div class="side-list">{rows}</div>'
+             f'<a class="explore" href="{e(site)}/{more_page}">{e(more_all)} '
              f'<span aria-hidden="true">&rsaquo;</span></a></aside>') if rows else ""
+    kicker = (f'<a class="caps kicker" href="{e(site)}/{SYSK_PAGE}">{e(SYSK_NAME)}</a>' if sysk
+              else f'<span class="caps kicker">{e(section)}</span>')
+    series_note = (f'<p class="note story-note">Part of our <a class="link" href="{e(site)}/{SYSK_PAGE}">{e(SYSK_NAME)}</a> series. '
+                   f'Know a neighbor Mansfield should meet? <a class="link" href="{e(site)}/submit.html#nominate">Nominate them</a>.</p>') if sysk else ""
     towns = town_links(cfg, s).replace('class="wrap note towns"', 'class="note towns story-note"')
     body = f"""<div class="sheet"><div class="stripes" aria-hidden="true"></div>{masthead(cfg, site, stories)}<main>
 <section class="wrap watch-layout story-layout{"" if aside else " solo"}"><article class="watch-main">
 {media}
-<header class="watch-head"><span class="caps kicker">{e(section)}</span><h1 class="hed">{e(s["title"])}</h1>
+<header class="watch-head">{kicker}<h1 class="hed">{e(s["title"])}</h1>
 <p class="caps watch-meta">{" &middot; ".join(bits)}{' &middot; <span class="tag">Community</span>' if s.get("community") else ""}</p>
 <div class="share"><a class="btn fb" href="{e(fb_share(url))}" target="_blank" rel="noopener">{FB_ICON}Share on Facebook</a>{extra}
 <button class="textbtn" type="button" data-copy="{e(url)}">Copy link</button>
 <button class="textbtn savebtn" type="button" data-save="{e(s["id"])}" data-u="{e(url)}" aria-pressed="false">Save</button></div></header>
 {facts_html}{before_after(cfg, s)}
 <section class="wu-card open" aria-labelledby="st-h"><h2 class="wu-head" id="st-h">{card_head}</h2><div class="wu-body">{story}</div></section>
-{follow_card(cfg)}{newsletter_inline(cfg)}{gallery}{towns}<p class="note story-note report">Spot a mistake, or are you in this post and want it changed or taken down? <a class="link" href="{e(report_link(cfg, s))}">Tell an editor</a> and we'll fix it fast.</p>
+{series_note}{follow_card(cfg)}{newsletter_inline(cfg)}{gallery}{towns}<p class="note story-note report">Spot a mistake, or are you in this post and want it changed or taken down? <a class="link" href="{e(report_link(cfg, s))}">Tell an editor</a> and we'll fix it fast.</p>
 </article>{aside}</section>
 {banner(cfg, "A4")}
 {submit_band(cfg, site)}<div class="stripes" aria-hidden="true"></div></main>{footer(cfg)}</div>
@@ -8379,12 +8459,14 @@ def merge_community(cfg, stories, community):
         s["more"], s["link"] = s["link"], page_url(cfg, s)
         if watch_page_for(cfg, s).startswith(cfg["site_url"].rstrip("/") + "/watch/"):
             s["label"] = "Watch Mansfield"  # a neighbor's post about a video that's also on Watch Mansfield
+        elif is_sysk(s):
+            s["label"] = SYSK_NAME  # its cards say which series it belongs to, wherever they show
     return sorted(stories + community, key=lambda s: s["date"], reverse=True)
 
 
 PAGES = [("", "daily", "1.0"), ("events.html", "daily", "0.9"), ("sports.html", "daily", "0.8"), ("students.html", "daily", "0.7"), ("write.html", "monthly", "0.5"), ("send-a-story.html", "monthly", "0.4"), ("pets.html", "daily", "0.8"), ("businesses.html", "weekly", "0.8"), ("shop.html", "daily", "0.8"),
          ("fundraisers.html", "daily", "0.7"), ("free.html", "daily", "0.6"), ("jobs.html", "daily", "0.7"), ("homes.html", "daily", "0.7"), ("watch.html", "daily", "0.7"),
-         ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("celebrations.html", "daily", "0.6"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
+         ("submit.html", "monthly", "0.6"), ("birthdays.html", "daily", "0.6"), ("shoutouts.html", "daily", "0.6"), ("celebrations.html", "daily", "0.6"), ("someone-you-should-know.html", "daily", "0.7"), ("rules.html", "monthly", "0.4"), ("about.html", "monthly", "0.5"), ("contact.html", "yearly", "0.4"), ("link.html", "monthly", "0.4"), ("start.html", "monthly", "0.6"), ("partners.html", "monthly", "0.5"),
          ("advertise.html", "monthly", "0.4"), ("design.html", "monthly", "0.5"), ("privacy.html", "yearly", "0.2"), ("terms.html", "yearly", "0.2")]
 
 
@@ -8723,6 +8805,7 @@ def main():
     for f in got["fundraisers"]:
         (out / "give" / f"{f['id']}.html").write_text(rebase(render_fund_page(cfg, f, got["fundraisers"], stories)))
     (out / "celebrations.html").write_text(rebase(render_celebrations(cfg, got["lives"], stories)))
+    (out / SYSK_PAGE).write_text(rebase(render_sysk(cfg, stories)))
     (out / "sports.html").write_text(rebase(render_sports(cfg, stories, got["brackets"])))
     (out / "free.html").write_text(rebase(render_market(cfg, listings, stories)))
     (out / "market.html").write_text(rebase(render_moved(cfg, stories, "free.html", "Free Stuff")))
