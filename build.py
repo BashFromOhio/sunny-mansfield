@@ -3536,7 +3536,7 @@ FIRST_POST = {  # what an empty spot asks for: label, where the form is, button,
     "students": ("Student Voices", "submit.html#student", "Write for Student Voices", "A CTE program spotlight, a yearbook throwback, a game from an athlete's eyes."),
     "pets": ("Adopt-a-Paw", "submit.html", "Send your adoption story", "Adopted a dog from the Richland County shelter? Send us your adoption story and a photo."),
     "watch": ("Watch Mansfield", "submit.html", "Send us your video", "A podcast, a local show, a highlight reel. Mansfield made, Mansfield watched."),
-    "sysk": ("Someone You Should Know", "submit.html#nominate", "Nominate someone", "A coach, a pastor, a teacher, a volunteer: a neighbor Mansfield should know."),
+    "sysk": ("Someone You Should Know", "submit.html#nominate", "Nominate someone", "A coach, a teacher, a volunteer, a mentor: a neighbor Mansfield should know."),
 }
 
 
@@ -5237,7 +5237,7 @@ def render_submit(cfg, stories):
         ("students", "Write for Student Voices", "Students: spotlight a CTE program, share a yearbook throwback or tell us about "
          "the game from the field. Your story gets your byline and its own page. New here? Read the "
          f'<a class="link" href="{site}/write.html">student writer guide</a>.', "#form:Student Voices", "Write a story", "student"),
-        ("good", "Nominate someone you should know", "A coach, a pastor, a teacher, a volunteer, the neighbor who keeps the block "
+        ("good", "Nominate someone you should know", "A coach, a teacher, a volunteer, a mentor, the neighbor who keeps the block "
          f'together. Tell us who they are and why Mansfield should meet them, and they could be our next <a class="link" href="{site}/{SYSK_PAGE}">'
          "Someone You Should Know</a> profile.", "#form:Good News|Nomination: ", "Nominate someone", "nominate"),
         ("sales", "Give away free stuff", "Clearing out the garage? Give it to a neighbor. Free only: no prices or trades. "
@@ -6601,7 +6601,7 @@ and pick <b>Celebration of Life</b>. An editor reviews every one.</p></section>"
 # they get their own page, a front page shelf and a Nominate button. A post joins the series by its headline.
 SYSK_NAME, SYSK_PAGE = "Someone You Should Know", "someone-you-should-know.html"
 SYSK_RX = re.compile(r"^\s*someone you should know\b", re.I)
-SYSK_ABOUT = ("The neighbors who make Mansfield and Richland County better: pastors, coaches, teachers, volunteers "
+SYSK_ABOUT = ("The neighbors who make Mansfield and Richland County better: coaches, teachers, volunteers, mentors "
               "and the people quietly holding it all together.")
 
 
