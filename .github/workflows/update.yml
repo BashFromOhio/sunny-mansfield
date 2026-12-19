@@ -80,6 +80,18 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
           FB_MILESTONE_OK: ${{ vars.FB_MILESTONE_OK }}
+      # Reply to comments on Spotlight posts, inviting people to nominate someone who deserves recognition. Once per comment
+      # (automation_log). Dry run until the repo variable FB_COMMENT_REPLIES is "on"; the Page token needs
+      # pages_read_user_content and pages_manage_engagement to read and answer comments.
+      - name: Reply to Spotlight comments
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python3 tools/fb_spotlight_replies.py
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_COMMENT_REPLIES: ${{ vars.FB_COMMENT_REPLIES }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       # Backup for the Sunday thank-you: GitHub sometimes skips scheduled runs, and this build runs many times a day.
       # The script only acts on Sunday from 2 p.m. Eastern and never posts twice, so running it here is safe.
       - name: Sunday thank-you (backup)
