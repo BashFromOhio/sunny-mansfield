@@ -1,8 +1,9 @@
 """Thank people who comment on Spotlight posts, with a reply from the Sunny Mansfield Page.
 
 Every top-level comment on a recent Spotlight post gets one friendly reply inviting them to nominate someone
-who deserves recognition. A Spotlight post is any Page post from the last few days whose text says "spotlight"
-or links to a business spotlight page (utm_campaign=spotlight or /b/...).
+who deserves recognition. A Spotlight post is any Page post from the last few days that recognizes someone:
+a neighbor's story, athlete or business spotlight (captions whose link has utm_campaign=community,
+community-video or spotlight), or any post whose text says "spotlight".
 
 Never twice: every reply is remembered in the Supabase table automation_log (kind "fb-spotlight-reply", key =
 the comment's id), and the Page's own replies under a comment are checked too. If the log can't be read,
@@ -48,7 +49,8 @@ REPLIES = [
 
 def is_spotlight(message):
     m = (message or "").lower()
-    return "spotlight" in m or "sunnymansfield.com/b/" in m  # covers utm_campaign=spotlight links too
+    return ("spotlight" in m or "sunnymansfield.com/b/" in m
+            or bool(re.search(r"utm_campaign=community(-video)?\b", m)))
 
 
 def reply_for(comment_id):
@@ -96,6 +98,7 @@ def main(check=False):
             print(f"! couldn't read comments on {p['id']}: {x}")
             failed += 1
             continue
+        print(f"  {p['id']}: {len(comments)} comment(s): {(p.get('message') or '').splitlines()[0][:60]}")
         for c in comments:
             cid = c["id"]
             if str((c.get("from") or {}).get("id")) == str(page) or log.has(cid):
