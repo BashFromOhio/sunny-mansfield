@@ -1,10 +1,9 @@
-"""Thank people who comment on Spotlight posts, with a reply from the Sunny Mansfield Page.
+"""Thank people who leave kind comments on the Sunny Mansfield Page, with a like and a reply.
 
-It also likes every kind comment on the Page's posts from the last 3 days (the API only allows a "like", not a
-heart). Every kind top-level comment on a recent Spotlight post gets one friendly reply inviting them to nominate someone
-who deserves recognition. A Spotlight post is any Page post from the last few days that recognizes someone:
-a neighbor's story, athlete or business spotlight (captions whose link has utm_campaign=community,
-community-video or spotlight), or any post whose text says "spotlight".
+Bash, Dec 20 2026: every kind comment on any of the Page's posts from the last week gets a like (the API only
+allows a "like", not a heart) and one friendly reply inviting them to nominate someone who deserves recognition.
+Jev decides which comments are kind (word lists as the backup). Spotlight posts (neighbors' stories, athlete and
+business spotlights) are only marked as such in the run log.
 
 Never twice: every reply is remembered in the Supabase table automation_log (kind "fb-spotlight-reply", key =
 the comment's id), and the Page's own replies under a comment are checked too. If the log can't be read,
@@ -29,14 +28,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import auto  # noqa: E402
+import jev  # noqa: E402
 from fb_post import graph  # noqa: E402
 
 LOG_KIND = "fb-spotlight-reply"
 LIKE_KIND = "fb-comment-like"
-LIKE_LOOKBACK = timedelta(days=3)  # every post this new gets its kind comments liked
 MAX_LIKES_PER_RUN = 40
 LOOKBACK = timedelta(days=7)   # Spotlight posts this new still get replies
-MAX_PER_RUN = 10               # never flood a thread, even when a post goes viral; the rest wait for the next run
+MAX_PER_RUN = 15               # never flood a thread, even when a post goes viral; the rest wait for the next run
 SUBMIT = "sunnymansfield.com/submit.html"
 
 # Bash's words (Dec 19 2026): know anyone who needs recognition, feel free to make a submission, we are for the
@@ -51,7 +50,7 @@ REPLIES = [
 ]
 
 
-# Comments the Page likes (and, on Spotlight posts, replies to). Facebook's API only lets a Page "like" a comment;
+# Backup word lists for kind comments (Jev decides when it's set up). Facebook's API only lets a Page "like" a comment;
 # heart reactions can only be given by hand in the app.
 POSITIVE = re.compile(r"congrat|proud|love|thank|bless|amazing|awesome|great|beautiful|wonderful|happy|yay|well done|"
                       r"so good|good job|way to go|inspir|incredible|fantastic|outstanding|deserv|go \w+|beautiful|"
@@ -78,11 +77,36 @@ def recent_posts(page, token, now):
     return got.get("data", [])
 
 
-def posted_at(p):
-    try:
-        return datetime.strptime(p.get("created_time", ""), "%Y-%m-%dT%H:%M:%S%z")
-    except ValueError:
-        return None
+# Jev (TypeSafe) reads each comment and says whether it's kind; the word lists below decide when Jev isn't set up,
+# is down, or didn't answer. Answers are cached in .jev-cache.json, so each comment is only asked about once.
+JEV_VERSION = "comments-1"
+JEV_QUESTIONS = {
+    "kind": {"type": "noul",
+        "instructions": "Is this Facebook comment kind, warm or supportive toward the post or the people in it "
+                        "(congratulations, thanks, praise, pride, love, blessings, cheering someone on)?",
+        "criteria": {"true": "Congratulations, thank you, proud of you, God bless, love this, hearts and praise emojis.",
+                     "false": "Rude, sarcastic, negative, a complaint, spam, a sad or grieving comment (condolences, RIP), "
+                              "or a plain question that needs a real answer."}},
+}
+JEV_KIND = 0.7
+
+
+def jev_state(item):
+    post, comment = item
+    return {"post": ((post.get("message") or "").splitlines() or [""])[0][:200], "comment": (comment.get("message") or "")[:600]}
+
+
+def kind_flags(items):
+    """True/False per (post, comment): Jev's call when it answered, otherwise the word lists."""
+    answers = jev.ask_many(items, jev_state, JEV_QUESTIONS, JEV_VERSION)
+    jev.save()
+    out = []
+    for (post, c), a in zip(items, answers):
+        p = (a or {}).get("kind")
+        out.append(p >= JEV_KIND if isinstance(p, (int, float)) else is_positive(c.get("message")))
+    asked = sum(1 for a in answers if a)
+    print(f"  kind check: Jev answered {asked} of {len(items)} comment(s), word lists decided the rest")
+    return out
 
 
 def is_positive(text):
@@ -118,11 +142,9 @@ def main(check=False):
         print(f"! couldn't read automation_log ({log.error or likes.error or 'unknown error'}), so nothing this run")
         return 1
     replied, liked, failed, skipped = 0, 0, 0, 0
+    items = []  # (post, comment) for every comment by someone else that hasn't been liked and, on Spotlight posts, answered
     for p in posts:
         spotlight = is_spotlight(p.get("message"))
-        when = posted_at(p)
-        if not spotlight and not (when and now - when <= LIKE_LOOKBACK):
-            continue
         try:
             comments = graph("GET", f"{p['id']}/comments", token, fields="id,message,from{id},created_time",
                              filter="toplevel", order="chronological", limit=100).get("data", [])
@@ -138,48 +160,55 @@ def main(check=False):
                   f"{(p.get('message') or '').splitlines()[0][:60] if p.get('message') else ''}")
         for c in comments:
             cid = c["id"]
-            if str((c.get("from") or {}).get("id")) == str(page) or not is_positive(c.get("message")):
+            if str((c.get("from") or {}).get("id")) == str(page) or not (c.get("message") or "").strip():
                 continue
-            said = re.sub(r"\s+", " ", c.get("message") or "")[:60]
-            if not likes.has(cid) and liked < MAX_LIKES_PER_RUN:
-                if not live:
-                    print(f"  would like \"{said}\"")
-                    liked += 1
-                else:
-                    try:
-                        graph("POST", f"{cid}/likes", token)
-                        likes.add(cid, LIKE_KIND)
-                        liked += 1
-                    except Exception as x:
-                        print(f"! couldn't like comment {cid}: {x}")
-                        failed += 1
-            if not spotlight or log.has(cid):
+            if likes.has(cid) and log.has(cid):
                 continue
-            if replied >= MAX_PER_RUN:
-                skipped += 1
-                continue
-            try:
-                if page_already_replied(cid, page, token):
-                    if live:
-                        log.add(cid, LOG_KIND)
-                    continue
-            except RuntimeError as x:
-                print(f"  ! couldn't check replies on comment {cid}: {x}")
-                continue
-            text = reply_for(cid)
+            items.append((p, c))
+    for (p, c), kind in zip(items, kind_flags(items)):
+        if not kind:
+            continue
+        cid = c["id"]
+        said = re.sub(r"\s+", " ", c.get("message") or "")[:60]
+        if not likes.has(cid) and liked < MAX_LIKES_PER_RUN:
             if not live:
-                print(f"  would reply to \"{said}\" on {p['id']}: {text}")
-                replied += 1
+                print(f"  would like \"{said}\"")
+                liked += 1
+            else:
+                try:
+                    graph("POST", f"{cid}/likes", token)
+                    likes.add(cid, LIKE_KIND)
+                    liked += 1
+                except Exception as x:
+                    print(f"! couldn't like comment {cid}: {x}")
+                    failed += 1
+        if log.has(cid):
+            continue
+        if replied >= MAX_PER_RUN:
+            skipped += 1
+            continue
+        try:
+            if page_already_replied(cid, page, token):
+                if live:
+                    log.add(cid, LOG_KIND)
                 continue
-            try:
-                log.add(cid, LOG_KIND)  # log first, so a hiccup after posting can't lead to a second reply
-                graph("POST", f"{cid}/comments", token, message=text)
-                print(f"  replied to \"{said}\" on {p['id']}")
-                replied += 1
-                time.sleep(3)
-            except Exception as x:
-                print(f"! couldn't reply to comment {cid}: {x}")
-                failed += 1
+        except RuntimeError as x:
+            print(f"  ! couldn't check replies on comment {cid}: {x}")
+            continue
+        text = reply_for(cid)
+        if not live:
+            print(f"  would reply to \"{said}\" on {p['id']}: {text}")
+            replied += 1
+            continue
+        try:
+            log.add(cid, LOG_KIND)  # log first, so a hiccup after posting can't lead to a second reply
+            graph("POST", f"{cid}/comments", token, message=text)
+            print(f"  replied to \"{said}\" on {p['id']}")
+            replied += 1
+            time.sleep(3)
+        except Exception as x:
+            print(f"! couldn't reply to comment {cid}: {x}")
+            failed += 1
     print(f"::notice::Comment replies ({'live' if live else 'dry run'}): {len(spot)} Spotlight posts, "
           f"{replied} {'replied' if live else 'would reply'}, {liked} {'liked' if live else 'would like'}, "
           f"{skipped} wait for next run, {failed} failed")

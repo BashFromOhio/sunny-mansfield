@@ -156,9 +156,20 @@ def test_spotlight_replies_once_and_skip_page(monkeypatch):
 
     monkeypatch.setattr(sr, "graph", fake_graph)
     monkeypatch.setattr(sr.auto, "Log", FakeLog)
+    monkeypatch.setattr(sr.jev, "available", lambda: False)  # word lists decide in this test
     monkeypatch.setenv("FB_PAGE_ID", "PAGE")
     monkeypatch.setenv("FB_PAGE_TOKEN", "t")
     monkeypatch.setenv("FB_COMMENT_REPLIES", "on")
     assert sr.main() == 0
     assert [p for p, _ in posted] == ["c1/likes", "c1/comments", "c3/likes", "c4/likes"]
     assert "submit.html" in posted[1][1] and len({sr.reply_for(c) for c in ("a", "b", "c")}) >= 2
+
+
+def test_comment_kindness_uses_jev_then_word_lists(monkeypatch):
+    import fb_spotlight_replies as sr
+    post = {"message": "She Did It"}
+    items = [(post, {"message": "Congratulations"}), (post, {"message": "nice try lol"}), (post, {"message": "So proud"})]
+    monkeypatch.setattr(sr.jev, "ask_many", lambda its, st, q, v: [{"kind": 0.95}, {"kind": 0.1}, None])
+    monkeypatch.setattr(sr.jev, "save", lambda: None)
+    assert sr.kind_flags(items) == [True, False, True]  # Jev for the first two, word lists for the third
+    assert sr.jev_state(items[0]) == {"post": "She Did It", "comment": "Congratulations"}
