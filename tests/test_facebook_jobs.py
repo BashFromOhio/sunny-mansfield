@@ -162,7 +162,7 @@ def test_spotlight_replies_once_and_skip_page(monkeypatch):
     monkeypatch.setenv("FB_COMMENT_REPLIES", "on")
     assert sr.main() == 0
     assert [p for p, _ in posted] == ["c1/likes", "c1/comments", "c3/likes", "c4/likes"]
-    assert "submit.html" not in posted[1][1] and "proud" in posted[1][1].lower()
+    assert "proud" in posted[1][1].lower() and "commenting" not in posted[1][1].lower()
     assert len({sr.reply_for(c, "So proud!") for c in ("a", "b", "c")}) >= 2
 
 
@@ -188,3 +188,12 @@ def test_comment_kindness_uses_jev_then_word_lists(monkeypatch):
     monkeypatch.setattr(sr.jev, "save", lambda: None)
     assert sr.kind_flags(items) == [True, False, True]  # Jev for the first two, word lists for the third
     assert sr.jev_state(items[0]) == {"post": "She Did It", "comment": "Congratulations"}
+
+def test_replies_sometimes_invite_good_news():
+    import fb_spotlight_replies as sr
+    ids = [f"{i}_{i * 7}" for i in range(60)]
+    thanks = [sr.reply_for(c, "Thank you for sharing this!", "") for c in ids]
+    invited = [r for r in thanks if sr.SUBMIT in r]
+    assert 0 < len(invited) < len(thanks) / 2           # now and then, not on every reply
+    marie = "Thank you for this, so kind to mention little Ole me. God bless you"
+    assert not any(sr.SUBMIT in sr.reply_for(c, marie, "Marie") for c in ids)   # never to the featured person

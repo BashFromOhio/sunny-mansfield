@@ -63,6 +63,14 @@ REPLY_KINDS = [
      ["Thanks for stopping by{n} " + HEART,
       "Appreciate you{n}! " + SUN]),
 ]
+# Bash, Dec 20 2026: the replies CAN invite people to pass along good news with the submit link, but only now and
+# then, and only on warm thank-you / love / congrats comments (never on the featured person's own comment).
+SUBMIT = "sunnymansfield.com/submit.html"
+INVITE_KINDS = {"congrats", "thanks", "love"}
+INVITE_EVERY = 3   # about 1 in 3 of those replies
+INVITES = ["If you ever have good news of your own, pass the word: " + SUBMIT,
+           "Got some good news to share? Send it our way at " + SUBMIT,
+           "Know someone with good news? We'd love to hear it: " + SUBMIT]
 BLESS = re.compile(r"god bless|bless(ings?)? (you|y'all|all)|\bblessed\b")
 BLESS_ENDINGS = ["God bless you too " + PRAY, "Blessings right back to you " + PRAY]
 
@@ -77,14 +85,16 @@ def reply_for(comment_id, message="", name=""):
     t = (message or "").lower()
     pick = sum(map(ord, comment_id))
     n = f", {name}" if name else ""
-    for _kind, pat, options in REPLY_KINDS:
+    for kind, pat, options in REPLY_KINDS:
         if re.search(pat, t):
             text = options[pick % len(options)].format(n=n)
             break
     if BLESS.search(t):
         ending = BLESS_ENDINGS[pick % len(BLESS_ENDINGS)]
         text = re.sub(r"\s*\W*$", "", text.split(" " + HEART)[0].split(" " + SUN)[0]) + ". " + ending
-        text = text.replace("!.", "!").replace("?.", "?")
+        return text.replace("!.", "!").replace("?.", "?")
+    if kind in INVITE_KINDS and (pick // 7) % INVITE_EVERY == 0:
+        text += " " + INVITES[(pick // 3) % len(INVITES)]
     return text
 
 
