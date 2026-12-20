@@ -83,7 +83,7 @@ jobs:
       # Reply to comments on Spotlight posts, inviting people to nominate someone who deserves recognition. Once per comment
       # (automation_log). Dry run until the repo variable FB_COMMENT_REPLIES is "on"; the Page token needs
       # pages_read_user_content and pages_manage_engagement to read and answer comments.
-      - name: Reply to Spotlight comments
+      - name: Reply to Spotlight comments and like kind comments
         if: github.event_name != 'push'
         continue-on-error: true
         run: python3 tools/fb_spotlight_replies.py
