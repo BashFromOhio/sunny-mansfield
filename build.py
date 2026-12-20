@@ -4873,17 +4873,17 @@ def sunny_form(cfg, fid, section, fields, button, title_tpl="", signin=False, ve
     who_line = """<p class="hint" data-in hidden>Signed in as <b data-who></b>. <button class="textbtn" type="button" data-signout>Sign out</button></p>"""
     if signin == "social" and social:
         if verify:
-            head, why = "Skip the email code", f"Sign in with {social_names(cfg)} and we know the email is yours, so there is no code to type."
+            head, why = "Skip the email code", f"Tap Continue with {social_names(cfg)} and you're done: no code to type, and your email is never shown."
         else:
-            head, why = "Save a step", f"Sign in with {social_names(cfg)} and we fill in your email for you. It is never shown on the site."
+            head, why = "Save a step", f"Tap Continue with {social_names(cfg)} and we fill in your email for you. It is never shown on the site."
         sign = f"""<div class="signin fld wide" data-oauth-box><span class="caps">{head}</span>
 <p class="hint" data-out>{why}</p>{who_line}
 <div class="row" data-out>{social}</div><p class="hint" data-oauth-msg role="status" aria-live="polite"></p></div>"""
     elif signin == True:
-        intro = (f"Sign in with {social_names(cfg)}, or with the email and password your editor gave you. If that email is on our "
-                 "verified list, your posts go live on their own." if social else
+        intro = (f"One tap with {social_names(cfg)} and you're signed in, no password to remember. If that email is on our "
+                 "verified list, your posts go live on their own. Have a password from your editor? That works too." if social else
                  "Sign in with the email and password your editor gave you, and your posts go live on their own.")
-        sign = f"""<div class="signin fld wide" data-oauth-box><span class="caps">Verified contributor?</span>
+        sign = f"""<div class="signin fld wide" data-oauth-box><span class="caps">{f"Verified contributor? Sign in with {social_names(cfg)}" if social else "Verified contributor?"}</span>
 <p class="hint" data-out>{intro}</p>{who_line}
 {f'<div class="row" data-out>{social}</div><p class="hint" data-oauth-msg role="status" aria-live="polite"></p>' if social else ""}<div class="row" data-out><input type="email" placeholder="you@example.com" data-signin-email aria-label="Email to sign in" autocomplete="username">
 <input type="password" placeholder="password" data-signin-pass aria-label="Password" autocomplete="current-password">
@@ -5028,7 +5028,7 @@ def page_title(script, title, intro):
 BIRTHDAY_STEPS = [
     "Type their name and their birthday. No year, nothing else needed.",
     "Want more? Check \u201cAdd a photo, message or Cash App\u201d to add their picture, a line from you, or their $Cashtag so friends can send a birthday gift.",
-    "Confirm with the 6-digit code we email you. Then an editor approves it. It goes up on our Facebook page on their birthday and stays on the site for two days.",
+    "Confirm it's you: one tap with Continue with Google, or type the 6-digit code we email you. Then an editor approves it. It goes up on our Facebook page on their birthday and stays on the site for two days.",
 ]
 
 
@@ -5199,7 +5199,7 @@ def render_birthdays(cfg, birthdays, stories):
           .replace('maxlength="200"', 'maxlength="21" autocapitalize="off" spellcheck="false" placeholder="$Cashtag" pattern="[$]?[A-Za-z0-9_]*[A-Za-z][A-Za-z0-9_]*" title="Letters, numbers or underscores, up to 20, like $JakeMiller"')
         + '<input type="hidden" name="link">'
         + "</div>",
-        field("email", "Your email", "email", req=True, hint="We email you a 6-digit code to make sure it's really you. Never shown on the site."),
+        field("email", "Your email", "email", req=True, hint="Signed in with Google above? You're all set. Otherwise we email you a 6-digit code to make sure it's really you. Never shown on the site."),
         field("bday_ok", "Yes, post it. I know them and they'd be happy with a public birthday shout-out on Sunny Mansfield "
               "and its Facebook page (for anyone under 18, I'm their parent or guardian, or have their OK).", "checkbox",
               req=True, consent="Birthday person OK with a public shout-out"),
@@ -5325,7 +5325,7 @@ def render_submit(cfg, stories):
 <section class="wrap civic"><div class="box"><span class="caps kicker">What happens next</span><h2 class="hed">From your phone to the front page</h2>
 <ol class="steps">
 <li><span class="n">1</span><span>You fill out the short form above. It goes into our review queue.</span></li>
-<li><span class="n">2</span><span>An editor approves it, usually within a day. <b>Verified contributors</b> who sign in skip the line and go live within 20 minutes.</span></li>
+<li><span class="n">2</span><span>An editor approves it, usually within a day. <b>Verified contributors</b> tap Continue with Google at the top of the form, skip the line and go live within 20 minutes.</span></li>
 <li><span class="n">3</span><span>Your story gets its own page with your name on it and a Share button, so friends and family can pass it along on Facebook.</span></li>
 </ol></div>
 <div class="box"><span class="caps kicker">Before you send</span><h2 class="hed">Three quick rules</h2>
@@ -5370,7 +5370,7 @@ def render_rules(cfg, stories):
 <ol class="steps">
 <li><span class="n">1</span><span><b>Apply.</b> A two-minute form: your name, your town, and what you'd like to cover.</span></li>
 <li><span class="n">2</span><span><b>Quick check.</b> An editor confirms you're a real person with a Richland County connection. Under 18? We'll need a parent or guardian's OK.</span></li>
-<li><span class="n">3</span><span><b>Post freely.</b> Once verified, your posts go live on their own within 2 hours, with your name on them.</span></li>
+<li><span class="n">3</span><span><b>Post freely.</b> Once verified, tap <b>Continue with Google</b> on the <a class="link" href="{e(site)}/submit.html">submit form</a> and post. Your posts go live on their own within 2 hours, with your name on them. No password to remember.</span></li>
 </ol>
 <div class="share"><a class="btn solid" href="{e(join)}">Apply to join</a><a class="textbtn" href="{e(site)}/submit.html">Or just send a story</a></div></div>
 <div class="box" id="rules"><span class="caps kicker">The Sunny rules</span><h2 class="hed">Eight rules, one idea: lift people up</h2>
@@ -5379,7 +5379,7 @@ def render_rules(cfg, stories):
 </section>
 <section class="wrap formbox" id="apply"><h2 class="label">Apply to join</h2>{sunny_form(cfg, "apply-form", "Join the team", [
         field("name", "Your name", req=True),
-        field("email", "Your email", "email", True, "We'll email you when you're verified."),
+        field("email", "Your email", "email", True, "Use your Gmail or Google email if you have one, so you can sign in with one tap. We'll email you when you're verified."),
         field("role", "Role", "select", True, opts=["Community editor", "Student reporter", "Student intern", "Business correspondent", "Mentor and motivator"]),
         field("town", "Town or neighborhood"),
         field("summary", "What would you like to cover?", "textarea", True, "Students: include your school and grade."),
@@ -5663,14 +5663,14 @@ def render_partners(cfg, stories):
 <div class="box"><span class="caps kicker">How it works</span><h2 class="hed">Three steps</h2>
 <ol class="steps"><li><span class="n">1</span><span><b>Apply below.</b> Two minutes: your group, who'll post, and what you'd share.</span></li>
 <li><span class="n">2</span><span><b>Quick check.</b> An editor confirms you're the real group with a Richland County connection.</span></li>
-<li><span class="n">3</span><span><b>Post freely.</b> Sign in on the <a class="link" href="{e(site)}/submit.html">Share your news</a> page with the email you used, and your posts skip the line.</span></li></ol>
+<li><span class="n">3</span><span><b>Post freely.</b> Tap <b>Continue with Google</b> on the <a class="link" href="{e(site)}/submit.html">Share your news</a> page with the email you used, and your posts skip the line.</span></li></ol>
 <p class="note">Partners follow <a class="link" href="{e(site)}/rules.html#rules">the Sunny rules</a> like everyone else: lift people up.</p></div>
 </section>
 <section class="wrap formbox" id="apply"><h2 class="label">Apply to be a Sunny Partner</h2>{sunny_form(cfg, "partner-form", "Join the team", [
         field("business", "Group or business name", req=True),
         field("role", "What kind of group?", "select", True, opts=PARTNER_TYPES),
         field("name", "Your name", req=True),
-        field("email", "Email you'll post with", "email", True, "We'll email you when you're verified. Use this email to sign in when you post."),
+        field("email", "Email you'll post with", "email", True, "Use your Gmail or Google email if you have one, so you can sign in with one tap. We'll email you when you're verified."),
         field("town", "Town"),
         field("summary", "What good news would you share?", "textarea", True, "Games, events, fundraisers, honors, new programs..."),
         field("link", "Website or Facebook page", "url"),
@@ -5897,7 +5897,7 @@ def render_write_guide(cfg, stories):
 <h2 class="hed" id="verified">Writing every week? Get verified</h2>
 <p>Verified writers' stories go live on their own, without waiting for an editor. <a class="link" href="{e(site)}/rules.html#apply">Apply here</a>
 and choose <b>Student reporter</b> or <b>Student intern</b>. Put your school and grade in your application. If you're under 18,
-add a parent or guardian's name and email. Once an editor verifies you, you'll get a way to sign in at the top of the submit form.</p>
+add a parent or guardian's name and email. Use your Google email (a school Google account works too). Once an editor verifies you, tap <b>Continue with Google</b> at the top of the submit form and your stories go live on their own.</p>
 <h2 class="hed" id="advisors">For teachers and advisors</h2>
 <ul><li>Every story is read by an editor before it goes up, unless the writer has been verified.</li>
 <li>We need a parent or guardian's OK for any writer, or anyone pictured, under 18.</li>
