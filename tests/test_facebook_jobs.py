@@ -123,7 +123,8 @@ def test_video_share_waits_without_log(monkeypatch, tmp_path):
 def test_spotlight_replies_once_and_skip_page(monkeypatch):
     import fb_spotlight_replies as sr
     assert sr.is_spotlight("Business spotlight: Doc's Deli") and sr.is_spotlight("https://sunnymansfield.com/b/docs.html")
-    assert not sr.is_spotlight("Dog of the day")
+    assert sr.is_spotlight("She Did It\nhttps://sunnymansfield.com/s/x.html?utm_source=facebook&utm_medium=social&utm_campaign=community")
+    assert not sr.is_spotlight("Dog of the day https://sunnymansfield.com/pets.html?utm_campaign=post")
     posted = []
 
     def fake_graph(method, path, token, **params):
