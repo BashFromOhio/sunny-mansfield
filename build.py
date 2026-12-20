@@ -7875,7 +7875,7 @@ function item(r){{const when=new Date(r.created_at).toLocaleString();
  const facts=[['Section',r.section],['By',r.name],['Role',r.role],['Town',r.town],['Business',r.business],[r.section==='Birthday'?'Birthday':'Event date',r.section==='Birthday'&&r.event_date?new Date(r.event_date+'T12:00').toLocaleDateString('en-US',{{month:'long',day:'numeric'}}):r.event_date],['Price',r.price],['Contact',r.contact],['Email',r.email],['Email check',r.section==='Birthday'?(r.verified_at?'Confirmed with a code':'Not confirmed'):''],['Consent',r.consent&&r.consent.split('\\n').join(' · ')],['Sent',when],['Status',r.status+(r.reviewed_by?' by '+r.reviewed_by:'')+(r.given_at?' · given away':'')],['Reason',r.review_note]].filter(x=>x[1]);
  const link=/^https?:\/\//i.test(r.link||'')?`<a class="link" href="${{esc(r.link)}}" target="_blank" rel="noopener">Open link</a>`:'';
  const btn=(a,t,c='')=>`<button class="btn sm ${{c}}" type="button" data-act="${{a}}" data-id="${{r.id}}">${{t}}</button>`;
- let acts='';if(r.section==='Join the team')acts=btn('verify-approve','Approve and verify','solid')+btn('reject','Decline');
+ let acts='';if(r.section==='Join the team')acts=r.status==='approved'?btn('welcome','Send welcome email again'):btn('verify-approve','Approve and verify','solid')+btn('reject','Decline');
  else if(r.section==='Bracket')acts=btn('edit-bracket','Edit','solid');
  else if(r.status!=='approved')acts=btn('approve','Approve','solid')+btn('reject','Reject')+(r.email?btn('verify-approve','Approve and verify sender'):'');
  else acts=btn('reject','Take down')+(r.section==='Free Stuff'&&!r.given_at?btn('given','Mark given away'):'');acts+=btn('delete','Delete','ghost');
@@ -7927,6 +7927,7 @@ document.addEventListener('click',async ev=>{{const t=ev.target.closest('[data-q
  let note=null;if(act==='reject'){{const bx=b.closest('.share'),r1=bx.querySelector('.rsn').value,r2=bx.querySelector('.rsn-note').value.trim();
   if(!r1&&!r2){{say('Pick a reason or type a note first.');return}}note=[r1,r2].filter(Boolean).join(': ').slice(0,500)}}
  b.disabled=true;let error;
+ if(act==='welcome'){{const r=await welcome(id,true);say(r);b.disabled=false;return}}
  if(act==='given'){{(({{error}}=await sb.from('submissions').update({{given_at:new Date().toISOString()}}).eq('id',id)));if(!error){{say('Marked given away. It shows greyed out for 3 days, then comes down.');rebuild();load();return}}}}
  else if(act==='delete'){{(({{error}}=await sb.from('submissions').delete().eq('id',id)));
   const paths=(row.photo||'').split(/\\s+/).map(u=>(u.match(/\/object\/public\/photos\/(.+)$/)||[])[1]).filter(Boolean).map(decodeURIComponent);
@@ -7935,7 +7936,14 @@ document.addEventListener('click',async ev=>{{const t=ev.target.closest('[data-q
   if(!error){{const upd={{status:act==='reject'?'rejected':'approved',reviewed_at:new Date().toISOString(),reviewed_by:me}};if(act==='reject')upd.review_note=note;
    (({{error}}=await sb.from('submissions').update(upd).eq('id',id)));
    if(error&&/review_note/.test(error.message||'')){{delete upd.review_note;(({{error}}=await sb.from('submissions').update(upd).eq('id',id)));if(!error)say('Rejected, but the reason was not saved: run the updated schema.sql in Supabase.')}}}}}}
- if(error){{say(error.message);b.disabled=false;return}}if(!/not saved/.test($('desk-msg').textContent)||act!=='reject')say(act==='reject'?'Done. It will not appear on the site. Reason saved.':act==='delete'?'Deleted.':b.closest('.qitem').querySelector('.kicker').textContent==='Birthday'?'Approved. It will show on their birthday (and on Facebook that morning).':'Approved. It will be on the site within 20 minutes.');rebuild();load()}});
+ if(error){{say(error.message);b.disabled=false;return}}if(!/not saved/.test($('desk-msg').textContent)||act!=='reject')say(act==='reject'?'Done. It will not appear on the site. Reason saved.':act==='delete'?'Deleted.':b.closest('.qitem').querySelector('.kicker').textContent==='Birthday'?'Approved. It will show on their birthday (and on Facebook that morning).':'Approved. It will be on the site within 20 minutes.');
+ if(act==='verify-approve'&&b.closest('.qitem').querySelector('.kicker').textContent==='Join the team')say('Approved and verified. '+await welcome(id,false));
+ rebuild();load()}});
+// Email a newly approved team member: they're in, a sign-in link, how to post (the "welcome" function, which also
+// gives them a login so the sign-in link works). Sent once per person unless "again" is set.
+async function welcome(id,again){{const {{data,error}}=await sb.functions.invoke('welcome',{{body:{{id,again}}}});
+ if(error)return 'The welcome email did not send ('+(error.context&&error.context.status===404?'the welcome function is not set up yet':error.message)+').';
+ return data&&data.already?'They were already sent a welcome email.':'Welcome email sent.'}}
 // Ask the site to rebuild now (the "rebuild" function), a few seconds after the last change, so approvals,
 // take-downs and deletes show in about 2 minutes. Without the function the regular 15-minute refresh still runs.
 let rbT;function rebuild(){{clearTimeout(rbT);rbT=setTimeout(async()=>{{const {{error}}=await sb.functions.invoke('rebuild');

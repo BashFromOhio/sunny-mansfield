@@ -99,7 +99,7 @@ Only signed-in admins can start a rebuild.
 ## How it works day to day
 
 - **Waiting**: new posts. Choose **Approve** or **Reject**. **Approve and verify sender** also adds the sender to the verified list.
-- **Team applications**: choose **Approve and verify** to make someone a verified contributor.
+- **Team applications**: choose **Approve and verify** to make someone a verified contributor. They get a welcome email right away with a sign-in link and how to post (step 13). **Send welcome email again** resends it.
 - **Ad inquiries**: messages from businesses about advertising. Reply to them by email.
 - **Verified people**: add or remove people. A verified person who signs in on the submit page (with the "Email me a sign-in link" button) goes live without review, except for fundraisers, which always wait for an editor.
 - **Birthday shout-outs** show up in **Waiting** once the sender confirms their email, with the birthday shown as a date. Approve one and it shows on the front page and `birthdays.html` for two days starting on the person's next birthday, and posts to Facebook at 9 a.m. on the birthday. Each one runs once.
@@ -176,3 +176,12 @@ On a birthday shout-out, signing in as the same email replaces the 6-digit code 
    `https://www.sunnymansfield.com/**` are listed, so people come back to the page they started on.
 5. In `config.json`, set `"social_login": ["google", "facebook"]` (or just the one that is on). The buttons show with
    the next build; until then nobody sees them.
+
+## 13. Welcome email for new team members (added December 2026)
+
+When you press **Approve and verify** on a Join the team application, the `welcome` function gives the person a site login (sign-ups are closed, so without one they can't sign in) and emails them: they're approved, a one-tap sign-in link, how to post, and what a great post needs (a real photo and 50+ words). Each person gets it once.
+
+1. In Supabase, open **Edge Functions → Deploy a new function**, name it `welcome`, and paste in `supabase/functions/welcome/index.ts`.
+2. It uses the same `RESEND_API_KEY` secret as the other email functions, so there's nothing else to add.
+
+Optional secrets: `WELCOME_FROM` (default `Sunny Mansfield <hello@sunnymansfield.com>`) and `REPORT_EMAIL` (where their replies go, default `hello@sunnymansfield.com`).
