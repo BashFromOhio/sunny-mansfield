@@ -1,6 +1,7 @@
 """Thank people who comment on Spotlight posts, with a reply from the Sunny Mansfield Page.
 
-Every top-level comment on a recent Spotlight post gets one friendly reply inviting them to nominate someone
+It also likes every kind comment on the Page's posts from the last 3 days (the API only allows a "like", not a
+heart). Every kind top-level comment on a recent Spotlight post gets one friendly reply inviting them to nominate someone
 who deserves recognition. A Spotlight post is any Page post from the last few days that recognizes someone:
 a neighbor's story, athlete or business spotlight (captions whose link has utm_campaign=community,
 community-video or spotlight), or any post whose text says "spotlight".
@@ -31,6 +32,9 @@ import auto  # noqa: E402
 from fb_post import graph  # noqa: E402
 
 LOG_KIND = "fb-spotlight-reply"
+LIKE_KIND = "fb-comment-like"
+LIKE_LOOKBACK = timedelta(days=3)  # every post this new gets its kind comments liked
+MAX_LIKES_PER_RUN = 40
 LOOKBACK = timedelta(days=7)   # Spotlight posts this new still get replies
 MAX_PER_RUN = 10               # never flood a thread, even when a post goes viral; the rest wait for the next run
 SUBMIT = "sunnymansfield.com/submit.html"
@@ -47,6 +51,17 @@ REPLIES = [
 ]
 
 
+# Comments the Page likes (and, on Spotlight posts, replies to). Facebook's API only lets a Page "like" a comment;
+# heart reactions can only be given by hand in the app.
+POSITIVE = re.compile(r"congrat|proud|love|thank|bless|amazing|awesome|great|beautiful|wonderful|happy|yay|well done|"
+                      r"so good|good job|way to go|inspir|incredible|fantastic|outstanding|deserv|go \w+|beautiful|"
+                      r"sweet|cute|adorable|wow|bravo|excellent|best|support|keep it up|so cool|nice")
+NEGATIVE = re.compile(r"hate|stupid|scam|fake|ugly|worst|terrible|trash|shame|disgust|liar|ridiculous|sucks|wtf|idiot|"
+                      r"horrible|awful|garbage|clown|\brip\b|rest in peace|condolence|sorry for|pray for|not\b|n't\b|why\b|\?")
+POSITIVE_EMOJI = ["\u2764", "\U0001F64F", "\U0001F389", "\U0001F44F", "\U0001F4AF", "\U0001F970", "\U0001F60D", "\U0001F499",
+                  "\U0001F49B", "\U0001F525", "\U0001F64C", "\U0001F44D", "\U0001F973", "\U0001F496", "\U0001F495", "\u263A"]
+
+
 def is_spotlight(message):
     m = (message or "").lower()
     return ("spotlight" in m or "sunnymansfield.com/b/" in m
@@ -57,10 +72,25 @@ def reply_for(comment_id):
     return REPLIES[sum(map(ord, comment_id)) % len(REPLIES)]
 
 
-def spotlight_posts(page, token, now):
+def recent_posts(page, token, now):
     got = graph("GET", f"{page}/posts", token, fields="id,message,created_time", limit=100,
                 since=int((now - LOOKBACK).timestamp()))
-    return [p for p in got.get("data", []) if is_spotlight(p.get("message"))]
+    return got.get("data", [])
+
+
+def posted_at(p):
+    try:
+        return datetime.strptime(p.get("created_time", ""), "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None
+
+
+def is_positive(text):
+    """A kind comment: has a warm word or emoji and nothing unkind. Unsure comments get neither a like nor a reply."""
+    t = (text or "").lower()
+    if NEGATIVE.search(t):
+        return False
+    return bool(POSITIVE.search(t)) or any(e in (text or "") for e in POSITIVE_EMOJI)
 
 
 def page_already_replied(comment_id, page, token):
@@ -72,22 +102,27 @@ def main(check=False):
     now = datetime.now(timezone.utc)
     live = auto.is_on("FB_COMMENT_REPLIES") and not check
     page, token = os.environ.get("FB_PAGE_ID", "").strip(), os.environ.get("FB_PAGE_TOKEN", "").strip()
-    print(f"Spotlight comment replies. Mode: {'LIVE' if live else 'dry run (set FB_COMMENT_REPLIES=on to reply)'}")
+    print(f"Comment replies and likes. Mode: {'LIVE' if live else 'dry run (set FB_COMMENT_REPLIES=on to reply)'}")
     if not (page and token):
         print("FB_PAGE_ID / FB_PAGE_TOKEN aren't set, so nothing can be read.")
         return 0
     try:
-        posts = spotlight_posts(page, token, now)
+        posts = recent_posts(page, token, now)
     except RuntimeError as x:
         print(f"! couldn't read the Page's posts: {x}")
         return 1
-    print(f"  {len(posts)} Spotlight post(s) in the last {LOOKBACK.days} days")
-    log = auto.Log().load(LOG_KIND)
-    if not log.ok and live:
-        print(f"! couldn't read automation_log ({log.error or 'unknown error'}), so no replies this run")
+    spot = [p for p in posts if is_spotlight(p.get("message"))]
+    print(f"  {len(posts)} post(s) in the last {LOOKBACK.days} days, {len(spot)} Spotlight")
+    log, likes = auto.Log().load(LOG_KIND), auto.Log().load(LIKE_KIND)
+    if not (log.ok and likes.ok) and live:
+        print(f"! couldn't read automation_log ({log.error or likes.error or 'unknown error'}), so nothing this run")
         return 1
-    replied, failed, skipped = 0, 0, 0
+    replied, liked, failed, skipped = 0, 0, 0, 0
     for p in posts:
+        spotlight = is_spotlight(p.get("message"))
+        when = posted_at(p)
+        if not spotlight and not (when and now - when <= LIKE_LOOKBACK):
+            continue
         try:
             comments = graph("GET", f"{p['id']}/comments", token, fields="id,message,from{id},created_time",
                              filter="toplevel", order="chronological", limit=100).get("data", [])
@@ -98,10 +133,27 @@ def main(check=False):
             print(f"! couldn't read comments on {p['id']}: {x}")
             failed += 1
             continue
-        print(f"  {p['id']}: {len(comments)} comment(s): {(p.get('message') or '').splitlines()[0][:60]}")
+        if comments:
+            print(f"  {p['id']}{' (Spotlight)' if spotlight else ''}: {len(comments)} comment(s): "
+                  f"{(p.get('message') or '').splitlines()[0][:60] if p.get('message') else ''}")
         for c in comments:
             cid = c["id"]
-            if str((c.get("from") or {}).get("id")) == str(page) or log.has(cid):
+            if str((c.get("from") or {}).get("id")) == str(page) or not is_positive(c.get("message")):
+                continue
+            said = re.sub(r"\s+", " ", c.get("message") or "")[:60]
+            if not likes.has(cid) and liked < MAX_LIKES_PER_RUN:
+                if not live:
+                    print(f"  would like \"{said}\"")
+                    liked += 1
+                else:
+                    try:
+                        graph("POST", f"{cid}/likes", token)
+                        likes.add(cid, LIKE_KIND)
+                        liked += 1
+                    except Exception as x:
+                        print(f"! couldn't like comment {cid}: {x}")
+                        failed += 1
+            if not spotlight or log.has(cid):
                 continue
             if replied >= MAX_PER_RUN:
                 skipped += 1
@@ -115,7 +167,6 @@ def main(check=False):
                 print(f"  ! couldn't check replies on comment {cid}: {x}")
                 continue
             text = reply_for(cid)
-            said = re.sub(r"\s+", " ", c.get("message") or "")[:60]
             if not live:
                 print(f"  would reply to \"{said}\" on {p['id']}: {text}")
                 replied += 1
@@ -129,8 +180,9 @@ def main(check=False):
             except Exception as x:
                 print(f"! couldn't reply to comment {cid}: {x}")
                 failed += 1
-    print(f"::notice::Spotlight replies ({'live' if live else 'dry run'}): {len(posts)} posts, "
-          f"{replied} {'replied' if live else 'would reply'}, {skipped} wait for next run, {failed} failed")
+    print(f"::notice::Comment replies ({'live' if live else 'dry run'}): {len(spot)} Spotlight posts, "
+          f"{replied} {'replied' if live else 'would reply'}, {liked} {'liked' if live else 'would like'}, "
+          f"{skipped} wait for next run, {failed} failed")
     return 1 if failed else 0
 
 

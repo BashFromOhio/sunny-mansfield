@@ -129,21 +129,23 @@ def test_spotlight_replies_once_and_skip_page(monkeypatch):
 
     def fake_graph(method, path, token, **params):
         if method == "POST":
-            posted.append((path, params["message"]))
+            posted.append((path, params.get("message", "")))
             return {"id": "r"}
         if path.endswith("/posts"):
             return {"data": [{"id": "p_1", "message": "Athlete spotlight!"}, {"id": "p_2", "message": "Home of the day"}]}
         if path == "p_1/comments":
             return {"data": [{"id": "c1", "message": "So proud!"}, {"id": "c2", "from": {"id": "PAGE"}, "message": "x"},
-                             {"id": "c3", "message": "Seen"}, {"id": "c4", "message": "Already answered"}]}
+                             {"id": "c3", "message": "Love this"}, {"id": "c4", "message": "Congrats!"},
+                             {"id": "c5", "message": "This is fake"}]}
         if path == "c4/comments":
             return {"data": [{"from": {"id": "PAGE"}, "message": "thanks"}]}
         return {"data": []}
 
     class FakeLog:
-        ok, error, seen = True, "", {"c3"}
+        ok, error = True, ""
 
         def load(self, kind):
+            self.seen = {"c3"} if kind == sr.LOG_KIND else set()  # c3 already got its reply on an earlier run
             return self
 
         def has(self, k):
@@ -158,5 +160,5 @@ def test_spotlight_replies_once_and_skip_page(monkeypatch):
     monkeypatch.setenv("FB_PAGE_TOKEN", "t")
     monkeypatch.setenv("FB_COMMENT_REPLIES", "on")
     assert sr.main() == 0
-    assert [p for p, _ in posted] == ["c1/comments"]
-    assert "submit.html" in posted[0][1] and len({sr.reply_for(c) for c in ("a", "b", "c")}) >= 2
+    assert [p for p, _ in posted] == ["c1/likes", "c1/comments", "c3/likes", "c4/likes"]
+    assert "submit.html" in posted[1][1] and len({sr.reply_for(c) for c in ("a", "b", "c")}) >= 2
