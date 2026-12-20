@@ -162,7 +162,22 @@ def test_spotlight_replies_once_and_skip_page(monkeypatch):
     monkeypatch.setenv("FB_COMMENT_REPLIES", "on")
     assert sr.main() == 0
     assert [p for p, _ in posted] == ["c1/likes", "c1/comments", "c3/likes", "c4/likes"]
-    assert "submit.html" in posted[1][1] and len({sr.reply_for(c) for c in ("a", "b", "c")}) >= 2
+    assert "submit.html" not in posted[1][1] and "proud" in posted[1][1].lower()
+    assert len({sr.reply_for(c, "So proud!") for c in ("a", "b", "c")}) >= 2
+
+
+def test_replies_answer_the_comment_like_a_person():
+    import fb_spotlight_replies as sr
+    marie = ("Thank you so much for this. How very kind & thoughtful of you to mention little Ole me. "
+             "God bless you & all who commented \u2764\ufe0f\U0001F64F")
+    name = sr.first_name({"from": {"name": "Marie Williams"}})
+    for cid in ("a", "b", "c"):
+        text = sr.reply_for(cid, marie, name)
+        assert "Marie" in text and "bless" in text.lower()
+        assert "http" not in text and "submit" not in text.lower() and "commenting" not in text.lower()
+        assert len(text) < 90
+    assert sr.first_name({"from": {"id": "1"}}) == "" and sr.first_name({}) == ""
+    assert ", " not in sr.reply_for("a", "Love this!", "")
 
 
 def test_comment_kindness_uses_jev_then_word_lists(monkeypatch):

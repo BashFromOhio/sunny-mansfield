@@ -1,7 +1,7 @@
 """Thank people who leave kind comments on the Sunny Mansfield Page, with a like and a reply.
 
 Bash, Dec 20 2026: every kind comment on any of the Page's posts from the last week gets a like (the API only
-allows a "like", not a heart) and one friendly reply inviting them to nominate someone who deserves recognition.
+allows a "like", not a heart) and one short reply that answers what they said, written to sound like a person (no link, no pitch).
 Jev decides which comments are kind (word lists as the backup). Spotlight posts (neighbors' stories, athlete and
 business spotlights) are only marked as such in the run log.
 
@@ -36,18 +36,56 @@ LIKE_KIND = "fb-comment-like"
 MAX_LIKES_PER_RUN = 40
 LOOKBACK = timedelta(days=7)   # Spotlight posts this new still get replies
 MAX_PER_RUN = 15               # never flood a thread, even when a post goes viral; the rest wait for the next run
-SUBMIT = "sunnymansfield.com/submit.html"
-
-# Bash's words (Dec 19 2026): know anyone who needs recognition, feel free to make a submission, we are for the
-# people's voices. A few versions, picked by comment, so the Page doesn't repeat itself word for word.
-REPLIES = [
-    "Thank you for the love! \U0001F49B If you know anyone who deserves some recognition, feel free to send them our way "
-    f"at {SUBMIT}. Sunny Mansfield is for the people, and we're here to share your voices. \u2600\ufe0f",
-    "Thanks for commenting! Know a neighbor, business or student who deserves a spotlight? Feel free to make a "
-    f"submission at {SUBMIT}. We're here for the people and your voices. \u2600\ufe0f",
-    "We appreciate you! \U0001F64C Is there someone in Mansfield you think needs some recognition? Submit them at "
-    f"{SUBMIT}. This page is for the people, and every voice matters here. \u2600\ufe0f",
+# Bash, Dec 20 2026: the old replies ("Thanks for commenting! Know a neighbor... submit at ...") sounded like a bot.
+# Replies are now short and answer what the person actually said, like someone from the Page wrote them: no
+# submission link and no pitch. The first name is used when Facebook shares it. Several wordings per kind of
+# comment, picked by comment id, so the Page doesn't repeat itself word for word.
+HEART, PRAY, SUN = "\U0001F49B", "\U0001F64F", "\u2600\ufe0f"
+REPLY_KINDS = [
+    # (what the comment is, pattern, replies). The first match wins; {n} is ", Marie" or "".
+    ("featured", r"\b(me|my|myself|mention(ing|ed)? us|featur(e|ed|ing) us|our (family|team|son|daughter|kids?|business|shop|store))\b",
+     ["It was our pleasure{n}! You deserve it " + HEART,
+      "Our pleasure{n}. Mansfield is lucky to have you " + HEART,
+      "Glad we got to share it{n}. You earned every word " + HEART]),
+    ("congrats", r"congrat|proud|way to go|well done|good job|go \w+|bravo|keep it up|deserv",
+     ["So proud of this one too{n}! " + SUN,
+      "Right? Mansfield is proud{n} " + HEART,
+      "Couldn't agree more{n}! " + SUN]),
+    ("thanks", r"thank|appreciat",
+     ["Thank you for reading{n}! " + HEART,
+      "Thanks for being here{n} " + SUN,
+      "We appreciate you{n}! " + HEART]),
+    ("love", r"love|beautiful|amazing|awesome|wonderful|incredible|fantastic|sweet|cute|adorable|wow|so cool|nice|great|best",
+     ["We loved this one too{n} " + HEART,
+      "Same here{n}! Stories like this make our day " + SUN,
+      "Glad it made you smile{n} " + HEART]),
+    ("other", r"",
+     ["Thanks for stopping by{n} " + HEART,
+      "Appreciate you{n}! " + SUN]),
 ]
+BLESS = re.compile(r"god bless|bless(ings?)? (you|y'all|all)|\bblessed\b")
+BLESS_ENDINGS = ["God bless you too " + PRAY, "Blessings right back to you " + PRAY]
+
+
+def first_name(comment):
+    """The commenter's first name when Facebook shares it (it often doesn't), else ""."""
+    name = ((comment.get("from") or {}).get("name") or "").strip().split(" ")[0]
+    return name if re.fullmatch(r"[A-Za-z][A-Za-z'\-]{1,19}", name) else ""
+
+
+def reply_for(comment_id, message="", name=""):
+    t = (message or "").lower()
+    pick = sum(map(ord, comment_id))
+    n = f", {name}" if name else ""
+    for _kind, pat, options in REPLY_KINDS:
+        if re.search(pat, t):
+            text = options[pick % len(options)].format(n=n)
+            break
+    if BLESS.search(t):
+        ending = BLESS_ENDINGS[pick % len(BLESS_ENDINGS)]
+        text = re.sub(r"\s*\W*$", "", text.split(" " + HEART)[0].split(" " + SUN)[0]) + ". " + ending
+        text = text.replace("!.", "!").replace("?.", "?")
+    return text
 
 
 # Backup word lists for kind comments (Jev decides when it's set up). Facebook's API only lets a Page "like" a comment;
@@ -65,10 +103,6 @@ def is_spotlight(message):
     m = (message or "").lower()
     return ("spotlight" in m or "sunnymansfield.com/b/" in m
             or bool(re.search(r"utm_campaign=community(-video)?\b", m)))
-
-
-def reply_for(comment_id):
-    return REPLIES[sum(map(ord, comment_id)) % len(REPLIES)]
 
 
 def recent_posts(page, token, now):
@@ -146,7 +180,7 @@ def main(check=False):
     for p in posts:
         spotlight = is_spotlight(p.get("message"))
         try:
-            comments = graph("GET", f"{p['id']}/comments", token, fields="id,message,from{id},created_time",
+            comments = graph("GET", f"{p['id']}/comments", token, fields="id,message,from{id,name},created_time",
                              filter="toplevel", order="chronological", limit=100).get("data", [])
         except RuntimeError as x:
             if "pages_read_user_content" in str(x):
@@ -195,7 +229,7 @@ def main(check=False):
         except RuntimeError as x:
             print(f"  ! couldn't check replies on comment {cid}: {x}")
             continue
-        text = reply_for(cid)
+        text = reply_for(cid, c.get("message"), first_name(c))
         if not live:
             print(f"  would reply to \"{said}\" on {p['id']}: {text}")
             replied += 1
