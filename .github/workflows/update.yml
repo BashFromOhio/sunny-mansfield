@@ -69,7 +69,7 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_POSTING: ${{ vars.FB_POSTING }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}  # automation_log: remembers each post so none goes up twice
-      # Daily Mansfield Supply Co. product video (Bash, Dec 21 2026): one product a day in rotation from 6 p.m. Eastern,
+      # Daily Mansfield Supply Co. product video (Bash, Dec 21 2026): one product a day in rotation from 7 a.m. Eastern (Bash: "start pushing it"),
       # videos in assets/merch/videos (merch.json "videos"). Posts at most once a day; same FB_POSTING switch as above.
       - name: Daily product video
         if: github.event_name != 'push' && (steps.deploy.outcome == 'success' || steps.deploy2.outcome == 'success')

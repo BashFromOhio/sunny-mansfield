@@ -1,7 +1,7 @@
 """Daily Mansfield Supply Co. product video on the Sunny Mansfield Facebook Page, one product a day in rotation.
 
 The videos are listed in merch.json "videos" (made by tools/make_merch_videos.py, served from sunnymansfield.com).
-Each Eastern-time day from 6 p.m. it posts the next video in the list with a caption and the store link. It runs in
+Each Eastern-time day from 7 a.m. it posts the next video in the list with a caption and the store link. It runs in
 every update.yml build, posts at most once a day, and remembers each post in automation_log (kind "fb-merch-video"),
 so a repeated or late run never posts twice. If that log can't be read it doesn't post.
 
@@ -9,7 +9,7 @@ Uses the same settings as fb_post.py: secrets FB_PAGE_ID and FB_PAGE_TOKEN, SUPA
 FB_POSTING = "on" to really post (anything else is a dry run that prints the post it would make).
 
 Usage: python3 tools/fb_merch_video.py [--now | --check]
-  --now    skip the 6 p.m. time check (still posts at most once a day)
+  --now    skip the 7 a.m. time check (still posts at most once a day)
   --check  print today's pick and caption, never post
 """
 import json
@@ -28,7 +28,7 @@ from auto import Log  # noqa: E402
 HERE = Path(__file__).resolve().parent.parent
 EASTERN = ZoneInfo("America/New_York")
 SITE = "https://sunnymansfield.com"
-POST_HOUR = 18
+POST_HOUR = 7
 LOG_KIND = "fb-merch-video"
 TAGS = "#MansfieldSupplyCo #SunnyMansfield #MansfieldOhio #RichlandCounty #419"
 
