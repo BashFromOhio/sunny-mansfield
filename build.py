@@ -2090,6 +2090,7 @@ body{margin:0}
 .mc-head{padding:40px;display:grid;align-content:center;gap:12px;border-right:4px solid #e8b32a}
 .mc-logo{width:100%;max-width:380px;height:auto;background:#fff2df;padding:14px 18px;box-sizing:border-box}
 .mc-x{color:#e8b32a;font-size:13px;letter-spacing:.16em}
+.mc-hl{margin:4px 0 2px;font:700 clamp(28px,3.4vw,40px)/1.08 var(--serif);color:#fff;letter-spacing:-.01em}
 .mc-lines p{margin:0;font:400 20px/1.45 var(--serif);color:#fff2df}
 .mc-sign{margin:4px 0 8px;color:#e8b32a;font-size:12px;letter-spacing:.16em}
 .mc .share{display:flex;gap:12px;flex-wrap:wrap}
@@ -6302,7 +6303,7 @@ def merch_block(cfg, m):
     lines = "".join(f"<p>{e(t)}</p>" for t in m.get("lines", []))
     return f'''<section class="wrap mc" id="merch"><div class="mc-in-wrap">
 <div class="mc-head">{f'<img class="mc-logo" src="{e(m["logo"])}" alt="Mansfield Supply Co." width="800" height="208">' if m.get("logo") else ""}
-<span class="caps mc-x">× Sunny Mansfield</span><div class="mc-lines">{lines}</div><p class="caps mc-sign">{e(m.get("sign_off", ""))}</p>
+<span class="caps mc-x">× Sunny Mansfield</span>{f'<h2 class="mc-hl">{e(m["headline"])}</h2>' if m.get("headline") else ""}<div class="mc-lines">{lines}</div><p class="caps mc-sign">{e(m.get("sign_off", ""))}</p>
 <div class="share">{f'<a class="btn solid" href="{e(m["store_url"])}" target="_blank" rel="noopener">Visit Mansfield Supply Co.</a>' if live else ""}<a class="btn fb" href="{e(fb_share(f"{site}/shop.html#merch"))}" target="_blank" rel="noopener">{FB_ICON}Share</a></div></div>
 <div class="mc-car"><div class="mc-grid" tabindex="0" aria-label="Mansfield Supply Co. products">{cards}</div>
 <button class="mc-nav prev" type="button" aria-label="Previous">&#8249;</button><button class="mc-nav next" type="button" aria-label="Next">&#8250;</button></div></div>
