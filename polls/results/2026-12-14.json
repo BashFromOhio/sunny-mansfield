@@ -1,0 +1,23 @@
+{
+ "id": "2026-12-14",
+ "q": "What would get you downtown this weekend?",
+ "choices": [
+  "A food truck rally",
+  "Live music",
+  "A farmers or makers market",
+  "Family activities",
+  "Shop sales and specials",
+  "Something else"
+ ],
+ "counts": {
+  "A food truck rally": 1,
+  "Live music": 2,
+  "A farmers or makers market": 0,
+  "Family activities": 2,
+  "Shop sales and specials": 1,
+  "Something else": 0
+ },
+ "total": 6,
+ "closes": "2026-12-20",
+ "saved": "2026-12-21T21:32:38+00:00"
+}
