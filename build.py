@@ -2085,6 +2085,29 @@ body{margin:0}
   background:var(--primary);color:var(--tertiary);padding:8px 16px;border-radius:0;font:600 14px/1.5 var(--sans);text-align:center}
 
 /* ===== Shop Local (shop.html) ===== */
+/* Mansfield Supply Co. x Sunny Mansfield merch (top of shop.html) */
+.mc-in-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0;background:#0b2d57;color:#fff2df;border:2px solid #0b2d57}
+.mc-head{padding:40px;display:grid;align-content:center;gap:12px;border-right:4px solid #e8b32a}
+.mc-logo{width:100%;max-width:380px;height:auto;background:#fff2df;padding:14px 18px;box-sizing:border-box}
+.mc-x{color:#e8b32a;font-size:13px;letter-spacing:.16em}
+.mc-lines p{margin:0;font:400 20px/1.45 var(--serif);color:#fff2df}
+.mc-sign{margin:4px 0 8px;color:#e8b32a;font-size:12px;letter-spacing:.16em}
+.mc .share{display:flex;gap:12px;flex-wrap:wrap}
+.mc .btn.solid{background:#92192b;border-color:#92192b;color:#fff}
+.mc .btn.fb{background:transparent;border:2px solid #fff2df;color:#fff2df}
+.mc .btn.fb svg{fill:#fff2df}
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;background:#fff2df}
+.mc-card{display:flex;flex-direction:column;color:var(--text);background:#fff;border-left:2px solid #0b2d57}
+.mc-ph{display:block;aspect-ratio:4/5;overflow:hidden;background:#e9e9e9}
+.mc-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.mc-in{padding:16px 18px 18px;display:grid;gap:4px}
+.mc-card .hed{font-size:20px;line-height:1.2;margin:0}
+.mc-meta{margin:0;font-size:13px;color:var(--text-2)}
+.mc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.mc-price{font:700 20px/1 var(--serif)}
+.mc-soon{opacity:.6;cursor:default}
+.mc-note{font-size:13px;color:var(--text-2);margin:10px 0 40px}
+@media (max-width:800px){.mc-in-wrap{grid-template-columns:minmax(0,1fr)}.mc-head{border-right:0;border-bottom:4px solid #e8b32a;padding:28px 22px}.mc-card{border-left:0}}
 .sl-shopblock{padding-bottom:8px}
 .sl-feat{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);border:2px solid var(--border-strong);background:var(--tertiary)}
 .sl-hero{min-height:420px;background:var(--surface) center/cover no-repeat;position:relative}
@@ -6252,6 +6275,35 @@ def scent_block(cfg, sc, front=False):
 
 
 
+
+def load_merch():
+    """Our own merch (merch.json): the Mansfield Supply Co. x Sunny Mansfield block on shop.html."""
+    path = HERE / "merch.json"
+    m = json.loads(path.read_text()) if path.exists() else {}
+    m["products"] = [x for x in m.get("products", []) if x.get("image") and x.get("price")]  # no photo or price, no listing
+    return m
+
+
+def merch_block(cfg, m):
+    """Mansfield Supply Co. x Sunny Mansfield: our own merch, at the top of shop.html. Buttons link to the store only once it's live."""
+    if not m.get("products"):
+        return ""
+    site = cfg["site_url"].rstrip("/")
+    live = bool(m.get("live"))
+    cards = "".join(
+        f'''<article class="mc-card"><a class="mc-ph"{f' href="{e(x["url"])}" target="_blank" rel="noopener"' if live else ""}><img src="{e(x["image"])}" alt="{e(x["name"])}" loading="lazy" width="900" height="1125"></a>
+<div class="mc-in"><h3 class="hed">{e(x["name"])}</h3><p class="mc-meta">{e(x.get("detail", ""))}</p>
+<div class="mc-row"><span class="mc-price">${float(x["price"]):,.2f}</span>{f'<a class="btn solid" href="{e(x["url"])}" target="_blank" rel="noopener">Shop now</a>' if live else '<span class="btn mc-soon" aria-disabled="true">Opening soon</span>'}</div></div></article>'''
+        for x in m["products"])
+    lines = "".join(f"<p>{e(t)}</p>" for t in m.get("lines", []))
+    return f'''<section class="wrap mc" id="merch"><div class="mc-in-wrap">
+<div class="mc-head">{f'<img class="mc-logo" src="{e(m["logo"])}" alt="Mansfield Supply Co." width="800" height="208">' if m.get("logo") else ""}
+<span class="caps mc-x">× Sunny Mansfield</span><div class="mc-lines">{lines}</div><p class="caps mc-sign">{e(m.get("sign_off", ""))}</p>
+<div class="share">{f'<a class="btn solid" href="{e(m["store_url"])}" target="_blank" rel="noopener">Visit Mansfield Supply Co.</a>' if live else ""}<a class="btn fb" href="{e(fb_share(f"{site}/shop.html#merch"))}" target="_blank" rel="noopener">{FB_ICON}Share</a></div></div>
+<div class="mc-grid">{cards}</div></div>
+<p class="mc-note">Printed to order and shipped by our print partner. Checkout happens on the Mansfield Supply Co. store.</p></section>'''
+
+
 def render_shop(cfg, shops, stories):
     site = cfg["site_url"].rstrip("/")
     blocks, any_paid = [], False
@@ -6284,6 +6336,7 @@ def render_shop(cfg, shops, stories):
     note_text = ("Some Buy links are affiliate links: if you buy, the shop may share a small thank-you with Sunny Mansfield, at no extra cost to you."
                  if any_paid else "Sunny Mansfield doesn't take a cut. Every Buy button goes straight to the shop's own checkout.")
     inner = f"""{page_title("Buy from your neighbors!", "Shop local", "Gifts made right here in Ohio, straight from local makers. Tap any item to buy it on the shop's own store, so the money goes to them.")}
+{merch_block(cfg, load_merch())}
 {scent_block(cfg, scent_of_the_day(shops))}
 {"".join(blocks)}
 <section class="wrap"><p class="note">{e(note_text)}</p></section>
