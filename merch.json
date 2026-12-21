@@ -1,10 +1,13 @@
 {
  "_how": "Mansfield Supply Co. x Sunny Mansfield merch block at the top of shop.html (#merch). Set \"live\": true once the Shopify store's password page is off; until then the buttons read 'Opening soon' and don't link to the store. Every product needs a real photo in assets/merch/ (no photo, no listing). Prices must match the store.",
- "live": false,
+ "live": true,
  "brand": "Mansfield Supply Co. x Sunny Mansfield",
  "store_url": "https://r7ee-tvz6ra-u4.myshopify.com",
  "logo": "/assets/merch/supply-co-logo.png",
- "lines": ["Between a prison and a cemetery. Everybody knows that part.", "The rest of the story is ours."],
+ "lines": [
+  "Between a prison and a cemetery. Everybody knows that part.",
+  "The rest of the story is ours."
+ ],
  "sign_off": "Est. 1808. Built on grit.",
  "products": [
   {
@@ -13,6 +16,13 @@
    "detail": "36\" × 60\" · printed both sides · made to order",
    "image": "/assets/merch/flag.jpg",
    "url": "https://r7ee-tvz6ra-u4.myshopify.com/products/welcome-to-mansfield-flag"
+  },
+  {
+   "name": "Welcome to Mansfield Hoodie",
+   "price": "64.99",
+   "detail": "Heavyweight fleece · white or grey heather · S–2XL",
+   "image": "/assets/merch/hoodie.jpg",
+   "url": "https://r7ee-tvz6ra-u4.myshopify.com/products/mansfield-supply-co-x-sunny-mansfield-hoodie"
   }
  ]
 }
