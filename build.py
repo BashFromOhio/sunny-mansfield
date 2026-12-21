@@ -4781,6 +4781,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 {masthead(cfg, site, stories, current="front")}
 <main><h1 class="vh">{e(cfg['site_name'])}: good news from Mansfield and Richland County, Ohio</h1>{note}{ticker(news[:10])}{front}
 {f'<div class="wrap">{newsletter_inline(cfg)}</div>' if newsletter_inline(cfg) else ""}
+{merch_block(cfg, load_merch())}
 {birthday_rail(cfg, birthdays)}
 {polls.home_box(cfg, cfg.get("polls"), cfg.get("poll_results") or ())}
 {happy_tails_box(cfg, dogs)}
@@ -4796,7 +4797,7 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 {footer(cfg)}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-{SCRIPT}{reply_box(cfg) if listings or jobs else ""}"""
+{SCRIPT}{SHOP_JS}{reply_box(cfg) if listings or jobs else ""}"""
 
 
 def shell(cfg, title, desc, url, inner, stories, image=None, extra="", data=None, index=True):
