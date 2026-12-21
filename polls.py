@@ -119,6 +119,9 @@ def add_to_menu(P, nav):
             val.insert(0, MENU)
 
 
+MIN_SHOWN = 10  # last week's result is only shown once this many voted ("100% of 1 votes" looks empty)
+
+
 def headline(result):
     """'Neighbors picked "Places to eat"' style summary of a result: (top choice, percent) or None."""
     r = ranked(result)
@@ -167,7 +170,7 @@ def roundup_block(P, results, today=None):
         return None
     out = {"q": poll["q"], "url": "https://sunnymansfield.com/poll.html", "opens": poll["opens"].isoformat(),
            "closes": poll["closes"].isoformat()}
-    if results and (h := headline(results[0])):
+    if results and results[0].get("total", 0) >= MIN_SHOWN and (h := headline(results[0])):
         out["last"] = {"q": results[0]["q"], "top": h[0], "pct": h[1], "total": results[0]["total"]}
     return out
 
@@ -188,7 +191,7 @@ def home_box(cfg, P, results=(), today=None):
     url = f"{site}/{PAGE}"
     picks = "".join(f'<a class="pl-pick" href="{e(url)}?pick={quote(c)}#vote">{e(c)}</a>' for c in poll["choices"])
     last = ""
-    if results and (h := headline(results[0])):
+    if results and results[0].get("total", 0) >= MIN_SHOWN and (h := headline(results[0])):
         last = (f'<p class="pl-last">Last week, &ldquo;{e(results[0]["q"])}&rdquo; <b>{e(h[0])}</b> won with {h[1]}% of '
                 f'{results[0]["total"]} votes. <a class="link" href="{e(url)}#past">See results</a></p>')
     return (f'<section class="wrap givebox pl-home" id="weekly-poll"><div class="rail-head"><h2 class="label">Weekly poll</h2>'
@@ -205,6 +208,7 @@ text-decoration:none;font-size:16px;line-height:1.25}
 .pl-pick:hover,.pl-pick:focus-visible{border-color:var(--secondary);box-shadow:0 0 0 1px var(--secondary) inset}
 .pl-pick:hover::before{background:radial-gradient(circle,var(--secondary) 0 3px,transparent 4px)}
 .pl-home .pl-last{margin:12px 0 0;font-size:14px;color:var(--text-2)}
+.pl-home .give-top .retro{line-height:1.12}
 @media (max-width:600px){.pl-picks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pl-pick{padding:10px;font-size:15px;gap:8px}}"""
 
 

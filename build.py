@@ -2728,7 +2728,7 @@ def newsletter_pop(cfg):
     form = (f'<div class="nl-form" data-form="{e(nl["beehiiv_form"])}"></div>' if nl.get("beehiiv_form") else
             f'<a class="btn solid" href="{e(nl["page"])}" target="_blank" rel="noopener">Subscribe</a>')
     day = f'every {e(nl["day"])}' if nl.get("day") else "a week"
-    g = giveaway_cfg(cfg)
+    g = giveaway_open(cfg)
     if g:
         end = datetime.strptime(g["ends"], "%Y-%m-%d")
         rules = f'{cfg["site_url"].rstrip("/")}/giveaway.html'
@@ -2778,7 +2778,7 @@ def newsletter_inline(cfg):
     """A sign-up box under every story. Its button opens the newsletter pop-up, which loads beehiiv's form."""
     if not (cfg.get("newsletter") or {}).get("page"):
         return ""
-    g = giveaway_cfg(cfg)
+    g = giveaway_open(cfg)
     if g:
         end = datetime.strptime(g["ends"], "%Y-%m-%d")
         rules = f'{cfg["site_url"].rstrip("/")}/giveaway.html'
@@ -4780,10 +4780,10 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 <div class="sheet"><div class="stripes" aria-hidden="true"></div>
 {masthead(cfg, site, stories, current="front")}
 <main><h1 class="vh">{e(cfg['site_name'])}: good news from Mansfield and Richland County, Ohio</h1>{note}{ticker(news[:10])}{front}
-{f'<div class="wrap">{newsletter_inline(cfg)}</div>' if newsletter_inline(cfg) else ""}
+{polls.home_box(cfg, cfg.get("polls"), cfg.get("poll_results") or ())}
+{f'<div class="wrap">{newsletter_inline(cfg)}</div>' if giveaway_open(cfg) else ""}
 {merch_block(cfg, load_merch())}
 {birthday_rail(cfg, birthdays)}
-{polls.home_box(cfg, cfg.get("polls"), cfg.get("poll_results") or ())}
 {happy_tails_box(cfg, dogs)}
 {civic(cfg, businesses) if cfg.get("shop_local_shelf") else ""}
 <div id="shelves">{shelf_order(rails, "", events)}</div>
@@ -6004,9 +6004,17 @@ def render_legal(cfg, stories, kind):
 
 
 def giveaway_cfg(cfg):
-    """The newsletter giveaway from config (newsletter.giveaway: prize, starts, ends, draw_by, live)."""
+    """The newsletter giveaway from config (newsletter.giveaway: prize, starts, ends, draw_by, live).
+    This keeps the rules page up; use giveaway_open() for anything that asks people to enter."""
     g = (cfg.get("newsletter") or {}).get("giveaway") or {}
     return g if g.get("live") and g.get("prize") and g.get("ends") else None
+
+
+def giveaway_open(cfg):
+    """The giveaway, but only while people can still enter (through its end date, Eastern). After that the
+    "Enter free" boxes and pop-up switch back to the plain newsletter versions on their own (December 2026)."""
+    g = giveaway_cfg(cfg)
+    return g if g and g["ends"] >= eastern().strftime("%Y-%m-%d") else None
 
 
 def render_giveaway(cfg, stories):
@@ -7609,13 +7617,12 @@ def goals_panel(cfg, stories):
     originals = sum(1 for s in month if s.get("community"))
     fb = facebook_posts()
     spots = [(s["spot"], s["name"], spot_price(s["spot"])) for s in AD_SPOTS if s["spot"] != "S1" and spot_price(s["spot"])]
-    give = (cfg.get("newsletter") or {}).get("giveaway") or {}
     data = {"goal": GOALS["monthly_goal"], "rpm": GOALS["adsense_rpm"], "sps": GOALS["sponsor_per_sub"],
             "vl": GOALS["views_ladder"], "nl": GOALS["news_ladder"], "ol": GOALS["originals_ladder"],
             "nsteps": GOALS["news_steps"], "originals": originals, "feed": len(month) - originals,
             "fb": fb, "news": newsletter_count(), "spots": [{"code": c, "name": n, "price": p} for c, n, p in spots],
             "sold": len(cfg.get("ads") or []), "ads_open": bool(cfg.get("ads_open")),
-            "adsense": bool(cfg.get("adsense_client")), "giveaway": give if give.get("live") else None,
+            "adsense": bool(cfg.get("adsense_client")), "giveaway": giveaway_open(cfg),
             "today": eastern().strftime("%Y-%m-%d"),
             "url": cfg["supabase_url"].rstrip("/") + "/rest/v1/", "key": cfg["supabase_anon_key"]}
     js = GOALS_JS.replace("__DATA__", script_json(data))
@@ -7736,7 +7743,7 @@ def newsletter_panel(cfg, stories):
         + f'<p>{e((s.get("summary") or "")[:280])}{"…" if len(s.get("summary") or "") > 280 else ""}</p>'
         + f'<p><a href="{e(page_url(cfg, s))}">Read it on Sunny Mansfield &rarr;</a></p>' for s in picks)
     promo = (f'<h3>Win {e(give["prize"])}</h3><p>Every subscriber is entered. Forward this email to a friend so they can sign up too.</p>'
-             if give.get("live") else "")
+             if giveaway_open(cfg) else "")
     body = (f'<p>Good morning, Mansfield! Here are the stories that made us smile this week.</p>{items}{promo}'
             f'<p>Know someone doing great things? <a href="{e(cfg["site_url"].rstrip("/"))}/submit.html">Tell us about it</a>.</p>')
     reel = f"""<div class="box" style="margin-bottom:16px"><span class="caps kicker">Facebook Reel</span><h2 class="hed">This week's Reel</h2>
