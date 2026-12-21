@@ -2096,8 +2096,12 @@ body{margin:0}
 .mc .btn.solid{background:#92192b;border-color:#92192b;color:#fff}
 .mc .btn.fb{background:transparent;border:2px solid #fff2df;color:#fff2df}
 .mc .btn.fb svg{fill:#fff2df}
-.mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;background:#fff2df}
-.mc-card{display:flex;flex-direction:column;color:var(--text);background:#fff;border-left:2px solid #0b2d57}
+.mc-car{position:relative;min-width:0;background:#fff2df}
+.mc-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;gap:0;background:#fff2df;height:100%}
+.mc-grid::-webkit-scrollbar{display:none}
+.mc-card{flex:0 0 50%;scroll-snap-align:start;display:flex;flex-direction:column;color:var(--text);background:#fff;border-left:2px solid #0b2d57;box-sizing:border-box}
+.mc-nav{position:absolute;top:38%;width:44px;height:44px;border-radius:50%;border:2px solid #0b2d57;background:#fff2df;color:#0b2d57;font:700 28px/1 var(--serif);cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
+.mc-nav.prev{left:10px}.mc-nav.next{right:10px}.mc-nav:hover{background:#e8b32a}
 .mc-ph{display:block;aspect-ratio:4/5;overflow:hidden;background:#e9e9e9}
 .mc-ph img{width:100%;height:100%;object-fit:cover;display:block}
 .mc-in{padding:16px 18px 18px;display:grid;gap:4px}
@@ -2107,7 +2111,7 @@ body{margin:0}
 .mc-price{font:700 20px/1 var(--serif)}
 .mc-soon{opacity:.6;cursor:default}
 .mc-note{font-size:13px;color:var(--text-2);margin:10px 0 40px}
-@media (max-width:800px){.mc-in-wrap{grid-template-columns:minmax(0,1fr)}.mc-head{border-right:0;border-bottom:4px solid #e8b32a;padding:28px 22px}.mc-card{border-left:0}}
+@media (max-width:800px){.mc-in-wrap{grid-template-columns:minmax(0,1fr)}.mc-head{border-right:0;border-bottom:4px solid #e8b32a;padding:28px 22px}.mc-card{flex-basis:46%}.mc-card:first-child{border-left:0}.mc-in{padding:12px 12px 14px}.mc-card .hed{font-size:17px}.mc-row{flex-wrap:wrap}.mc-row .btn{padding:10px 16px;font-size:12px}.mc-nav{width:38px;height:38px;font-size:24px;top:32%}}
 .sl-shopblock{padding-bottom:8px}
 .sl-feat{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);border:2px solid var(--border-strong);background:var(--tertiary)}
 .sl-hero{min-height:420px;background:var(--surface) center/cover no-repeat;position:relative}
@@ -6291,7 +6295,7 @@ def merch_block(cfg, m):
     site = cfg["site_url"].rstrip("/")
     live = bool(m.get("live"))
     cards = "".join(
-        f'''<article class="mc-card"><a class="mc-ph"{f' href="{e(x["url"])}" target="_blank" rel="noopener"' if live else ""}><img src="{e(x["image"])}" alt="{e(x["name"])}" loading="lazy" width="900" height="1125"></a>
+        f'''<article class="mc-card"><a class="mc-ph"{f' href="{e(x["url"])}" target="_blank" rel="noopener"' if live else ""}><img src="{e(x["image"])}" alt="{e(x.get("alt") or x["name"])}" loading="lazy" width="900" height="1125"></a>
 <div class="mc-in"><h3 class="hed">{e(x["name"])}</h3><p class="mc-meta">{e(x.get("detail", ""))}</p>
 <div class="mc-row"><span class="mc-price">${float(x["price"]):,.2f}</span>{f'<a class="btn solid" href="{e(x["url"])}" target="_blank" rel="noopener">Shop now</a>' if live else '<span class="btn mc-soon" aria-disabled="true">Opening soon</span>'}</div></div></article>'''
         for x in m["products"])
@@ -6300,7 +6304,8 @@ def merch_block(cfg, m):
 <div class="mc-head">{f'<img class="mc-logo" src="{e(m["logo"])}" alt="Mansfield Supply Co." width="800" height="208">' if m.get("logo") else ""}
 <span class="caps mc-x">× Sunny Mansfield</span><div class="mc-lines">{lines}</div><p class="caps mc-sign">{e(m.get("sign_off", ""))}</p>
 <div class="share">{f'<a class="btn solid" href="{e(m["store_url"])}" target="_blank" rel="noopener">Visit Mansfield Supply Co.</a>' if live else ""}<a class="btn fb" href="{e(fb_share(f"{site}/shop.html#merch"))}" target="_blank" rel="noopener">{FB_ICON}Share</a></div></div>
-<div class="mc-grid">{cards}</div></div>
+<div class="mc-car"><div class="mc-grid" tabindex="0" aria-label="Mansfield Supply Co. products">{cards}</div>
+<button class="mc-nav prev" type="button" aria-label="Previous">&#8249;</button><button class="mc-nav next" type="button" aria-label="Next">&#8250;</button></div></div>
 <p class="mc-note">Printed to order and shipped by our print partner. Checkout happens on the Mansfield Supply Co. store.</p></section>'''
 
 
@@ -6354,6 +6359,14 @@ def render_shop(cfg, shops, stories):
 
 
 SHOP_JS = """<script>
+(function(){var g=document.querySelector('.mc-grid');if(!g)return;var car=g.parentNode,t=null,paused=false;
+function step(d){var c=g.querySelector('.mc-card');if(!c)return;var w=c.getBoundingClientRect().width;
+if(d>0&&g.scrollLeft+g.clientWidth>=g.scrollWidth-4){g.scrollTo({left:0});return}
+if(d<0&&g.scrollLeft<=4){g.scrollTo({left:g.scrollWidth});return}g.scrollBy({left:d*w})}
+car.querySelector('.prev').addEventListener('click',function(){step(-1)});car.querySelector('.next').addEventListener('click',function(){step(1)});
+['mouseenter','touchstart','focusin'].forEach(function(ev){car.addEventListener(ev,function(){paused=true},{passive:true})});
+car.addEventListener('mouseleave',function(){paused=false});
+if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))t=setInterval(function(){if(!paused&&!document.hidden)step(1)},3500)})();
 document.querySelectorAll('.sl-shopblock').forEach(function(sec){
 var all=sec.querySelector('[data-sl-all]'),grid=sec.querySelector('.sl-grid');
 function show(k){grid.querySelectorAll('.sl-card').forEach(function(c){c.hidden=k?c.getAttribute('data-kind')!==k:(!!all&&c.classList.contains('more'))})}
