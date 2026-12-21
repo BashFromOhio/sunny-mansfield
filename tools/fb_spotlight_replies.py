@@ -46,8 +46,8 @@ HEART, PRAY, SUN = "\U0001F49B", "\U0001F64F", "\u2600\ufe0f"
 REPLY_KINDS = [
     # (what the comment is, pattern, replies). The first match wins; {n} is ", Marie" or "".
     ("featured", r"\b(me|my|myself|mention(ing|ed)? us|featur(e|ed|ing) us|our (family|team|son|daughter|kids?|business|shop|store))\b",
-     ["It was an honor to share your story{n}. Congratulations! " + HEART,
-      "Thank you{n}. You truly deserve this, and we're so happy for you " + HEART,
+     ["It was an honor to share this{n}. Congratulations! " + HEART,
+      "Thank you{n}. You truly deserve this " + HEART,
       "We were so glad to share it{n}. Congratulations! " + HEART]),
     ("congrats", r"congrat|proud|way to go|well done|good job|go \w+|bravo|keep it up|deserv",
      ["Thank you for celebrating with us{n}. This is wonderful news " + SUN,
