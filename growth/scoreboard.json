@@ -18,6 +18,24 @@
     "Local Business": 1
    },
    "approved": 34
+  },
+  {
+   "date": "2026-12-20",
+   "fb": 622,
+   "email": 92,
+   "sponsors": 0,
+   "views_week": 1474,
+   "views_month": 4897,
+   "visitors_source": "site counter (page views, not people)",
+   "submissions": {
+    "Join the team": 1,
+    "Headline": 1,
+    "Good News": 17,
+    "Local Business": 1,
+    "Shout-Out": 1,
+    "Sports": 2
+   },
+   "approved": 22
   }
  ]
 }
