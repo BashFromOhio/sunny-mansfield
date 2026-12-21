@@ -3501,9 +3501,9 @@ if(nlpop&&nlpop.showModal){const box=nlpop.querySelector('.nl-form');const DAY=8
  if(/[?&]subscribed=1/.test(location.search)){snooze(3650);const thx=document.getElementById('nlthanks');
   if(thx){setTimeout(()=>{if(!document.querySelector('dialog[open]')){thx.showModal();document.getElementById('nlt-h').focus()}},400);
    thx.addEventListener('click',async ev=>{if(ev.target.closest('[data-nlt-close]')||ev.target===thx){thx.close();return}
-    if(ev.target.closest('[data-nlt-fb]')&&window.gtag)gtag('event','share',{method:'facebook',content_type:'giveaway'});
-    const b=ev.target.closest('[data-nlt-send]');if(!b)return;const url=b.dataset.url,msg='Free Mansfield good-news email, and every subscriber is entered to win a $50 gift card: ';
-    if(window.gtag)gtag('event','share',{method:'text',content_type:'giveaway'});
+    if(ev.target.closest('[data-nlt-fb]')&&window.gtag)gtag('event','share',{method:'facebook',content_type:'newsletter'});
+    const b=ev.target.closest('[data-nlt-send]');if(!b)return;const url=b.dataset.url,msg='A free weekly email with Mansfield\'s good news: ';
+    if(window.gtag)gtag('event','share',{method:'text',content_type:'newsletter'});
     if(navigator.share){try{await navigator.share({text:msg,url})}catch(_){}return}
     try{await navigator.clipboard.writeText(msg+url);say('Link copied. Paste it in a text to a friend.')}catch(_){location.href='sms:?&body='+encodeURIComponent(msg+url)}})}
   else setTimeout(()=>say("You're subscribed! Watch your inbox for good news."),300);
@@ -4610,6 +4610,24 @@ def first_photo(html_):
     return html_.replace('loading="lazy"', 'fetchpriority="high"', 1)
 
 
+STORE_STORY = re.compile(r"supply (co\.? )?store is open", re.I)  # the one-off story the permanent store slide replaces
+
+
+def store_slide(m):
+    """A permanent slide in the top stories carousel for our own store, Mansfield Supply Co. (merch.json "front_slide").
+    It links straight to the store and never ages out like a story does. Only while the store is live."""
+    f = m.get("front_slide") or {}
+    if not (m.get("live") and m.get("store_url") and f.get("image") and f.get("title")):
+        return ""
+    url = m["store_url"]
+    link = f' href="{e(url)}" target="_blank" rel="noopener"'
+    return (f'<article class="ov big"><a class="photo"{link} tabindex="-1" aria-hidden="true">'
+            f'<img src="{e(f["image"])}" alt="{e(f.get("alt") or f["title"])}" loading="lazy" decoding="async"></a>'
+            f'<div class="ov-text"><span class="caps kicker">{e(f.get("kicker") or "Shop local")}</span>'
+            f'<h2 class="hed"><a{link}>{e(f["title"])}</a></h2>'
+            f'<span class="ov-meta">{e(f.get("meta") or url.split("//")[-1])} · Shop now &rsaquo;</span></div></article>')
+
+
 def lead_carousel(stories):
     """The big lead spot as a carousel: the headline story first, then a few more photo stories. Swipe on a phone,
     arrows and dots everywhere, and it moves on by itself every 7 seconds (not while a reader hovers, touches or tabs in)."""
@@ -4617,7 +4635,7 @@ def lead_carousel(stories):
         return overlay(stories[0], True)
     n = len(stories)
     CUR = ' aria-current="true"'
-    slides = "".join(overlay(s, True).replace('<article class="ov big">',
+    slides = "".join((s if isinstance(s, str) else overlay(s, True)).replace('<article class="ov big">',
                      f'<article class="ov big" role="group" aria-roledescription="slide" aria-label="{i + 1} of {n}">', 1)
                      for i, s in enumerate(stories))
     dots = "".join(f'<button type="button" data-lc="{i}" aria-label="Story {i + 1} of {n}"{CUR if i == 0 else ""}></button>' for i in range(n))
@@ -4690,10 +4708,12 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
     # The two hero spots beside it lay the headline over the picture, so they also take the newest photo stories.
     pick = pinned(everything, headlines) or next((s for s in stories if s.get("image")), None)
     rest = [s for s in stories if s is not pick]
+    store = store_slide(load_merch())
+    hero_ok = (lambda s: not STORE_STORY.search(s["title"])) if store else (lambda s: True)  # no store story beside its own slide
     lives = [s for s in lives if s is not pick]  # a pinned Celebration of Life leads the page, so it isn't repeated in its shelf
-    beside = [s for s in rest if s.get("image")][:2]
+    beside = [s for s in rest if s.get("image") and hero_ok(s)][:2]
     # The lead spot rotates: the pick first, then up to four more photo stories (photos only, never a placeholder).
-    more = [s for s in rest if s.get("image") and s not in beside][:4] if pick else []
+    more = [s for s in rest if s.get("image") and s not in beside and hero_ok(s)][:4] if pick else []
     news = ([pick] if pick else []) + beside + [s for s in rest if s not in beside and s not in more]
     top, also = (news[0], news[1:15]) if news else (None, [])
     front_ids = {s["id"] for s in ([top] if top else []) + also + more}
@@ -4704,7 +4724,8 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
     note = ""
     front = ""
     if top:
-        front = magazine(cfg, top, also, watch_entries(cfg.get("watch") or []), tabs, more)
+        # The store slide is always second in the top stories carousel, right after the lead story.
+        front = magazine(cfg, top, also, watch_entries(cfg.get("watch") or []), tabs, ([store] if store else []) + more)
     grid = "".join(card(cfg, s, front=s["id"] in front_ids) for s in stories)
     ads = ads_for(cfg, "A2")
     # News shelves get a paid ad or an "Advertise here" spot, never one of our own promos (they belong in their own sections).

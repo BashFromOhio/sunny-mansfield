@@ -85,5 +85,12 @@
    ],
    "caption": "Fly it off the front porch. 36\" × 60\" Welcome to Mansfield flag, printed both sides, made to order."
   }
- ]
+ ],
+ "front_slide": {
+  "title": "Mansfield Supply Co. Store Open",
+  "kicker": "Now open",
+  "meta": "shop.sunnymansfield.com",
+  "image": "https://kinmrxnnqdzagppmdkjr.supabase.co/storage/v1/object/public/photos/muse/2026-12-21/8347c53f-04c9-42a4-ae1b-dade8ae81647.jpg",
+  "alt": "Grey Welcome to Mansfield hoodie from Mansfield Supply Co."
+ }
 }
