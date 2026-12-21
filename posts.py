@@ -1370,6 +1370,8 @@ SHOPCALL_EMAIL = "hello@sunnymansfield.com"
 # First day each newer slot may post. series.xml looks back 3 days so a missed run still posts, and an RSS Zap
 # posts every item it hasn't seen, so without this a new slot's first build would post the 2 days before launch too.
 SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02", "services": "2026-12-07"}
+# Slots that stay off Facebook for now (the site still shows them). Bash paused the daily scent post on 2026-12-21.
+SERIES_PAUSED = {"scent"}
 # 11 a.m. services post: one of these a day, in turn. Each image shows our own work (assets/services/): Sunny Mansfield, Drop Table, Tally and SPARK Digital.
 # (key, image, label on the image, headline, link page, opening line, middle of the caption)
 SERVICES_POSTS = [
@@ -1462,7 +1464,7 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
             day = (now - timedelta(days=back)).date()
             for key, hour, label, script, tag, page, ask_day in SERIES_SLOTS:
                 at = datetime(day.year, day.month, day.day, hour, tzinfo=now.tzinfo)
-                if at > now or f"{day:%Y-%m-%d}" < SERIES_START.get(key, ""):
+                if at > now or key in SERIES_PAUSED or f"{day:%Y-%m-%d}" < SERIES_START.get(key, ""):
                     continue
                 name = f"series-{key}-{day:%Y-%m-%d}.jpg"
                 im = title = text = link = None
