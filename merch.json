@@ -1,5 +1,5 @@
 {
- "_how": "Mansfield Supply Co. x Sunny Mansfield merch block at the top of shop.html (#merch). Set \"live\": true once the Shopify store's password page is off; until then the buttons read 'Opening soon' and don't link to the store. Every product needs a real photo in assets/merch/ (no photo, no listing). Prices must match the store. The products show as a sliding carousel (two cards side by side on desktop); the same product can appear more than once with different model photos. \"headline\" is the big standout line above \"lines\".",
+ "_how": "Mansfield Supply Co. x Sunny Mansfield merch block at the top of shop.html (#merch). Set \"live\": true once the Shopify store's password page is off; until then the buttons read 'Opening soon' and don't link to the store. Every product needs a real photo in assets/merch/ (no photo, no listing). Prices must match the store. The products show as a sliding carousel (two cards side by side on desktop); the same product can appear more than once with different model photos. \"headline\" is the big standout line above \"lines\". \"videos\" are the daily Facebook product videos (tools/make_merch_videos.py makes them, tools/fb_merch_video.py posts one a day in rotation).",
  "live": true,
  "brand": "Mansfield Supply Co. x Sunny Mansfield",
  "store_url": "https://shop.sunnymansfield.com",
@@ -34,5 +34,40 @@
    "url": "https://shop.sunnymansfield.com/products/welcome-to-mansfield-flag"
   }
  ],
- "headline": "Mansfield made. Worn everywhere."
+ "headline": "Mansfield made. Worn everywhere.",
+ "videos": [
+  {
+   "slug": "welcome-hoodie",
+   "name": "Welcome to Mansfield Hoodie",
+   "price": "64.99",
+   "url": "https://shop.sunnymansfield.com/products/mansfield-supply-co-x-sunny-mansfield-hoodie",
+   "images": [
+    "/assets/merch/video-src/hoodie-alley.jpg",
+    "/assets/merch/hoodie-2.jpg",
+    "/assets/merch/video-src/hoodie-garage.jpg"
+   ],
+   "caption": "Welcome to Mansfield. Heavyweight hoodie, white or grey heather, S–2XL. Printed to order."
+  },
+  {
+   "slug": "johns-park-veteran",
+   "name": "Johns Park Veteran Hoodie",
+   "price": "64.99",
+   "url": "https://shop.sunnymansfield.com/products/johns-park-hoodie-mansfield-supply-co-x-sunny-mansfield",
+   "images": [
+    "/assets/merch/video-src/johns-park-charcoal.jpg",
+    "/assets/merch/video-src/johns-park-print.jpg"
+   ],
+   "caption": "Welcome to Johns Park. Park closes at dark. For everybody who ran it back on those courts. Charcoal heather, S–2XL."
+  },
+  {
+   "slug": "welcome-flag",
+   "name": "Welcome to Mansfield Flag",
+   "price": "44.99",
+   "url": "https://shop.sunnymansfield.com/products/welcome-to-mansfield-flag",
+   "images": [
+    "/assets/merch/flag.jpg"
+   ],
+   "caption": "Fly it off the front porch. 36\" × 60\" Welcome to Mansfield flag, printed both sides, made to order."
+  }
+ ]
 }
