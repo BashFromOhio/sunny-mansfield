@@ -1,0 +1,165 @@
+{
+ "date": "2026-12-20",
+ "total": 50,
+ "neighbors": 20,
+ "counts": {
+  "good": 35,
+  "sports": 11,
+  "hoods": 3,
+  "biz": 1
+ },
+ "items": [
+  {
+   "section": "good",
+   "title": "Someone You Should Know: Mark Daugherty",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/006758d879.html",
+   "summary": "For 28 years, when planes landed in Mansfield, Mark Daugherty was part of the reason they could. Daugherty started at Mansfield Lahm Regional Airport in 1998 and has been the airport manager since 2012. This…",
+   "image": "https://sunnymansfield.com/photos/d35fdf9c4305eea3.jpg",
+   "community": true,
+   "date": "2026-12-20"
+  },
+  {
+   "section": "good",
+   "title": "She Did It: Marie Williams Earns Her Master's Degree",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/2ed5f49743.html",
+   "summary": "Today is the big day for Marie Williams. Marie earned her master's degree in education from the University of Toledo, and she is giving the credit where she believes it belongs. In her own words: \"I did it…",
+   "image": "https://sunnymansfield.com/photos/192be088811e0155.jpg",
+   "community": true,
+   "date": "2026-12-19"
+  },
+  {
+   "section": "good",
+   "title": "TOMORROW: Christmas at the O, Oasis of Love Gives Toys and Love",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/a02383d173.html",
+   "summary": "Don't miss Christmas at The O! This Sunday, December 20, at 10 a.m., Oasis of Love Church is celebrating Christmas, and everybody is invited. There will be worship, joy, and toys for the children. Bring your…",
+   "image": "https://sunnymansfield.com/photos/2651869309186e11.jpg",
+   "community": true,
+   "date": "2026-12-19"
+  },
+  {
+   "section": "good",
+   "title": "A Warm Bed and a Way Forward: Wayfinders Ohio Wins $388,494 Grant",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/8dcfed6241.html",
+   "summary": "Good news for neighbors who need a safe place to land: Wayfinders Ohio in Richland County is receiving $388,494 in state grant funding from the Ohio Department of Development to operate its emergency shelter.…",
+   "image": "https://sunnymansfield.com/photos/bc631a95d52e2f18.webp",
+   "community": true,
+   "date": "2026-12-19"
+  },
+  {
+   "section": "good",
+   "title": "$2.4 Million in Good News: Richland County Foundation Grants Lift Local Nonprofits",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/9a66d3c08f.html",
+   "summary": "The Richland County Foundation Board of Trustees approved $2,397,686.64 in grants to nonprofit groups during its December meeting — nearly $2.4 million flowing back into the community through unrestricted,…",
+   "image": "https://sunnymansfield.com/photos/7dfae8ef47087458.png",
+   "community": true,
+   "date": "2026-12-18"
+  },
+  {
+   "section": "sports",
+   "title": "Tygers Get Their First Win — And It's a Rivalry Rout",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/8a4cbef0c1.html",
+   "summary": "The Mansfield Senior Tygers are in the win column, and they did it against the crosstown rival. Tuesday night at Madison, the Tygers cruised to an 82-52 Ohio Cardinal Conference win over the Rams. Kaylen…",
+   "image": "https://sunnymansfield.com/photos/a363aed828c89a77.jpg",
+   "community": true,
+   "date": "2026-12-16"
+  },
+  {
+   "section": "sports",
+   "title": "Warriors Right There: Ontario Basketball Battling Through a Late Start",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/08e8d4cac0.html",
+   "summary": "The Ontario Warriors boys basketball team got a late start this season — a long football playoff run kept them from holding 10 practices or even a preseason scrimmage before opening night. You would hardly…",
+   "image": "https://sunnymansfield.com/photos/825c2a63c7687185.jpg",
+   "community": true,
+   "date": "2026-12-16"
+  },
+  {
+   "section": "sports",
+   "title": "Crestline Rallies Past St. Peter’s, Moves Closer to 1st Conference Title Since 1940",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/18/crestline-rallies-past-st-peters-moves-closer-to-1st-conference-title-since-1940/",
+   "summary": "Weston Clark scored 14 of his game-high 24 points in the second quarter as the undefeated Bulldogs rallied for a 68-40 Mid-Buckeye Conference win over Mansfield St. Peter’s at the Franciscan Activity Center on Friday…",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2026/12/Weston-Clark.jpeg",
+   "community": false,
+   "date": "2026-12-19"
+  },
+  {
+   "section": "sports",
+   "title": "Explosive 1st Quarter Sends Tygers Past West Holmes",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/18/explosive-1st-quarter-sends-tygers-past-west-holmes/",
+   "summary": "Kaylen Brooks poured in 29 points and grabbed six rebounds to spearhead Mansfield Senior's offense. Andrew Brooks Jr. chipped in 12 points, while Jordan Powell added 10.",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2026/11/Mansfield-Sr.-Tygers-2026-27-boys-basketball-team-photo.jpg",
+   "community": false,
+   "date": "2026-12-19"
+  },
+  {
+   "section": "sports",
+   "title": "Rarified Air: Mansfield Senior’s Kaylen Brooks Closing in on 1,000 Career Points",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/18/rarified-air-mansfield-seniors-kaylen-brooks-closing-in-on-1000-career-points/",
+   "summary": "Kaylen Brooks will almost certainly become the 10th member of Senior High’s exclusive 1,000-point fraternity before the calendar flips to 2027.",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/IMG_3384.jpeg?fit=1280%2C1100&ssl=1",
+   "community": false,
+   "date": "2026-12-18"
+  },
+  {
+   "section": "hoods",
+   "title": "A Christmas Miracle: Plymouth’s ‘Christmas in the Village’ Nearly Didn’t Happen, the Community Came Through",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/19/christmas-in-the-village-plymouth-ohio/",
+   "summary": "Plymouth’s Christmas in the Village survived funding gaps and nearby construction thanks to community support; see how residents kept it alive.",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/IMG_5970-scaled.jpg?fit=2560%2C1707&ssl=1",
+   "community": false,
+   "date": "2026-12-19"
+  },
+  {
+   "section": "hoods",
+   "title": "Bellville Council Approves Tax District Legislation for Urban Meadows",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/18/bellville-council-approves-tax-district-legislation-for-urban-meadows/",
+   "summary": "TIFs allow local governments to create a funding stream for improvements that support economic development.",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2026/12/IMG_1505-scaled.jpeg",
+   "community": false,
+   "date": "2026-12-18"
+  },
+  {
+   "section": "hoods",
+   "title": "Downtown Forward: Major Revitalization Bringing Historic Buildings to Life in Mansfield",
+   "source": "NewsBreak: Local News & Alerts",
+   "url": "https://www.newsbreak.com/richland-source-386580807/5076433591251-downtown-forward-major-revitalization-bringing-historic-buildings-to-life-in-mansfield",
+   "summary": "",
+   "image": "https://img.particlenews.com/img/id/2EomIE_1IC7fc5F00",
+   "community": false,
+   "date": "2026-12-17"
+  },
+  {
+   "section": "biz",
+   "title": "Someone You Should Know: Dan Lew",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/0e3007e82e.html",
+   "summary": "If downtown Mansfield has a dining room where the town gathers, it might be Dan Lew's — and these days, he has more than one. Lew, a Mansfield native, is the chef and owner behind Dan Lew Exchange — DLX — on…",
+   "image": "https://sunnymansfield.com/photos/9b9eb24804c3bedf.jpg",
+   "community": true,
+   "date": "2026-12-18"
+  }
+ ],
+ "poll": {
+  "q": "Who's a neighbor doing good we should feature?",
+  "url": "https://sunnymansfield.com/poll.html",
+  "opens": "2026-12-21",
+  "closes": "2026-12-27",
+  "last": {
+   "q": "What should Mansfield have more of?",
+   "top": "Good jobs",
+   "pct": 100,
+   "total": 1
+  }
+ }
+}
