@@ -4780,7 +4780,6 @@ def render_index(cfg, stories, businesses, flyers, listings, funds=(), headlines
 <div class="sheet"><div class="stripes" aria-hidden="true"></div>
 {masthead(cfg, site, stories, current="front")}
 <main><h1 class="vh">{e(cfg['site_name'])}: good news from Mansfield and Richland County, Ohio</h1>{note}{ticker(news[:10])}{front}
-{polls.home_box(cfg, cfg.get("polls"), cfg.get("poll_results") or ())}
 {f'<div class="wrap">{newsletter_inline(cfg)}</div>' if giveaway_open(cfg) else ""}
 {merch_block(cfg, load_merch())}
 {birthday_rail(cfg, birthdays)}
