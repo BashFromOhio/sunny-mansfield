@@ -3,10 +3,10 @@
  "live": true,
  "brand": "Mansfield Supply Co. x Sunny Mansfield",
  "store_url": "https://shop.sunnymansfield.com",
- "logo": "/assets/merch/supply-co-logo.png",
+ "logo": "/assets/merch/supply-co-logo-pennant.png",
  "lines": [
-  "Everybody knows about the Reformatory. That's the part people drive past.",
-  "The rest is ours: the carousel downtown, summer runs at Johns Park, Friday nights under the lights, neighbors who show up for each other. A town that keeps building."
+  "Drops for everyone who reps the 419, here or anywhere.",
+  "The rest of the story is ours."
  ],
  "sign_off": "Est. 1808. Built on grit.",
  "products": [
@@ -34,5 +34,5 @@
    "url": "https://shop.sunnymansfield.com/products/welcome-to-mansfield-flag"
   }
  ],
- "headline": "Not just a city between a prison and a cemetery."
+ "headline": "Mansfield made. Worn everywhere."
 }

@@ -2087,16 +2087,16 @@ body{margin:0}
 /* ===== Shop Local (shop.html) ===== */
 /* Mansfield Supply Co. x Sunny Mansfield merch (top of shop.html) */
 .mc-in-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0;background:#0b2d57;color:#fff2df;border:2px solid #0b2d57}
-.mc-head{padding:40px;display:grid;align-content:center;gap:12px;border-right:4px solid #e8b32a}
-.mc-logo{width:100%;max-width:380px;height:auto;background:#fff2df;padding:14px 18px;box-sizing:border-box}
-.mc-x{color:#e8b32a;font-size:13px;letter-spacing:.16em}
-.mc-hl{margin:4px 0 2px;font:700 clamp(28px,3.4vw,40px)/1.08 var(--serif);color:#fff;letter-spacing:-.01em}
-.mc-lines p{margin:0;font:400 20px/1.45 var(--serif);color:#fff2df}
-.mc-sign{margin:4px 0 8px;color:#e8b32a;font-size:12px;letter-spacing:.16em}
+.mc-head{padding:40px;display:grid;align-content:center;gap:12px;border-right:4px solid #e8b32a;background:#f4ead5;color:#0b2d57}
+.mc-logo{width:100%;max-width:380px;height:auto}
+.mc-x{color:#92192b;font-size:13px;letter-spacing:.16em}
+.mc-hl{margin:4px 0 2px;font:700 clamp(28px,3.4vw,40px)/1.08 var(--serif);color:#0b2d57;letter-spacing:-.01em;text-transform:uppercase}
+.mc-lines p{margin:0;font:400 20px/1.45 var(--serif);color:#0b2d57}
+.mc-sign{margin:4px 0 8px;color:#92192b;font-size:12px;letter-spacing:.16em}
 .mc .share{display:flex;gap:12px;flex-wrap:wrap}
 .mc .btn.solid{background:#92192b;border-color:#92192b;color:#fff}
-.mc .btn.fb{background:transparent;border:2px solid #fff2df;color:#fff2df}
-.mc .btn.fb svg{fill:#fff2df}
+.mc .btn.fb{background:transparent;border:2px solid #0b2d57;color:#0b2d57}
+.mc .btn.fb svg{fill:#0b2d57}
 .mc-car{position:relative;min-width:0;background:#fff2df}
 .mc-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;gap:0;background:#fff2df;height:100%}
 .mc-grid::-webkit-scrollbar{display:none}
@@ -6302,7 +6302,7 @@ def merch_block(cfg, m):
         for x in m["products"])
     lines = "".join(f"<p>{e(t)}</p>" for t in m.get("lines", []))
     return f'''<section class="wrap mc" id="merch"><div class="mc-in-wrap">
-<div class="mc-head">{f'<img class="mc-logo" src="{e(m["logo"])}" alt="Mansfield Supply Co." width="800" height="208">' if m.get("logo") else ""}
+<div class="mc-head">{f'<img class="mc-logo" src="{e(m["logo"])}" alt="Mansfield Supply Co." width="900" height="402">' if m.get("logo") else ""}
 <span class="caps mc-x">× Sunny Mansfield</span>{f'<h2 class="mc-hl">{e(m["headline"])}</h2>' if m.get("headline") else ""}<div class="mc-lines">{lines}</div><p class="caps mc-sign">{e(m.get("sign_off", ""))}</p>
 <div class="share">{f'<a class="btn solid" href="{e(m["store_url"])}" target="_blank" rel="noopener">Visit Mansfield Supply Co.</a>' if live else ""}<a class="btn fb" href="{e(fb_share(f"{site}/shop.html#merch"))}" target="_blank" rel="noopener">{FB_ICON}Share</a></div></div>
 <div class="mc-car"><div class="mc-grid" tabindex="0" aria-label="Mansfield Supply Co. products">{cards}</div>
