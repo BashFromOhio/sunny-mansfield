@@ -162,7 +162,7 @@ def test_spotlight_replies_once_and_skip_page(monkeypatch):
     monkeypatch.setenv("FB_COMMENT_REPLIES", "on")
     assert sr.main() == 0
     assert [p for p, _ in posted] == ["c1/likes", "c1/comments", "c3/likes", "c4/likes"]
-    assert "proud" in posted[1][1].lower() and "commenting" not in posted[1][1].lower()
+    assert "thank" in posted[1][1].lower() and "commenting" not in posted[1][1].lower()
     assert len({sr.reply_for(c, "So proud!") for c in ("a", "b", "c")}) >= 2
 
 
@@ -178,6 +178,15 @@ def test_replies_answer_the_comment_like_a_person():
         assert len(text) < 90
     assert sr.first_name({"from": {"id": "1"}}) == "" and sr.first_name({}) == ""
     assert ", " not in sr.reply_for("a", "Love this!", "")
+
+
+def test_replies_sound_sincere():
+    import fb_spotlight_replies as sr
+    every = [o for _, _, opts in sr.REPLY_KINDS for o in opts]
+    for phrase in ("right?", "couldn't agree", "same here", "lol", "haha", "obviously", "of course"):
+        assert not any(phrase in o.lower() for o in every), phrase
+    for cid in ("a", "b", "c", "d"):
+        assert "?" not in sr.reply_for(cid, "Congrats Doc!!", "Mike").split(sr.SUBMIT)[0].replace("Got some good news to share?", "")
 
 
 def test_comment_kindness_uses_jev_then_word_lists(monkeypatch):

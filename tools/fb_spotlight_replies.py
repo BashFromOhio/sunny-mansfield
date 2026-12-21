@@ -36,6 +36,8 @@ LIKE_KIND = "fb-comment-like"
 MAX_LIKES_PER_RUN = 40
 LOOKBACK = timedelta(days=7)   # Spotlight posts this new still get replies
 MAX_PER_RUN = 15               # never flood a thread, even when a post goes viral; the rest wait for the next run
+# Bash, Dec 21 2026: replies must read sincere and warm: no "Right?", "Couldn't agree more" or anything that could
+# sound sarcastic or joking. Plain thank-yous and congratulations only.
 # Bash, Dec 20 2026: the old replies ("Thanks for commenting! Know a neighbor... submit at ...") sounded like a bot.
 # Replies are now short and answer what the person actually said, like someone from the Page wrote them: no
 # submission link and no pitch. The first name is used when Facebook shares it. Several wordings per kind of
@@ -44,24 +46,24 @@ HEART, PRAY, SUN = "\U0001F49B", "\U0001F64F", "\u2600\ufe0f"
 REPLY_KINDS = [
     # (what the comment is, pattern, replies). The first match wins; {n} is ", Marie" or "".
     ("featured", r"\b(me|my|myself|mention(ing|ed)? us|featur(e|ed|ing) us|our (family|team|son|daughter|kids?|business|shop|store))\b",
-     ["It was our pleasure{n}! You deserve it " + HEART,
-      "Our pleasure{n}. Mansfield is lucky to have you " + HEART,
-      "Glad we got to share it{n}. You earned every word " + HEART]),
+     ["It was an honor to share your story{n}. Congratulations! " + HEART,
+      "Thank you{n}. You truly deserve this, and we're so happy for you " + HEART,
+      "We were so glad to share it{n}. Congratulations! " + HEART]),
     ("congrats", r"congrat|proud|way to go|well done|good job|go \w+|bravo|keep it up|deserv",
-     ["So proud of this one too{n}! " + SUN,
-      "Right? Mansfield is proud{n} " + HEART,
-      "Couldn't agree more{n}! " + SUN]),
+     ["Thank you for celebrating with us{n}. This is wonderful news " + SUN,
+      "We're so happy for them too{n}. Thank you for the kind words " + HEART,
+      "Thank you for cheering them on{n}. Moments like this make Mansfield special " + HEART]),
     ("thanks", r"thank|appreciat",
-     ["Thank you for reading{n}! " + HEART,
-      "Thanks for being here{n} " + SUN,
-      "We appreciate you{n}! " + HEART]),
+     ["Thank you for reading{n}. We're glad you're here " + HEART,
+      "We truly appreciate you{n}. Thank you for the kind words " + SUN,
+      "Thank you{n}. It means a lot that you took the time to comment " + HEART]),
     ("love", r"love|beautiful|amazing|awesome|wonderful|incredible|fantastic|sweet|cute|adorable|wow|so cool|nice|great|best",
-     ["We loved this one too{n} " + HEART,
-      "Same here{n}! Stories like this make our day " + SUN,
-      "Glad it made you smile{n} " + HEART]),
+     ["We're so glad this story brought you joy{n} " + HEART,
+      "Thank you{n}. We loved sharing this one " + SUN,
+      "We're glad it made you smile{n}. Thank you for reading " + HEART]),
     ("other", r"",
-     ["Thanks for stopping by{n} " + HEART,
-      "Appreciate you{n}! " + SUN]),
+     ["Thank you for the kind words{n} " + HEART,
+      "We appreciate you taking the time to comment{n} " + SUN]),
 ]
 # Bash, Dec 20 2026: the replies CAN invite people to pass along good news with the submit link, but only now and
 # then, and only on warm thank-you / love / congrats comments (never on the featured person's own comment).
