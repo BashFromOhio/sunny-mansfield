@@ -52,6 +52,16 @@ def key(text):
     return re.sub(r"[^a-z0-9]+", " ", t).strip()[:90]
 
 
+def already_up(item, seen):
+    """True when the Page already has this post: same opening text, or a post that opens with the same headline.
+    The headline check catches a story an admin already posted by hand with their own caption (Dec 22 2026: every story
+    Tim posted by hand was posted again by this script an hour or three later, and the repeat got a few dozen views)."""
+    if key(item["text"]) in seen:
+        return True
+    head = key(item.get("title", ""))
+    return len(head) >= 20 and any(s.startswith(head) for s in seen)
+
+
 def due_items(folder, now):
     items = []
     for name, kind in FEEDS:
@@ -183,7 +193,7 @@ def main(folder):
         print(f"! couldn't read automation_log ({log.error or 'unknown error'}); Facebook video shares wait until it works")
     posted, failed, already, later, would = 0, 0, 0, 0, []
     for i in items:
-        if key(i["text"]) in seen or any(log.has(k) for k in log_keys(i)):
+        if already_up(i, seen) or any(log.has(k) for k in log_keys(i)):
             print(f"  already on the Page: [{i['feed']}] {i['title'][:80]}")
             already += 1
             continue

@@ -206,3 +206,12 @@ def test_replies_sometimes_invite_good_news():
     assert 0 < len(invited) < len(thanks) / 2           # now and then, not on every reply
     marie = "Thank you for this, so kind to mention little Ole me. God bless you"
     assert not any(sr.SUBMIT in sr.reply_for(c, marie, "Marie") for c in ids)   # never to the featured person
+
+
+def test_skips_story_an_admin_already_posted_by_hand():
+    import fb_post
+    hand = fb_post.key("TONIGHT: Kaylen Brooks One Point From 1,000\n\nMansfield Senior junior Kaylen Brooks walks into tonight's game")
+    item = {"title": "TONIGHT: Kaylen Brooks One Point From 1,000",
+            "text": "TONIGHT: Kaylen Brooks One Point From 1,000 \U0001F4F8 Photos and the full story: https://x.test/s/1.html"}
+    assert fb_post.already_up(item, {hand})
+    assert not fb_post.already_up(dict(item, title="Dog of the day: Tiana", text="Dog of the day: Tiana"), {hand})
