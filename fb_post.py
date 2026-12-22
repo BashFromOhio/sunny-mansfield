@@ -33,6 +33,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 import auto  # noqa: E402
@@ -50,6 +51,46 @@ def key(text):
     """The opening of a post, with spacing, links and punctuation flattened, to spot one that's already up."""
     t = re.sub(r"https?://\S+", "", text or "").lower()
     return re.sub(r"[^a-z0-9]+", " ", t).strip()[:90]
+
+
+# ---- A/B test (Bash approved Dec 22 2026) ----
+# Card (A: framed image, link up top, hashtags) vs plain (B: the story's own photo, Tim-style words, link at the end).
+# On the test days, neighbors' stories (community.xml "c-" items) post at 7:30 or 8:30 p.m. Eastern instead of their own
+# time: the day's first story at 7:30, the second at 8:30, both by this app. Which slot gets which arm swaps each day.
+# Stories that say TODAY / TONIGHT / THIS MORNING, extra stories, and stories without their own photo post as before.
+# Each test post is saved in automation_log (kind "fb-ab": day, slot, arm, post id, title) to read the results by.
+EASTERN = ZoneInfo("America/New_York")
+AB_DAYS = ["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]
+AB_SLOTS = [(19, 30), (20, 30)]
+AB_KIND = "fb-ab"
+_URGENT = re.compile(r"^\s*(today|tonight|this morning|this afternoon|this evening|now)\b", re.I)
+
+
+def ab_arm(day, slot):
+    """Day 1: 7:30 = plain (B), 8:30 = card (A); day 2 the other way round; and so on."""
+    return "B" if (AB_DAYS.index(day) + slot) % 2 == 0 else "A"
+
+
+def ab_schedule(entries):
+    """entries: (original time, guid, title, has plain photo) for every community.xml item. Returns
+    {guid: (slot time, arm, day, slot)} for the stories the test moves into its evening slots."""
+    by_day = {}
+    for at, guid, title, has_plain in sorted(entries, key=lambda e: e[0]):
+        local = at.astimezone(EASTERN)
+        day = local.strftime("%Y-%m-%d")
+        if day not in AB_DAYS or not guid.startswith("sunny2-c-") or not has_plain or _URGENT.match(title):
+            continue
+        if (local.hour, local.minute) >= AB_SLOTS[-1]:
+            continue  # came in after the last slot: posts at its own time
+        by_day.setdefault(day, []).append(guid)
+    out = {}
+    for day, guids in by_day.items():
+        for slot, guid in enumerate(guids[:len(AB_SLOTS)]):
+            h, m = AB_SLOTS[slot]
+            y, mo, d = map(int, day.split("-"))
+            when = datetime(y, mo, d, h, m, tzinfo=EASTERN).astimezone(timezone.utc)
+            out[guid] = (when, ab_arm(day, slot), day, slot)
+    return out
 
 
 def already_up(item, seen):
@@ -73,19 +114,31 @@ def due_items(folder, now):
         except ET.ParseError as x:
             print(f"! {name}: can't read ({x})")
             continue
+        parsed = []
         for it in root.iter("item"):
             when = (it.findtext("pubDate") or "").strip()
             try:
-                at = parsedate_to_datetime(when)
+                parsed.append((parsedate_to_datetime(when), it))
             except (TypeError, ValueError):
                 continue
+        test = {}
+        if name == "community.xml":
+            test = ab_schedule([(at, (it.findtext("guid") or "").strip(), (it.findtext("title") or "").strip(),
+                                 bool((it.findtext("plainImage") or "").strip())) for at, it in parsed])
+        for at, it in parsed:
+            guid = (it.findtext("guid") or "").strip()
+            ab = test.get(guid)
+            if ab:
+                at = ab[0]
             if not (now - WINDOW <= at <= now):
                 continue
             link, text = (it.findtext("link") or "").strip(), (it.findtext("description") or "").strip()
+            if ab and ab[1] == "B":
+                link, text = (it.findtext("plainImage") or "").strip(), (it.findtext("plainCaption") or "").strip()
             if link and text:
                 items.append({"feed": name, "kind": kind, "at": at, "link": link, "text": text,
-                              "title": (it.findtext("title") or "").strip(),
-                              "guid": (it.findtext("guid") or "").strip()})
+                              "title": (it.findtext("title") or "").strip(), "guid": guid,
+                              "ab": {"arm": ab[1], "day": ab[2], "slot": ab[3]} if ab else None})
     return sorted(items, key=lambda i: i["at"])
 
 
@@ -224,6 +277,13 @@ def main(folder):
             else:
                 r = graph("POST", f"{page}/feed", token, link=i["link"], message=i["text"])
             print(f"  posted [{i['feed']}] {i['title'][:80]} -> {r.get('post_id') or r.get('id')}")
+            if i.get("ab"):
+                a = i["ab"]
+                print(f"  A/B test: arm {a['arm']} ({'plain photo' if a['arm'] == 'B' else 'card'}), {a['day']} slot {a['slot'] + 1}")
+                try:
+                    log.add(f"{a['day']}|{a['slot']}|{a['arm']}|{r.get('post_id') or r.get('id')}|{i['title'][:150]}", AB_KIND)
+                except Exception as x:
+                    print(f"! couldn't save the A/B record: {x}")
             seen.add(key(i["text"]))
             for k in log_keys(i):
                 try:

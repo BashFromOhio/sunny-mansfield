@@ -215,3 +215,41 @@ def test_skips_story_an_admin_already_posted_by_hand():
             "text": "TONIGHT: Kaylen Brooks One Point From 1,000 \U0001F4F8 Photos and the full story: https://x.test/s/1.html"}
     assert fb_post.already_up(item, {hand})
     assert not fb_post.already_up(dict(item, title="Dog of the day: Tiana", text="Dog of the day: Tiana"), {hand})
+
+def test_ab_test_moves_stories_to_evening_slots(tmp_path):
+    import fb_post
+    from email.utils import format_datetime
+    from datetime import datetime, timezone
+
+    def item(gid, title, at, plain=True):
+        extra = "<plainImage>https://x.test/photo.jpg</plainImage><plainCaption>%s\n\nPlain words.</plainCaption>" % title if plain else ""
+        return (f"<item><title>{title}</title><link>https://x.test/card.jpg</link><guid>sunny2-{gid}</guid>"
+                f"<pubDate>{format_datetime(at)}</pubDate><description>{title} card words #SunnyMansfield</description>{extra}</item>")
+    day = datetime(2026, 12, 23, 15, 0, tzinfo=timezone.utc)  # 10 a.m. Eastern
+    rss = ("<rss><channel>" + item("c-1", "First Story Of The Day Here", day)
+           + item("c-2", "Second Story Of The Day Here", day.replace(hour=16))
+           + item("c-3", "TODAY: Pantry Open This Morning", day.replace(hour=14)) + "</channel></rss>")
+    (tmp_path / "community.xml").write_text(rss)
+    # 10:30 a.m.: only the urgent story is due; the other two wait for the evening
+    got = fb_post.due_items(tmp_path, day.replace(minute=30))
+    assert [i["guid"] for i in got] == ["sunny2-c-3"] and got[0]["ab"] is None
+    # 7:35 p.m. Eastern Dec 23: the first story, as the plain arm (B)
+    got = fb_post.due_items(tmp_path, datetime(2026, 12, 24, 0, 35, tzinfo=timezone.utc))
+    first = [i for i in got if i["guid"] == "sunny2-c-1"][0]
+    assert first["ab"]["arm"] == "B" and first["link"] == "https://x.test/photo.jpg" and "#" not in first["text"]
+    assert "sunny2-c-2" not in [i["guid"] for i in got]
+    # 8:35 p.m.: the second story, as the card (A)
+    got = fb_post.due_items(tmp_path, datetime(2026, 12, 24, 1, 35, tzinfo=timezone.utc))
+    second = [i for i in got if i["guid"] == "sunny2-c-2"][0]
+    assert second["ab"]["arm"] == "A" and second["link"] == "https://x.test/card.jpg"
+    # day 2 swaps the arms
+    assert fb_post.ab_arm("2026-12-24", 0) == "A" and fb_post.ab_arm("2026-12-24", 1) == "B"
+
+
+def test_plain_caption_has_no_hashtags_or_tracking():
+    import posts
+    cap = posts.plain_caption("Kaylen Brooks One Point From 1,000",
+                              "Mansfield Senior junior Kaylen Brooks has 999 career points. He plays tonight at 7.",
+                              "https://sunnymansfield.com")
+    assert cap.startswith("Kaylen Brooks One Point From 1,000\n\nMansfield Senior junior")
+    assert "#" not in cap and "utm_" not in cap and cap.endswith("could use a smile today.")
