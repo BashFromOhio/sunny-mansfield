@@ -4564,6 +4564,7 @@ function restart(){if(!bar)return;bar.classList.remove('run');void bar.offsetWid
 function go(k){stop();i=(k+slides.length)%slides.length;slides.forEach((s,n)=>s.hidden=n!==i);
  dots.forEach((d,n)=>n===i?d.setAttribute('aria-current','true'):d.removeAttribute('aria-current'));restart()}
 dots.forEach(d=>d.addEventListener('click',()=>go(+d.dataset.go)));
+if(slides.length>1)go(Math.floor(Math.random()*slides.length));/* Bash, Dec 24: start on a random video, not always the first */
 if(bar){bar.addEventListener('animationend',()=>go(i+1));restart()}
 w.addEventListener('click',ev=>{const b=ev.target.closest('[data-tv]');if(!b)return;const box=b.parentNode;
  saved={box,html:box.innerHTML};const f=document.createElement('iframe');f.src=b.dataset.tv;f.title=b.getAttribute('aria-label').replace('Play ','');
