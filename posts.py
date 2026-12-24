@@ -476,15 +476,6 @@ def fb_caption(title, text, link, tags, cta="\U0001F449 Full story:", lead="", c
     return "\n\n".join(bits)
 
 
-def plain_caption(title, text, site, limit=650):
-    """Facebook A/B test arm B (Dec 2026): written the way Tim's hand posts are, which reach far more people.
-    The headline, the story itself in a few whole sentences, and the site only at the end. No hashtags, no tracking link."""
-    body = teaser(title, text, limit=limit)
-    bits = [title.strip()] + ([body] if body else [])
-    bits.append(f"Follow Sunny Mansfield on Facebook and at {site} and share this story with someone who could use a smile today.")
-    return "\n\n".join(bits)
-
-
 def photo_cta(s):
     n = len(s.get("gallery") or [])
     if n > 1:
@@ -1301,7 +1292,6 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
     folder.mkdir(parents=True, exist_ok=True)
     tags = "#SunnyMansfield #MansfieldOhio #RichlandCounty"
     items = []
-    plain = {}  # gid -> (plain photo URL, plain caption) for the Facebook A/B test
 
     def framed(key, title, by, label, image, script):
         path = folder / f"c-{key}.jpg"
@@ -1325,10 +1315,6 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
             link = page_url(s)
             items.append((insights.post_time(s, peak), f"c-{s['id']}", s["title"], link, f"{site}/{s['post_image']}",
                           fb_caption(s["title"], story_text(s), link, tags, photo_cta(s), campaign="community")))
-            photo = s.get("image") or ""
-            if photo:  # the story's own photo, unframed, and Tim-style words, for the A/B test (fb_post.py)
-                plain[f"c-{s['id']}"] = (photo if photo.startswith("http") else f"{site}/{photo.lstrip('/')}",
-                                         plain_caption(s["title"], story_text(s), site))
     for f in flyers:
         when = f["day"].strftime("%A, %B %-d") if f.get("day") else "Coming up"
         img = framed(f"f{f['id']}", f["title"], f.get("town") or "", f"Event · {when}", f.get("image"), "Save the date!")
@@ -1356,8 +1342,7 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
         f"<item><title>{e(t)}</title><link>{e(img)}</link><guid isPermaLink=\"false\">sunny2-{gid}</guid>"
         f"<pubDate>{format_datetime(d)}</pubDate><description>{e(with_signup(cap, cfg, 'community'))}</description>"
         f"<enclosure url=\"{e(img)}\" type=\"image/jpeg\" length=\"0\"/>"
-        + (f"<plainImage>{e(plain[gid][0])}</plainImage><plainCaption>{e(plain[gid][1])}</plainCaption>" if gid in plain else "")
-        + f"</item>"
+        f"</item>"
         for d, gid, t, link, img, cap in items[:30])
     (Path(out) / "community.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>{e(cfg['site_name'])}: posted by neighbors</title>
