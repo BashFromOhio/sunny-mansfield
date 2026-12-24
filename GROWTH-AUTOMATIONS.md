@@ -82,3 +82,35 @@ For Instagram, the Page token also needs the `instagram_basic` and `instagram_co
 Setup for 13 to 15: run `supabase/alerts.sql`, then deploy `supabase/functions/notify` with Verify JWT **off** (it uses the push alerts' `push_cron_key`). Alerts go to the `ALERT_EMAIL` function secret, or `REPORT_EMAIL`, or hello@sunnymansfield.com. They use the Resend key the Supabase functions already have, so they work right away.
 
 16 and 17 follow `EMAIL_SENDING` like the other emails. If beehiiv's own welcome email is on, turn one of them off.
+
+## Facebook growth automations (added Dec 24, 2026)
+
+49 jobs from the Meta One growth plan, all except #4 (Bash's pick). The plan doc explains each one. Code: `tools/growth50.py` (posting, alerts, measuring, safety), `tools/growth_site.py` (site pieces), hooks in `fb_post.py`, `posts.py`, `tools/daily_stats.py`, `tools/featured_notify.py`, and `supabase/functions/messenger` (#19, #20).
+
+**All off until you list them.** Repository variable `GROWTH_JOBS`: `all`, or numbers like `1,3,9-12`. Anything not listed is a dry run that prints what it would do in the "Facebook growth automations" step of the Actions log. `GROWTH_STOP` = `on` stops them all at once. Posts also need `FB_POSTING` = `on`. Messenger has its own two function secrets (below).
+
+| Needs | Jobs |
+|---|---|
+| Nothing new | 1-3, 7-15, 18 (uses reactions until insights work), 21, 23-32, 36-40, 43-47, 49, 50 |
+| Comments permission (`pages_read_user_content`) | 5 (collecting nominations), 16, 17, 22 |
+| Comment as the Page (`pages_manage_engagement`) | 6 |
+| Insights (`read_insights`) | 33, 34, 42, 48 (35-37 and 18 use views once it works) |
+| Messenger (`pages_messaging`) | 19, 20 |
+| Meta's App Review ("Page Public Metadata Access") | 41 |
+
+### Before switching them on
+
+1. **New Page token.** The Meta app now has the extra permissions, but the current `FB_PAGE_TOKEN` was made before them. Make a new never-expiring Page token with pages_manage_posts, pages_read_engagement, pages_show_list, pages_read_user_content, pages_manage_engagement, read_insights and pages_messaging, and replace the `FB_PAGE_TOKEN` secret. (The kind-comment replies, `FB_COMMENT_REPLIES`, need the same token.)
+2. **Messenger (#19, #20).** Run `supabase/messenger.sql`. Deploy `supabase/functions/messenger` with Verify JWT **off**. Function secrets: `FB_APP_SECRET` (Meta app > Settings > Basic), `MESSENGER_VERIFY_TOKEN` (any phrase you choose), `FB_PAGE_TOKEN` (the new token), then `MESSENGER_TIPS=on` and/or `MESSENGER_ANSWERS=on`. In the Meta app: Webhooks > Page > subscribe to `messages`, callback `https://kinmrxnnqdzagppmdkjr.supabase.co/functions/v1/messenger`, verify token = your phrase; then subscribe the Page. Business Suite's FAQ already answers submit / advertise / birthdays, so #20 only answers "merch" and "newsletter".
+3. **config.json `growth`.** `meta_one_renews` is set to 24 (the plan went active Dec 24); check it against your iPhone's Subscriptions. Fill `collab_pages` (#31) with business names and their Facebook Page ids, and `watch_pages` (#41) if Meta approves the review.
+4. **Read one dry run.** Run "Refresh good news" from the Actions tab and read the "Facebook growth automations" step.
+5. **Switch on in steps.** Start with `GROWTH_JOBS` = `3,9,11,15,23,29,32,38,43-47,49` (light and safe), then add the rest.
+
+### Things to know
+
+- #5 nominations: Facebook doesn't let apps make poll posts, and asking people to vote with reactions counts as engagement bait. So the Wednesday post asks for names in the comments, and Sunday's email lists them with a poll ready to paste into `polls.json` "special" for next Monday, after you pick finalists and check they're OK being named.
+- #2 and #8 move post times; #3 and #7 change posts (a follow line; the card plus the story's photos as an album). Story posts stay cards.
+- #10 starts working once the Sunny Roundup archive has stories 3+ weeks old (mid-January).
+- #12 saves today's Shop Local list the first time it runs live, so existing shops are never announced.
+- Follow invites, Meta One reel links, posting in groups and going Live can't be automated. #18 and #29 tell you when and where to do them.
+- `growth/questions.json` (#9), `growth/seasonal.json` (#14) and `growth/groups.json` (#29) are plain lists you can edit.

@@ -74,6 +74,10 @@ def setup_rows():
     rows = []
     for var, what in SWITCHES:
         rows.append((what, "on" if auto.is_on(var) else f"test mode (set {var} to on)"))
+    import growth50  # the Facebook growth automations have their own list switch
+    on = sorted(growth50.parse_jobs(os.environ.get("GROWTH_JOBS")))
+    rows.append(("Facebook growth automations", "stopped (GROWTH_STOP is on)" if auto.is_on("GROWTH_STOP") else
+                 (f"{len(on)} of {len(growth50.NAMES)} on" if on else "test mode (list numbers in GROWTH_JOBS)")))
     missing = [f"{name} ({what})" for name, what in SECRETS if os.environ.get(f"HAS_{name}", "").lower() != "true"]
     try:
         auto.supabase("automation_log?select=key&limit=1")

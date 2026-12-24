@@ -1,6 +1,8 @@
 {
   "_how_to": "Weekly community poll (poll.html). A new question every Monday, voting closes Sunday at midnight (Mansfield time). Questions run in order from 'start' (a Monday) and start over after the last one. Edit or add questions any time: change only questions that haven't run yet, because the week number picks the question. 'other' adds a 'Something else' choice with a box; what people type there and in the 'note' box is only seen by editors (Supabase table poll_votes, and the Monday email to the owner), never on the site. 'photo' is optional: a real local photo (https link or assets/... path) used for the results story. 'live': false hides the poll everywhere.",
   "live": true,
+  "_special_how_to": "One-off questions for a given week, keyed by that week's Monday (YYYY-MM-DD), e.g. a vote between Facebook nominees (growth #5). It replaces that week's usual question, which is skipped this time round; the usual list carries on the week after. Only add people who said yes to being named.",
+  "special": {},
   "start": "2026-12-07",
   "questions": [
     {

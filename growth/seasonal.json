@@ -1,0 +1,16 @@
+{
+ "_how": "Growth #14: one post at 10 a.m. Eastern on each date. 'image' (a real local photo URL) and 'link' are optional. Add next year's dates any time; past dates are just skipped.",
+ "posts": [
+  {"date": "2027-01-01", "text": "Happy New Year, Mansfield! ☀️ What's one good thing you're hoping for in Richland County this year?"},
+  {"date": "2027-01-18", "text": "Today we remember Dr. Martin Luther King Jr. If your church, school or group is serving the community today, send us a photo and a few lines so we can share it: https://sunnymansfield.com/submit.html"},
+  {"date": "2027-02-09", "text": "Valentine's is Saturday. Which Mansfield shop, florist or restaurant would you send your sweetheart to? Shop local ❤️ https://sunnymansfield.com/shop.html", "link": "https://sunnymansfield.com/shop.html"},
+  {"date": "2027-03-17", "text": "Happy St. Patrick's Day, Mansfield! ☘️ Where are you celebrating tonight?"},
+  {"date": "2027-03-20", "text": "Spring is officially here 🌷 What's the first thing on your Richland County spring list?"},
+  {"date": "2027-04-02", "text": "Opening Day is almost here ⚾ Who are you cheering for this season, and which local team should we feature?"},
+  {"date": "2027-05-10", "text": "Teacher Appreciation Week: tell us about a Mansfield teacher who goes above and beyond, and we may feature them. https://sunnymansfield.com/submit.html"},
+  {"date": "2027-05-31", "text": "This Memorial Day we honor the Richland County men and women who gave everything. Thank you."},
+  {"date": "2027-07-04", "text": "Happy Fourth of July, Mansfield! 🇺🇸 Where are you watching the fireworks tonight?"},
+  {"date": "2027-08-16", "text": "Back to school week! Send us your first-day photos (with a parent's OK) and we'll share the best ones. https://sunnymansfield.com/submit.html"},
+  {"date": "2027-11-25", "text": "Happy Thanksgiving from Sunny Mansfield. We're thankful for every neighbor who sends us good news. What are you thankful for this year?"}
+ ]
+}

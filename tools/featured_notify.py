@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auto  # noqa: E402
+import growth50  # noqa: E402  (growth #21: link to the share page)
 
 KIND = "featured"
 WINDOW = timedelta(days=3)
@@ -59,7 +60,9 @@ def message(cfg, row, url, kind):
             f"<p><b>Share it with your people.</b> Stories like yours are how neighbors find out about the good going on around town.</p>"
             f'<p><a href="{escape(fb)}" style="{btn}#1877f2">Share on Facebook</a>'
             f'<a href="{escape(sms)}" style="{btn}#012438">Text it to a friend</a></p>'
-            f'<p style="font-size:14px;color:#6b8393">Or copy this link: <a href="{escape(url)}">{escape(url)}</a></p>'
+            + (f'<p><a href="{escape(cfg["site_url"].rstrip("/") + "/share.html?u=" + urllib.parse.quote(url, safe=""))}">'
+               f'Get a ready-made caption to share</a></p>' if growth50.enabled(21) else "")
+            + f'<p style="font-size:14px;color:#6b8393">Or copy this link: <a href="{escape(url)}">{escape(url)}</a></p>'
             f'<p>Know someone else doing great things? <a href="{escape(cfg["site_url"].rstrip("/"))}/submit.html">Tell us about them</a>.</p>'
             "<p>Thank you for sending it in!<br>Sunny Mansfield</p>")
     text = (f"{'Hi ' + who if who else 'Hi there'},\n\nGood news: your {kind} \"{title}\" is now live on Sunny Mansfield:\n{url}\n\n"

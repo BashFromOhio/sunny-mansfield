@@ -49,7 +49,9 @@ def poll_for(P, monday):
     if monday < start:
         return None
     n = (monday - start).days // 7
-    q = dict(P["questions"][n % len(P["questions"])])
+    # A one-off question for a given week (like a vote between Facebook nominees, growth #5) replaces that week's usual one.
+    special = (P.get("special") or {}).get(monday.isoformat())
+    q = dict(special or P["questions"][n % len(P["questions"])])
     q.update(id=monday.isoformat(), n=n + 1, opens=monday, closes=monday + timedelta(days=6))
     q["choices"] = list(q["options"]) + ([q["other"]] if q.get("other") else [])
     return q

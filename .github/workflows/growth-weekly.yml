@@ -30,6 +30,8 @@ jobs:
       FB_POSTING: ${{ vars.FB_POSTING }}
       IG_POSTING: ${{ vars.IG_POSTING }}
       BEEHIIV_DRAFTS: ${{ vars.BEEHIIV_DRAFTS }}
+      GROWTH_JOBS: ${{ vars.GROWTH_JOBS }}
+      GROWTH_STOP: ${{ vars.GROWTH_STOP }}
       HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
       HAS_SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY != '' }}
       HAS_SPONSOR_CONTACTS: ${{ secrets.SPONSOR_CONTACTS != '' }}

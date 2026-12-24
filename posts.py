@@ -1292,6 +1292,7 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
     folder.mkdir(parents=True, exist_ok=True)
     tags = "#SunnyMansfield #MansfieldOhio #RichlandCounty"
     items = []
+    extra = {}  # gid -> (section, gallery photo URLs), read by fb_post.py's growth automations
 
     def framed(key, title, by, label, image, script):
         path = folder / f"c-{key}.jpg"
@@ -1315,6 +1316,9 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
             link = page_url(s)
             items.append((insights.post_time(s, peak), f"c-{s['id']}", s["title"], link, f"{site}/{s['post_image']}",
                           fb_caption(s["title"], story_text(s), link, tags, photo_cta(s), campaign="community")))
+            # For the growth automations in fb_post.py: the section (#8 sports fast-track) and the story's own photos (#7 albums)
+            extra[f"c-{s['id']}"] = (s.get("section") or "",
+                                     [p if p.startswith("http") else f"{site}/{p.lstrip('/')}" for p in (s.get("gallery") or [])])
     for f in flyers:
         when = f["day"].strftime("%A, %B %-d") if f.get("day") else "Coming up"
         img = framed(f"f{f['id']}", f["title"], f.get("town") or "", f"Event · {when}", f.get("image"), "Save the date!")
@@ -1342,7 +1346,9 @@ def make_community_feed(cfg, stories, flyers, funds, businesses, out, page_url, 
         f"<item><title>{e(t)}</title><link>{e(img)}</link><guid isPermaLink=\"false\">sunny2-{gid}</guid>"
         f"<pubDate>{format_datetime(d)}</pubDate><description>{e(with_signup(cap, cfg, 'community'))}</description>"
         f"<enclosure url=\"{e(img)}\" type=\"image/jpeg\" length=\"0\"/>"
-        f"</item>"
+        + (f"<category>{e(extra[gid][0])}</category>" if gid in extra and extra[gid][0] else "")
+        + (f"<gallery>{e(' '.join(extra[gid][1][:9]))}</gallery>" if gid in extra and len(extra[gid][1]) >= 3 else "")
+        + "</item>"
         for d, gid, t, link, img, cap in items[:30])
     (Path(out) / "community.xml").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>{e(cfg['site_name'])}: posted by neighbors</title>

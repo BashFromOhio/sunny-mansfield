@@ -118,6 +118,13 @@ def build_email(cfg, snap, prev):
         rows.append(("Site visitors", "not connected"))
     rows.append(("Facebook followers", sb.fmt(snap.get("fb")) + change(snap.get("fb"), prev.get("fb"))))
     rows.append(("Facebook posts yesterday", sb.fmt(snap.get("fb_posts"))))
+    import growth50  # growth #38: the road to 10,000 followers
+    if growth50.enabled(38) and snap.get("fb"):
+        hist = [h for h in growth50.daily_followers() if h[0] != snap["date"]] + [(snap["date"], snap["fb"])]
+        per_day, days = growth50.pace(hist)
+        if per_day is not None:
+            rows.append(("Road to 10,000 followers", f"{per_day} a day over 28 days" +
+                         (f", about {days:,} days to go" if days else "") if snap["fb"] < 10000 else "Reached!"))
     rows.append(("Newsletter subscribers", sb.fmt(snap.get("email")) + change(snap.get("email"), prev.get("email"))))
     if snap.get("sent") is not None:
         sent = snap["sent"]

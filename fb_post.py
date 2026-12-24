@@ -33,9 +33,11 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 import auto  # noqa: E402
+import growth50  # noqa: E402  (the growth automations: #2 prime time, #3 follow line, #7 albums, #8 sports, safety checks)
 
 GRAPH = "https://graph.facebook.com"
 FEEDS = [("social.xml", "photo"), ("community.xml", "photo"), ("quotes.xml", "photo"),
@@ -62,6 +64,31 @@ def already_up(item, seen):
     return len(head) >= 20 and any(s.startswith(head) for s in seen)
 
 
+EASTERN = ZoneInfo("America/New_York")
+PRIME_SLOTS = [(19, 30), (20, 30)]   # growth #2: every big post so far went up between 7:30 and 9:45 p.m. Eastern
+_URGENT = re.compile(r"^\s*(today|tonight|this morning|this afternoon|this evening|now)\b", re.I)
+
+
+def prime_schedule(entries):
+    """Growth #2. entries: (original time, guid, title, section) for community.xml items. The day's first two neighbor
+    stories ("c-" items) move to 7:30 and 8:30 p.m. Eastern. Stories that say TODAY / TONIGHT, sports (when #8 is on),
+    extra stories, and stories that came in after the last slot keep their own time. Returns {guid: new time}."""
+    by_day = {}
+    for at, guid, title, section in sorted(entries, key=lambda e: e[0]):
+        local = at.astimezone(EASTERN)
+        if not guid.startswith("sunny2-c-") or _URGENT.match(title) or (section.lower() == "sports" and growth50.enabled(8)):
+            continue
+        if (local.hour, local.minute) >= PRIME_SLOTS[-1]:
+            continue
+        by_day.setdefault(local.date(), []).append(guid)
+    out = {}
+    for day, guids in by_day.items():
+        for slot, guid in enumerate(guids[:len(PRIME_SLOTS)]):
+            h, m = PRIME_SLOTS[slot]
+            out[guid] = datetime(day.year, day.month, day.day, h, m, tzinfo=EASTERN).astimezone(timezone.utc)
+    return out
+
+
 def due_items(folder, now):
     items = []
     for name, kind in FEEDS:
@@ -73,20 +100,49 @@ def due_items(folder, now):
         except ET.ParseError as x:
             print(f"! {name}: can't read ({x})")
             continue
+        parsed = []
         for it in root.iter("item"):
             when = (it.findtext("pubDate") or "").strip()
             try:
-                at = parsedate_to_datetime(when)
+                parsed.append((parsedate_to_datetime(when), it))
             except (TypeError, ValueError):
                 continue
+        moved = {}
+        if name == "community.xml" and growth50.enabled(2):
+            moved = prime_schedule([(at, (it.findtext("guid") or "").strip(), (it.findtext("title") or "").strip(),
+                                     (it.findtext("category") or "").strip()) for at, it in parsed])
+        for at, it in parsed:
+            guid = (it.findtext("guid") or "").strip()
+            at = moved.get(guid, at)
+            section = (it.findtext("category") or "").strip()
+            if section.lower() == "sports" and growth50.enabled(8) and now < at <= now + timedelta(hours=24):
+                at = now  # growth #8: sports wins go out right away instead of waiting for their slot
             if not (now - WINDOW <= at <= now):
                 continue
             link, text = (it.findtext("link") or "").strip(), (it.findtext("description") or "").strip()
             if link and text:
                 items.append({"feed": name, "kind": kind, "at": at, "link": link, "text": text,
-                              "title": (it.findtext("title") or "").strip(),
-                              "guid": (it.findtext("guid") or "").strip()})
+                              "title": (it.findtext("title") or "").strip(), "guid": guid,
+                              "gallery": (it.findtext("gallery") or "").split()})
     return sorted(items, key=lambda i: i["at"])
+
+
+def growth_touch(item, site):
+    """The growth automations' changes and checks for one item: (text to post, album photo list or None, problems)."""
+    text, album, problems = item["text"], None, []
+    if item["kind"] == "photo":
+        if growth50.enabled(3) and growth50.FOLLOW_LINE not in text:
+            tags = re.search(r"\n\n(#\w+(?:\s+#\w+)*)\s*$", text)
+            text = (text[:tags.start()] + f"\n\n{growth50.FOLLOW_LINE}" + text[tags.start():]) if tags else f"{text}\n\n{growth50.FOLLOW_LINE}"
+        if growth50.enabled(7) and len(item.get("gallery") or []) >= 3:
+            album = [item["link"]] + item["gallery"][:9]  # the card first (Bash: story posts stay cards), then the photos
+    if growth50.enabled(46):
+        problems += growth50.caption_problems(text)
+    if growth50.enabled(15) and item["kind"] == "photo":
+        p = growth50.originality_problem(item["link"], text, site)
+        if p:
+            problems.append(p)
+    return text, album, problems
 
 
 def log_keys(item):
@@ -205,7 +261,11 @@ def main(folder):
             print(f"  later (limit {MAX_PER_RUN} a run): [{i['feed']}] {i['title'][:80]}")
             continue
         if not live:
-            print(f"  would post ({i['kind']}) [{i['feed']}] {i['title'][:80]}")
+            _, album, problems = growth_touch(i, auto.config().get("site_url", ""))
+            if problems:
+                print(f"  growth checks would hold back [{i['feed']}] {i['title'][:80]}: {'; '.join(problems)}")
+                continue
+            print(f"  would post ({'album' if album else i['kind']}) [{i['feed']}] {i['title'][:80]}")
             would.append(f"[{i['feed']}] {i['title'][:50]}")
             posted += 1
             continue
@@ -219,8 +279,16 @@ def main(folder):
                 failed += 1
                 continue
         try:
-            if i["kind"] == "photo":
-                r = post_photo(page, token, i["link"], i["text"])
+            text, album, problems = growth_touch(i, auto.config().get("site_url", ""))
+            if problems:
+                print(f"  held back by the growth checks: [{i['feed']}] {i['title'][:80]}: {'; '.join(problems)}")
+                continue
+            if album:
+                ids = [graph("POST", f"{page}/photos", token, url=u, published="false")["id"] for u in album]
+                media = {f"attached_media[{n}]": json.dumps({"media_fbid": x}) for n, x in enumerate(ids)}
+                r = graph("POST", f"{page}/feed", token, message=text, **media)
+            elif i["kind"] == "photo":
+                r = post_photo(page, token, i["link"], text)
             else:
                 r = graph("POST", f"{page}/feed", token, link=i["link"], message=i["text"])
             print(f"  posted [{i['feed']}] {i['title'][:80]} -> {r.get('post_id') or r.get('id')}")
