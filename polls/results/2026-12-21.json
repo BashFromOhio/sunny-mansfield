@@ -1,0 +1,21 @@
+{
+ "id": "2026-12-21",
+ "q": "Who's a neighbor doing good we should feature?",
+ "choices": [
+  "A teacher or coach",
+  "A volunteer",
+  "A local business owner",
+  "A young person",
+  "A first responder or nurse"
+ ],
+ "counts": {
+  "A teacher or coach": 2,
+  "A volunteer": 0,
+  "A local business owner": 0,
+  "A young person": 0,
+  "A first responder or nurse": 0
+ },
+ "total": 2,
+ "closes": "2026-12-27",
+ "saved": "2026-12-28T23:15:37+00:00"
+}
