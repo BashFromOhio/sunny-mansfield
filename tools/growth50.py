@@ -476,13 +476,13 @@ def whos_next_comment(r):
 
 @job(9)
 def question_posts(r):
-    """Monday and Thursday at noon: a plain question from growth/questions.json, in order."""
-    if not r.window([0, 3], (12, 0), (16, 0)):
+    """Every day at noon: a plain question from growth/questions.json, in order (one a day since Dec 28 2026)."""
+    if not r.window(None, (12, 0), (16, 0)):
         return
     qs = load_json("questions.json", {}).get("questions", [])
     if not qs:
         return r.say(9, "growth/questions.json has no questions")
-    n = (r.now.date() - date(2026, 12, 28)).days // 7 * 2 + (1 if r.now.weekday() == 3 else 0)
+    n = (r.now.date() - date(2026, 12, 28)).days
     r.publish(9, f"question|{r.now:%Y-%m-%d}", qs[n % len(qs)])
 
 
