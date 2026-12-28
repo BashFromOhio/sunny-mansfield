@@ -36,6 +36,22 @@
     "Sports": 2
    },
    "approved": 22
+  },
+  {
+   "date": "2026-12-28",
+   "fb": 1044,
+   "email": 113,
+   "sponsors": 0,
+   "views_week": 1023,
+   "views_month": 5271,
+   "visitors_source": "site counter (page views, not people)",
+   "submissions": {
+    "Good News": 20,
+    "Hide": 1,
+    "Headline": 1,
+    "Join the team": 2
+   },
+   "approved": 20
   }
  ]
 }
