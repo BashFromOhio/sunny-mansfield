@@ -1,0 +1,139 @@
+{
+ "date": "2026-12-27",
+ "total": 41,
+ "neighbors": 17,
+ "counts": {
+  "good": 34,
+  "sports": 5,
+  "biz": 1,
+  "seniors": 1
+ },
+ "items": [
+  {
+   "section": "good",
+   "title": "Someone You Should Know: Terry Conard, the Friendly House Kid Who Stayed",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/a3d1be17c2.html",
+   "summary": "Some people pass through a place. Terry Conard grew up in one, then spent his life making sure other Mansfield children could grow up there too. Friendly House has announced that Terry will retire as executive…",
+   "image": "https://sunnymansfield.com/photos/35f4f7836710238a.jpg",
+   "community": true,
+   "date": "2026-12-27"
+  },
+  {
+   "section": "good",
+   "title": "Black Bears Are Coming Back to Ohio. Gorman Nature Center Has the Story",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/66ce2b9c8f.html",
+   "summary": "For generations, seeing a black bear in Richland County belonged to local history. That is changing, and Gorman Nature Center is inviting families to learn what the bears' return means for Ohio. Sarah Schott,…",
+   "image": "https://sunnymansfield.com/photos/226d1dc75075fc44.png",
+   "community": true,
+   "date": "2026-12-26"
+  },
+  {
+   "section": "good",
+   "title": "463 Children, One Mansfield Christmas",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/ea108b81c6.html",
+   "summary": "Merry Christmas, Mansfield. Behind 463 Christmas mornings in Richland County are people most of us will never meet. Staff who kept the lists straight. Advisory Board members who showed up. Volunteers who…",
+   "image": "https://sunnymansfield.com/photos/370cec0e3b758c7f.jpg",
+   "community": true,
+   "date": "2026-12-25"
+  },
+  {
+   "section": "good",
+   "title": "Someone You Should Know: Pastor Renea Collins",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/3abc56018a.html",
+   "summary": "Some pastors preach to a city. Pastor Renea Collins was born and raised in this one, and she has built places where Mansfield families can be fed, taught, prayed for and reminded they are not alone. Collins is…",
+   "image": "https://sunnymansfield.com/photos/a3e2bbea0237361e.jpg",
+   "community": true,
+   "date": "2026-12-24"
+  },
+  {
+   "section": "good",
+   "title": "A Whole City Wraps Around Tyger Families for Christmas",
+   "source": "Sunny Mansfield",
+   "url": "https://sunnymansfield.com/s/dd2de5ac13.html",
+   "summary": "This Christmas Eve, Mansfield is taking care of its own. Businesses, churches, students, families and community organizations came together to support the Mansfield City Schools S.A.F.E. Program. They gave…",
+   "image": "https://sunnymansfield.com/photos/3a7984d7118ba9d9.jpg",
+   "community": true,
+   "date": "2026-12-24"
+  },
+  {
+   "section": "sports",
+   "title": "Tygers’ Grad Bradley Takes Unorthodox Path to Consensus All-American Status",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/24/mansfield-sr-s-bradley-takes-unorthodox-path-to-consensus-all-american-status/",
+   "summary": "Bowling Green was almost as excited by Bradley's accomplishment as we were. Myles is just the second consensus football All-American in the history of the school, joining tight end Harold Fannin Jr. (now a Cleveland…",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2026/12/Myles-Bradley-vs.-UMass.jpg",
+   "community": false,
+   "date": "2026-12-24"
+  },
+  {
+   "section": "sports",
+   "title": "Lexington Product Ranks Among Top Rebounders in All of College Basketball",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/24/lexington-product-ranks-among-top-rebounders-in-all-of-college-basketball/",
+   "summary": "A 6-foot-7 senior forward at Pitt-Johnstown, Baden Forup leads the Pennsylvania State Athletic Conference in both scoring and rebounding. He’s averaging 21.3 points and 12.7 rebounds a game.",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/Baden-Forup.jpeg?fit=1280%2C933&ssl=1",
+   "community": false,
+   "date": "2026-12-24"
+  },
+  {
+   "section": "sports",
+   "title": "Lexington Rallies to Nip Ottawa-Glandorf in OT",
+   "source": "Richland Source Sports",
+   "url": "https://www.richlandsource.com/2026/12/23/lexington-rallies-to-nip-ottawa-glandorf-in-ot/",
+   "summary": "Lexington shot 52 percent from the floor 24-of-46. The Minutemen improved to 4-2 overall, and will play at Ontario on Monday.",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2026/12/Lexington-boys-basketball-2026-27-team-photo.png",
+   "community": false,
+   "date": "2026-12-23"
+  },
+  {
+   "section": "sports",
+   "title": "Join the Club: Mansfield Senior’s Brooks Scores 1,000th Career Point",
+   "source": "Richland Source Sports",
+   "url": "https://www.richlandsource.com/2026/12/22/join-the-club-mansfield-seniors-brooks-scores-1000th-career-point/",
+   "summary": "Marquis Sykes knew from the moment he first laid eyes on Kaylen Brooks that Tuesday night was inevitable. It was only a matter of time until Brooks took his place among the greatest players in Mansfield Senior’s storied…",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2026/12/Kaylen-Brooks-2.jpeg",
+   "community": false,
+   "date": "2026-12-23"
+  },
+  {
+   "section": "sports",
+   "title": "Shelby Clips Clear Fork in Boys Basketball Season Opener",
+   "source": "Richland Source Sports",
+   "url": "https://www.richlandsource.com/2026/12/22/shelby-clips-clear-fork-in-boys-basketball-season-opener/",
+   "summary": "Shelby edged in front 8-7 in the first quarter, but really created some space with a 16-3 burst in the second period to forge a 24-10 halftime bulge.",
+   "image": "https://www.richlandsource.com/wp-content/uploads/2022/09/933b30ffa185997425d71efbbfde206a.png",
+   "community": false,
+   "date": "2026-12-23"
+  },
+  {
+   "section": "biz",
+   "title": "Authentic Italian Restaurant, Welcome Home Ohio Housing Spearhead Shelby’s 2027 Plans",
+   "source": "Richland Source",
+   "url": "https://www.richlandsource.com/2026/12/26/shelby-development-new-year/",
+   "summary": "See how Shelby’s 26 development projects, from Black Fork Commons to Milk & Honey and more, are building development momentum into the new year.",
+   "image": "https://i0.wp.com/www.richlandsource.com/wp-content/uploads/2026/12/Screenshot-2026-12-22-at-1.21.25-PM.png?fit=1192%2C616&ssl=1",
+   "community": false,
+   "date": "2026-12-26"
+  },
+  {
+   "section": "seniors",
+   "title": "From Childhood Memories to a Lasting Legacy: Terry Conard Prepares for Retirement From Friendly House",
+   "source": "NewsBreak: Local News & Alerts",
+   "url": "https://www.newsbreak.com/richland-source-386580807/5093618102414-from-childhood-memories-to-a-lasting-legacy-terry-conard-prepares-for-retirement-from-friendly-house",
+   "summary": "",
+   "image": "https://img.particlenews.com/img/id/0GkcDG_1ITRXjvi00",
+   "community": false,
+   "date": "2026-12-27"
+  }
+ ],
+ "poll": {
+  "q": "What's your favorite kind of local spot for a night out?",
+  "url": "https://sunnymansfield.com/poll.html",
+  "opens": "2026-12-28",
+  "closes": "2027-01-03"
+ }
+}
