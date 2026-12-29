@@ -9,7 +9,7 @@
    With the TYPESAFE_API_KEY secret, Jev sorts what people typed: story leads first, then new ideas, then answers that
    match a listed choice, and junk or rude notes are left out (counted, never shown). Without it, the plain list as before.
    Dry run until EMAIL_SENDING is "on".
-4. Facebook: Monday to Wednesday from 9 a.m. Eastern, posts this week's question (with last week's top answer) to the
+4. Facebook (off while polls.json has "facebook": false; Bash turned it off Dec 28 2026): Monday to Wednesday from 9 a.m. Eastern, posts this week's question (with last week's top answer) to the
    Page once. Dry run until FB_POSTING is "on". --now posts any day.
 
 Usage: python3 tools/poll_weekly.py [--now] [--check]   (--check: print everything, write and post nothing)
@@ -150,6 +150,9 @@ def email_owner(cfg, poll, result, story_line, leads, check):
 
 
 def post_facebook(P, results, now_et, force, check):
+    if P.get("facebook") is False:
+        print("Facebook: weekly poll posts are off (polls.json \"facebook\": false).")
+        return
     poll = polls.current(P, now_et.date())
     if not poll:
         return

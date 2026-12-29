@@ -69,3 +69,10 @@ def test_page_and_menu():
     polls.add_to_menu(P, nav)
     polls.add_to_menu(P, nav)
     assert nav[0][1][0] == polls.MENU and len(nav[0][1]) == 2
+
+
+def test_facebook_switch_off(capsys):
+    import poll_weekly
+    from datetime import datetime
+    poll_weekly.post_facebook({**P, "facebook": False}, [], datetime(2026, 12, 14, 10), True, True)
+    assert "posts are off" in capsys.readouterr().out
