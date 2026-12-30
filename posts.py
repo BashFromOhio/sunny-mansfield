@@ -1384,6 +1384,8 @@ SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02", "services": "20
 # Slots that stay off Facebook for now (the site still shows them). Bash paused the daily scent post on 2026-12-21,
 # and stopped the dog of the day cards (and their Sunday adoption-story ask) on 2026-12-30.
 SERIES_PAUSED = {"scent", "pets"}
+# One-day skips: (slot, date). Bash turned off the 11 a.m. Ofgeneration services post for 2026-12-30 only.
+SERIES_SKIP = {("services", "2026-12-30")}
 # 11 a.m. services post: one of these a day, in turn. Each image shows our own work (assets/services/): Sunny Mansfield, Drop Table, Tally and SPARK Digital.
 # (key, image, label on the image, headline, link page, opening line, middle of the caption)
 SERVICES_POSTS = [
@@ -1476,7 +1478,8 @@ def make_series_feed(cfg, series, dogs, out, page_url, ua, credit, dog_of_the_da
             day = (now - timedelta(days=back)).date()
             for key, hour, label, script, tag, page, ask_day in SERIES_SLOTS:
                 at = datetime(day.year, day.month, day.day, hour, tzinfo=now.tzinfo)
-                if at > now or key in SERIES_PAUSED or f"{day:%Y-%m-%d}" < SERIES_START.get(key, ""):
+                if (at > now or key in SERIES_PAUSED or f"{day:%Y-%m-%d}" < SERIES_START.get(key, "")
+                        or (key, f"{day:%Y-%m-%d}") in SERIES_SKIP):
                     continue
                 name = f"series-{key}-{day:%Y-%m-%d}.jpg"
                 im = title = text = link = None
