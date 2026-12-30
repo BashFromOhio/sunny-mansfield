@@ -49,8 +49,8 @@ and Facebook's own tagged "weekly engagement list" shout-out (Facebook hides who
 |---|---|---|
 | `/social.xml` | The daily post (weekly rhythm above) | ~30 |
 | `/community.xml` | Every story, athlete spotlight, event flyer, fundraiser and business spotlight sent in through the site, once it's approved | varies |
-| `/quotes.xml` | A framed quote image at 8 a.m. and 8 p.m. Eastern, from `quotes.csv`, plus birthday shout-outs and the every-other-day birthday invite | ~75 + birthdays |
-| `/series.xml` | Dog of the day and home of the day (below) | ~30 to 60 |
+| `/quotes.xml` | Birthday shout-outs and the every-other-day birthday invite. (The quote of the day cards stopped Dec 30 2026: `QUOTE_POSTS_PAUSED` in `posts.py`; the site still shows the quote.) | ~75 + birthdays |
+| `/series.xml` | Home of the day and the other daily slots (below). Dog of the day stopped Dec 30 2026. | ~30 to 60 |
 | `/links.xml` | The 6 p.m. link post (Trending now or the day's top story) | ~30 |
 | `/videos.xml` | Neighbors' video stories, as link posts so the reel or YouTube video plays | varies |
 
@@ -68,7 +68,7 @@ Up to two posts a day for the Facebook Page, each with a framed image and a read
 
 | Time (Eastern) | Post | Where it comes from |
 |---|---|---|
-| 10 a.m. | Dog of the day | The Richland County Dog Shelter's adoptable dogs on Adopt-a-Pet (the list on the county's Adoptable Dogs page). A different dog every day until every dog has had a turn. |
+| 10 a.m. | Dog of the day (off since Dec 30 2026, `SERIES_PAUSED` in `posts.py`; the site's Adopt-a-Paw page stays) | The Richland County Dog Shelter's adoptable dogs on Adopt-a-Pet (the list on the county's Adoptable Dogs page). A different dog every day until every dog has had a turn. |
 | Noon | Home of the day | Homes people list on the site, price first. Starts once the first home is approved. |
 
 The dog of the day posts with the dog's own photo from the shelter listing, credited to the shelter and linked to its adoption page. A new home posts the day after it's approved; when nothing is new, the homes go round recent listings, each at most once a week, and the slot skips the day if there are none.

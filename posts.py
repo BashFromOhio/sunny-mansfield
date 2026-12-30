@@ -925,6 +925,11 @@ def giveaway_items(cfg, folder, now, note=print):
     return items
 
 
+# Bash stopped the twice-a-day quote of the day cards on Facebook on 2026-12-30. The site still shows the quote, and
+# quotes.xml still carries the birthday, giveaway and shout-out posts.
+QUOTE_POSTS_PAUSED = True
+
+
 def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print, shoutouts=()):
     """quotes.xml: a framed quote image twice a day (8 a.m. and 8 p.m. Eastern), ready to post to Facebook.
     Like social.xml, each item's link is the image itself and the caption is in the description.
@@ -937,7 +942,7 @@ def make_quote_feed(cfg, quote, out, credit, birthdays=(), note=print, shoutouts
     folder = Path(out) / "social"
     folder.mkdir(parents=True, exist_ok=True)
     items = []
-    for q in (quote or {}).get("recent", []):
+    for q in ([] if QUOTE_POSTS_PAUSED else (quote or {}).get("recent", [])):
         key = q["at"].strftime("%Y-%m-%d-") + ("pm" if q["at"].hour >= 12 else "am")
         try:
             quote_post(q, credit).save(folder / f"quote-{key}.jpg", quality=88, optimize=True, progressive=False)
@@ -1376,8 +1381,9 @@ SHOPCALL_EMAIL = "hello@sunnymansfield.com"
 # First day each newer slot may post. series.xml looks back 3 days so a missed run still posts, and an RSS Zap
 # posts every item it hasn't seen, so without this a new slot's first build would post the 2 days before launch too.
 SERIES_START = {"scent": "2026-12-01", "shopcall": "2026-12-02", "services": "2026-12-07"}
-# Slots that stay off Facebook for now (the site still shows them). Bash paused the daily scent post on 2026-12-21.
-SERIES_PAUSED = {"scent"}
+# Slots that stay off Facebook for now (the site still shows them). Bash paused the daily scent post on 2026-12-21,
+# and stopped the dog of the day cards (and their Sunday adoption-story ask) on 2026-12-30.
+SERIES_PAUSED = {"scent", "pets"}
 # 11 a.m. services post: one of these a day, in turn. Each image shows our own work (assets/services/): Sunny Mansfield, Drop Table, Tally and SPARK Digital.
 # (key, image, label on the image, headline, link page, opening line, middle of the caption)
 SERVICES_POSTS = [
